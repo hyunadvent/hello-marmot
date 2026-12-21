@@ -32,3 +32,21 @@ class SpeechBubble extends StatelessWidget {
     );
   }
 }
+
+/// 한글 말풍선이 낱말 가운데서 줄바꿈되지 않도록 낱말 안 글자 사이에 단어 결합 문자(U+2060)를 넣는다.
+/// 줄은 띄어쓰기 자리에서만 바뀐다.
+String keepWords(String text) {
+  final b = StringBuffer();
+  final runes = text.runes.toList();
+  for (var i = 0; i < runes.length; i++) {
+    final c = runes[i];
+    b.writeCharCode(c);
+    if (i + 1 < runes.length) {
+      final n = runes[i + 1];
+      if (!_isBreak(c) && !_isBreak(n)) b.write('\u2060');
+    }
+  }
+  return b.toString();
+}
+
+bool _isBreak(int c) => c == 0x20 || c == 0x0A;

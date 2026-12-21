@@ -1,3 +1,4 @@
+import '../../app/widgets/wood.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -287,31 +288,23 @@ class _PassButton extends StatelessWidget {
       children: [
         _Pressable(
           onTap: enabled ? onTap : null,
-          child: Container(
+          child: WoodBox(
+            width: 84,
             height: 54,
-            width: 80,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: enabled ? Palette.riceCracker : Palette.creamDeep,
-              borderRadius: BorderRadius.circular(27),
-              border: Border.all(color: Palette.outline, width: 3.5),
-              boxShadow: const [BoxShadow(color: Palette.riceCrackerDeep, offset: Offset(0, 4))],
+            radius: 27,
+            fill: enabled ? Wood.yellow : Wood.creamDeep,
+            child: Center(
+              child: Text(
+                '기다리기',
+                style: TextStyle(fontFamily: _jua, fontSize: 17, color: enabled ? Wood.text : Wood.textSub),
+              ),
             ),
-            child: const Text('기다리기', style: TextStyle(fontFamily: _jua, fontSize: 17, color: Palette.outline)),
           ),
         ),
         const SizedBox(height: 2),
         const Text(
           '한 턴 보내기',
-          style: TextStyle(
-            fontFamily: _jua,
-            fontSize: 12,
-            color: Palette.cream,
-            shadows: [
-              Shadow(color: Palette.outline, offset: Offset(0, 1.5)),
-              Shadow(color: Palette.outline, offset: Offset(1, 0)),
-            ],
-          ),
+          style: TextStyle(fontFamily: _jua, fontSize: 12, color: Color(0xFFFFF8EA), shadows: Wood.outlineShadows),
         ),
       ],
     );

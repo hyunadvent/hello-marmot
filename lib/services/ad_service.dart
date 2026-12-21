@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../app/palette.dart';
-import '../app/theme.dart';
+import '../app/widgets/wood.dart';
 import '../art/marmot_sprite.dart';
 
 /// 광고. 게임 화면은 `AdService.instance.showRewarded(context)`만 부른다.
@@ -26,7 +25,7 @@ class FakeAdService implements AdService {
       context: context,
       barrierDismissible: false,
       barrierLabel: '광고',
-      barrierColor: Colors.black87,
+      barrierColor: const Color(0xCC2E2214),
       pageBuilder: (_, __, ___) => _FakeAdPage(duration: duration, reason: reason),
     );
     return ok ?? false;
@@ -70,23 +69,42 @@ class _FakeAdPageState extends State<_FakeAdPage> {
     return PopScope(
       canPop: false,
       child: Material(
-        color: Palette.dirtDark,
+        color: Colors.transparent,
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const MarmotSprite(pose: MarmotPose.wave, height: 140),
-              const SizedBox(height: 16),
-              const Text('광고 (베타용 가짜 화면)',
-                  style: TextStyle(color: Palette.cream, fontSize: 20, fontWeight: FontWeight.w800)),
-              if (widget.reason != null) ...[
-                const SizedBox(height: 6),
-                Text(widget.reason!, style: AppText.sub.copyWith(color: Palette.belly)),
-              ],
-              const SizedBox(height: 20),
-              Text('$_left',
-                  style: const TextStyle(color: Palette.riceCracker, fontSize: 56, fontWeight: FontWeight.w900)),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 30),
+            child: WoodBox(
+              radius: 28,
+              rimWidth: 6,
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('광고 (베타용 가짜 화면)', style: TextStyle(color: Wood.text, fontSize: 20)),
+                  if (widget.reason != null) ...[
+                    const SizedBox(height: 4),
+                    Text(widget.reason!, style: const TextStyle(color: Wood.textSub, fontSize: 15)),
+                  ],
+                  const SizedBox(height: 12),
+                  const MarmotSprite(pose: MarmotPose.wave, height: 130),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: 74,
+                    height: 74,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Wood.yellow,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Wood.outline, width: 2.5),
+                      boxShadow: const [BoxShadow(color: Wood.rimShade, offset: Offset(0, 4))],
+                    ),
+                    child: Text('$_left', style: const TextStyle(color: Wood.text, fontSize: 38, height: 1.1)),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('잠시 뒤 자동으로 닫혀요', style: TextStyle(color: Wood.textSub, fontSize: 13)),
+                ],
+              ),
+            ),
           ),
         ),
       ),

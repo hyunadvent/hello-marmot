@@ -16,11 +16,14 @@ ThemeData buildAppTheme() {
     scaffoldBackgroundColor: Palette.cream,
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(
-      bodyColor: Palette.outline,
-      displayColor: Palette.outline,
-    ),
+    textTheme: base.textTheme.apply(bodyColor: Palette.outline, displayColor: Palette.outline),
     dialogTheme: const DialogThemeData(backgroundColor: Colors.transparent),
+    // 글자 입력 커서·선택 손잡이는 나무 갈색.
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: Color(0xFF5E3E26),
+      selectionColor: Color(0x66F4CB6C),
+      selectionHandleColor: Color(0xFFCEA06E),
+    ),
   );
 }
 
@@ -28,20 +31,8 @@ ThemeData buildAppTheme() {
 class AppText {
   AppText._();
 
-  static const title = TextStyle(
-    color: Palette.outline,
-    fontSize: 24,
-  );
-  static const heading = TextStyle(
-    color: Palette.outline,
-    fontSize: 18,
-  );
-  static const body = TextStyle(
-    color: Palette.outline,
-    fontSize: 15,
-  );
-  static const sub = TextStyle(
-    color: Palette.textSub,
-    fontSize: 13,
-  );
+  static const title = TextStyle(color: Palette.outline, fontSize: 24);
+  static const heading = TextStyle(color: Palette.outline, fontSize: 18);
+  static const body = TextStyle(color: Palette.outline, fontSize: 15);
+  static const sub = TextStyle(color: Palette.textSub, fontSize: 13);
 }

@@ -1,8 +1,8 @@
+import '../app/widgets/wood.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../app/palette.dart';
 import '../art/marmot_sprite.dart';
 import '../game/ui/board_view.dart';
 import '../game/ui/game_art.dart';
@@ -11,7 +11,7 @@ import '../game/ui/speech_bubble.dart';
 import 'tutorial_director.dart';
 import 'tutorial_script.dart';
 
-const _jua = TextStyle(fontFamily: 'Jua', color: Palette.outline);
+const _jua = TextStyle(fontFamily: 'Jua', color: Wood.text);
 
 /// 말풍선 마멋: 왼쪽에 마멋, 오른쪽에 말풍선(설명 줄이면 "다음" 버튼).
 class TutorialBubble extends StatelessWidget {
@@ -52,7 +52,7 @@ class TutorialBubble extends StatelessWidget {
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 180),
                       child: Text(
-                        text,
+                        keepWords(text),
                         key: ValueKey('${d.index}$failed'),
                         textAlign: button == null ? TextAlign.center : TextAlign.start,
                         style: _jua.copyWith(fontSize: 15.5, height: 1.38, color: const Color(0xFF5E3E26)),
@@ -88,16 +88,19 @@ class _NextButton extends StatelessWidget {
       label: label,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40, minWidth: 84),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-          decoration: BoxDecoration(
-            color: Palette.riceCracker,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Palette.outline, width: 3),
-            boxShadow: const [BoxShadow(color: Palette.riceCrackerDeep, offset: Offset(0, 3))],
+        child: WoodBox(
+          fill: Wood.yellow,
+          radius: 21,
+          rimWidth: 4,
+          depth: 3,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 26, minWidth: 64),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label, textAlign: TextAlign.center, style: _jua.copyWith(fontSize: 17, color: Wood.text)),
+            ),
           ),
-          child: Text(label, textAlign: TextAlign.center, style: _jua.copyWith(fontSize: 17)),
         ),
       ),
     );
@@ -158,9 +161,10 @@ class _TutorialPointerState extends State<TutorialPointer> with SingleTickerProv
           final pawH = (target.cell != null ? r.height * 1.15 : 60.0).clamp(48.0, 84.0);
           final pawW = pawH * GameArt.pawArmAspect;
           // 목표 그림처럼 손끝은 칸 오른쪽 아래쪽을 짚어 숫자를 가리지 않는다(HUD는 가운데).
-          final tip = target.cell != null
-              ? Offset(r.left + r.width * 0.78, r.top + r.height * 0.8)
-              : Offset(r.center.dx + r.width * 0.1, r.center.dy + r.height * 0.2);
+          final tip =
+              target.cell != null
+                  ? Offset(r.left + r.width * 0.78, r.top + r.height * 0.8)
+                  : Offset(r.center.dx + r.width * 0.1, r.center.dy + r.height * 0.2);
           final ring = r.width * GameArt.glowRingScale;
           return Stack(
             clipBehavior: Clip.none,

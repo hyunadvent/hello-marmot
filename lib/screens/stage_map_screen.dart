@@ -44,7 +44,7 @@ class _StageMapScreenState extends State<StageMapScreen> {
       await showMarmotPopup<void>(
         context,
         title: '무한 모드',
-        child: Text('스테이지 ${AppConstants.endlessUnlockStage}를 깨면\n열려요!'),
+        child: _LockedBody('스테이지 ${AppConstants.endlessUnlockStage}를 깨면\n열려요!'),
         actions: (ctx) => [PrimaryButton(label: '알겠어요', height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx))],
       );
       return;
@@ -52,7 +52,14 @@ class _StageMapScreenState extends State<StageMapScreen> {
     final picked = await showMarmotPopup<Difficulty>(
       context,
       title: '무한 모드',
-      child: const Text('판 크기를 골라 주세요'),
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MarmotSprite(pose: MarmotPose.wave, height: 74),
+          SizedBox(height: 6),
+          Text('판 크기를 골라 주세요', style: TextStyle(color: Wood.text, fontSize: 17)),
+        ],
+      ),
       actions:
           (ctx) => [
             for (final diff in Difficulty.values)
@@ -249,12 +256,40 @@ class _StageMapScreenState extends State<StageMapScreen> {
       await showMarmotPopup<void>(
         context,
         title: '잠겨 있어요',
-        child: Text('앞의 징검다리를 먼저 건너야\n스테이지 $stage에 갈 수 있어요.'),
+        child: _LockedBody('앞의 징검다리를 먼저 건너야\n스테이지 $stage에 갈 수 있어요.'),
         actions: (ctx) => [PrimaryButton(label: '알겠어요', height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx))],
       );
       return;
     }
     await GameFlow.playStage(context, stage);
+  }
+}
+
+/// 잠긴 곳 안내: 자물쇠와 숨은 마멋, 안내 글.
+class _LockedBody extends StatelessWidget {
+  const _LockedBody(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 78,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              const MarmotSprite(pose: MarmotPose.hiding, height: 72),
+              Positioned(right: -34, bottom: 2, child: Image.asset(Wood.lock, height: 38)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.35)),
+      ],
+    );
   }
 }
 

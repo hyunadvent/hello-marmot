@@ -34,8 +34,24 @@ class _LobbyScreenState extends State<LobbyScreen> {
         maxLength: 8,
         autofocus: true,
         textAlign: TextAlign.center,
-        style: AppText.heading,
-        decoration: const InputDecoration(counterText: ''),
+        style: const TextStyle(fontFamily: 'Jua', fontSize: 22, color: Wood.text),
+        cursorColor: Wood.text,
+        decoration: InputDecoration(
+          counterText: '',
+          hintText: '마멋 이름',
+          hintStyle: const TextStyle(color: Wood.textSub),
+          filled: true,
+          fillColor: Wood.creamDeep,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Wood.innerLine, width: 1.5),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: Wood.outline, width: 2),
+          ),
+        ),
       ),
       actions:
           (ctx) => [

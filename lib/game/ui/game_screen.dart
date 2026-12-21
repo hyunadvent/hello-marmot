@@ -1,3 +1,4 @@
+import '../../app/widgets/wood.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -389,7 +390,7 @@ class _MessageStripState extends State<_MessageStrip> {
                         child: SizedBox(
                           width: double.infinity,
                           child: Text(
-                            text,
+                            keepWords(text),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
@@ -420,21 +421,18 @@ class _GeneratingCover extends StatelessWidget {
       child: ColoredBox(
         color: const Color(0x88000000),
         child: Center(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
-            decoration: BoxDecoration(
-              color: Palette.cream,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Palette.outline, width: 4),
-            ),
+          child: WoodBox(
+            radius: 26,
+            rimWidth: 6,
+            padding: const EdgeInsets.fromLTRB(26, 16, 26, 18),
             child: const Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 MarmotSprite(pose: MarmotPose.hiding, height: 70),
                 SizedBox(height: 8),
-                Text('판을 고르는 중...', style: TextStyle(fontFamily: 'Jua', fontSize: 20, color: Palette.outline)),
+                Text('판을 고르는 중...', style: TextStyle(fontFamily: 'Jua', fontSize: 20, color: Wood.text)),
                 SizedBox(height: 4),
-                Text('찍지 않고 풀리는 판만 골라요', style: TextStyle(fontFamily: 'Jua', fontSize: 14, color: Palette.textSub)),
+                Text('찍지 않고 풀리는 판만 골라요', style: TextStyle(fontFamily: 'Jua', fontSize: 14, color: Wood.textSub)),
               ],
             ),
           ),
