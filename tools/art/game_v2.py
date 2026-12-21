@@ -153,24 +153,108 @@ def board_frame() -> Image.Image:
 # ---------------------------------------------------------------- 칸
 
 
+def _mask_layer(msk: np.ndarray, col, blur=0.8, alpha=1.0) -> Image.Image:
+    h, w = msk.shape
+    a = np.zeros((h, w, 4), np.uint8)
+    a[..., 0], a[..., 1], a[..., 2] = col
+    a[..., 3] = (np.clip(ndimage.gaussian_filter(msk.astype(float), blur), 0, 1) * 255 * alpha).astype(np.uint8)
+    return Image.fromarray(a)
+
+
+def _field_layer(field: np.ndarray, msk: np.ndarray, col, blur: float, alpha=1.0) -> Image.Image:
+    """[field]를 흐린 뒤 [msk] 안쪽만 남긴 색 층(바깥으로 번지지 않음)."""
+    f = np.clip(ndimage.gaussian_filter(field.astype(float), blur), 0, 1)
+    soft = np.clip(ndimage.gaussian_filter(msk.astype(float), 0.8), 0, 1)
+    h, w = msk.shape
+    a = np.zeros((h, w, 4), np.uint8)
+    a[..., 0], a[..., 1], a[..., 2] = col
+    a[..., 3] = (f * soft * 255 * alpha).astype(np.uint8)
+    return Image.fromarray(a)
+
+
 def tile_sand(seed=3, alt=False) -> Image.Image:
-    """열린 칸: 밝은 모래 흙. 평평한 면 + 아주 옅은 가운데 빛 + 작은 알갱이."""
+    """열린 칸(칸 디자인 목표.png): 둥근 모서리 모래 판. 얇은 갈색 테, 아래쪽 살짝 진한 턱,
+    왼쪽 위 옅은 빛, 짧은 가로 알갱이 몇 개."""
     rnd = random.Random(seed)
     c = Canvas(100, 100, 4.0, 4)
-    base = (234, 198, 150) if alt else SAND
-    c.poly(rrect_pts(3, 3, 97, 97, 12), base, (176, 132, 90), 2.0)
-    # 테 안쪽 살짝 진한 띠(움푹한 느낌)
-    c.poly(rrect_pts(5.5, 5.5, 94.5, 94.5, 10), None, (222, 182, 134), 1.6)
-    hi = Image.new("RGBA", c.img.size, (246, 216, 172, 0))
-    hd = ImageDraw.Draw(hi)
-    hd.ellipse([*c.P(22, 20), *c.P(78, 70)], fill=(246, 216, 172, 120))
-    hi = hi.filter(ImageFilter.GaussianBlur(10 * c.k))
-    c.img.alpha_composite(hi)
-    for _ in range(10):
-        x, y = rnd.uniform(14, 86), rnd.uniform(16, 86)
-        c.ellipse(x, y, rnd.uniform(0.8, 1.5), rnd.uniform(0.5, 0.9), SAND_DOT, None, angle=rnd.uniform(-20, 20))
-    c.line(catmull([(16, 7.6), (50, 7.0), (84, 7.6)], closed=False), (246, 224, 186), 1.1)
+    k = c.k
+    base = (236, 203, 156) if alt else (234, 200, 152)
+    mask = Canvas(100, 100, 4.0, 4)
+    mask.poly(rrect_pts(3.5, 3.5, 96.5, 96.5, 13), (0, 0, 0), None)
+    m = np.array(mask.img.getchannel("A")) > 128
+    outer = ndimage.binary_dilation(m, iterations=int(1.8 * k))
+    c.img.alpha_composite(_mask_layer(outer, (178, 128, 86)))
+    c.img.alpha_composite(_mask_layer(m, base))
+    hh, ww = m.shape
+    yy = np.linspace(0, 1, hh)[:, None] * np.ones((1, ww))
+    xx = np.ones((hh, 1)) * np.linspace(0, 1, ww)[None, :]
+    # 아래쪽 턱: 안쪽 가장자리를 따라 아래로 갈수록 진하게
+    edge = m & ~ndimage.binary_erosion(m, iterations=int(5 * k))
+    lower = np.clip((yy - 0.55) / 0.35, 0, 1)
+    c.img.alpha_composite(_field_layer(edge * lower, m, (212, 164, 114), 1.6 * k, 0.9))
+    c.img.alpha_composite(_field_layer(np.clip((yy - 0.86) / 0.1, 0, 1), m, (206, 156, 106), 1.2 * k, 0.8))
+    # 왼쪽 위 빛
+    lit = m * np.clip(1 - (xx * 0.8 + yy) / 0.9, 0, 1)
+    c.img.alpha_composite(_field_layer(lit, m, (246, 220, 180), 4 * k, 0.55))
+    # 짧은 가로 알갱이
+    for _ in range(7):
+        x, y = rnd.uniform(16, 84), rnd.uniform(16, 84)
+        c.ellipse(x, y, rnd.uniform(1.6, 2.6), rnd.uniform(0.6, 0.9), (214, 166, 116), None, angle=rnd.uniform(-8, 8))
     return c.result()
+
+
+def tile_bush(seed: int) -> Image.Image:
+    """닫힌 칸(칸 디자인 목표.png): 윗면이 평평하고 가장자리가 보송한 잔디 덩어리가
+    갈색 흙 받침 위에 얹혀 있다. 클로버·작은 흰 꽃."""
+    rnd = random.Random(seed)
+    c = Canvas(100, 100, 4.0, 4)
+    k = c.k
+    # 흙 받침
+    soil = Canvas(100, 100, 4.0, 4)
+    soil.poly(rrect_pts(4.5, 50, 95.5, 96.5, 11), (0, 0, 0), None)
+    sm = np.array(soil.img.getchannel("A")) > 128
+    hh, ww = sm.shape
+    yy = np.linspace(0, 1, hh)[:, None] * np.ones((1, ww))
+    xx = np.ones((hh, 1)) * np.linspace(0, 1, ww)[None, :]
+    c.img.alpha_composite(_mask_layer(ndimage.binary_dilation(sm, iterations=int(1.8 * k)), (98, 64, 38)))
+    c.img.alpha_composite(_mask_layer(sm, (164, 118, 78)))
+    c.img.alpha_composite(_field_layer(np.clip((yy - 0.82) / 0.12, 0, 1), sm, (132, 90, 56), 1.2 * k, 0.9))
+    for _ in range(6):
+        c.ellipse(rnd.uniform(14, 86), rnd.uniform(84, 91), rnd.uniform(1.4, 2.4), rnd.uniform(0.7, 1.1), (138, 96, 60), None)
+    # 잔디 덩어리: 둥근 사각형 + 가장자리 작은 혹들(보송한 윤곽)
+    g = Canvas(100, 100, 4.0, 4)
+    g.poly(rrect_pts(5, 5, 95, 78, 12), (0, 0, 0), None)
+    for i in range(30):  # 윗변: 크기가 들쭉날쭉한 잔 혹
+        x = 7 + i * 2.95 + rnd.uniform(-0.8, 0.8)
+        r = rnd.uniform(1.4, 2.6)
+        g.ellipse(x, 5.2 + rnd.uniform(-0.9, 0.5), r, r * 0.9, (0, 0, 0), None)
+    for i in range(24):  # 옆변
+        y = 9 + i * 2.8 + rnd.uniform(-0.6, 0.6)
+        g.ellipse(4.8 + rnd.uniform(-0.6, 0.3), y, rnd.uniform(1.2, 2.2), rnd.uniform(1.4, 2.4), (0, 0, 0), None)
+        g.ellipse(95.2 + rnd.uniform(-0.3, 0.6), y, rnd.uniform(1.2, 2.2), rnd.uniform(1.4, 2.4), (0, 0, 0), None)
+    for i in range(26):  # 아랫변: 흙 위로 늘어진 풀 끝(길이 들쭉날쭉)
+        x = 6.5 + i * 3.5 + rnd.uniform(-0.6, 0.6)
+        g.poly([(x - 1.9, 76.5), (x + rnd.uniform(-0.9, 0.9), 79.5 + rnd.uniform(0, 3.2)), (x + 1.9, 76.5)], (0, 0, 0), None)
+    gm = np.array(g.img.getchannel("A")) > 128
+    c.img.alpha_composite(_mask_layer(ndimage.binary_dilation(gm, iterations=int(1.6 * k)), (104, 126, 58)))
+    c.img.alpha_composite(_mask_layer(gm, (184, 206, 114)))
+    # 아래쪽은 짙게, 왼쪽 위는 밝게
+    c.img.alpha_composite(_field_layer(np.clip((yy - 0.52) / 0.26, 0, 1), gm, (138, 168, 80), 2.0 * k, 0.95))
+    c.img.alpha_composite(_field_layer(np.clip(1 - (xx * 0.7 + yy * 1.1) / 0.85, 0, 1), gm, (212, 230, 146), 5 * k, 0.7))
+    # 잔디 결: 짧은 획(밝은 것·짙은 것)
+    for _ in range(26):
+        x, y = rnd.uniform(12, 88), rnd.uniform(11, 66)
+        s2 = rnd.uniform(2.2, 3.4)
+        col = (204, 226, 140) if y < 38 else (150, 180, 92)
+        c.line([(x - s2 * 0.45, y - s2), (x, y)], col, 0.7)
+        c.line([(x + s2 * 0.45, y - s2 * 1.05), (x, y)], col, 0.7)
+    for _ in range(10):
+        c.dot(rnd.uniform(12, 88), rnd.uniform(10, 40), rnd.uniform(0.6, 1.0), (222, 238, 168))
+    clover(c, rnd.uniform(64, 76), rnd.uniform(18, 26), 6.6, rnd.uniform(0, 90), False, 1.0)
+    clover(c, rnd.uniform(18, 28), rnd.uniform(46, 56), 6.0, rnd.uniform(0, 90), False, 1.0)
+    tiny_flower(c, rnd.uniform(66, 80), rnd.uniform(52, 62), 2.8)
+    return c.result()
+
 
 def bush_top_poly(rnd: random.Random, x0, y0, x1, y1, bumps=7, amp=3.2):
     """윗변·옆이 몽글몽글한 덤불 윤곽(시계 방향)."""
@@ -210,69 +294,6 @@ def tiny_flower(c: Canvas, x, y, r):
         c.ellipse(x + r * 0.7 * math.cos(a), y + r * 0.7 * math.sin(a), r * 0.55, r * 0.55, (255, 252, 240), None)
     c.dot(x, y, r * 0.38, (246, 206, 92))
 
-
-def tile_bush(seed: int) -> Image.Image:
-    """닫힌 칸: 큰 잎 덩어리 3~4개로 된 몽실한 덤불 + 아래 얇은 흙 띠."""
-    rnd = random.Random(seed)
-    c = Canvas(100, 100, 4.0, 4)
-    k = c.k
-    # 흙 띠
-    c.poly(rrect_pts(6, 60, 94, 97, 11), SOIL, OL_D, 2.4)
-    for _ in range(5):
-        c.ellipse(rnd.uniform(16, 84), rnd.uniform(86, 92), rnd.uniform(1.2, 2.0), rnd.uniform(0.8, 1.2), SOIL_D, None)
-    # 덤불 윤곽: 윗변 큰 혹 4개 + 둥근 옆 + 흙 위로 살짝 늘어진 아랫변
-    lumps = [(20, 22, 15.5), (41, 18, 15.5), (62, 18, 15.5), (81, 23, 15)]
-    mask = Canvas(100, 100, 4.0, 4)
-    for x, y, r in lumps:
-        mask.ellipse(x + rnd.uniform(-1, 1), y + rnd.uniform(-1, 1), r, r * 0.9, (0, 0, 0), None)
-    mask.poly(rrect_pts(3, 20, 97, 74, 14), (0, 0, 0), None)
-    for x in (18, 40, 62, 84):
-        mask.ellipse(x, 73, 12, 6, (0, 0, 0), None)
-    m = np.array(mask.img.getchannel("A")) > 128
-    outer = ndimage.binary_dilation(m, iterations=int(2.4 * k))
-
-    def layer(msk, col, blur=0.8):
-        h, w = msk.shape
-        a = np.zeros((h, w, 4), np.uint8)
-        a[..., 0], a[..., 1], a[..., 2] = col
-        a[..., 3] = (ndimage.gaussian_filter(msk.astype(float), blur) * 255).astype(np.uint8)
-        return Image.fromarray(a)
-
-    c.img.alpha_composite(layer(outer, OL_D))
-    c.img.alpha_composite(layer(m, BUSH))
-    hh = m.shape[0]
-    yy = np.linspace(0, 1, hh)[:, None]
-    sh = ndimage.gaussian_filter(m * np.clip((yy - 0.46) / 0.28, 0, 1), 1.6 * k)
-    c.img.alpha_composite(tint_layer(sh * m, BUSH_D, 0.8))
-    # 혹마다 밝은 윗면(왼쪽 위 빛)
-    lit = Canvas(100, 100, 4.0, 4)
-    lit.img = Image.new("RGBA", lit.img.size, (*BUSH_L, 0))
-    lit.d = ImageDraw.Draw(lit.img)
-    for x, y, r in lumps:
-        lit.ellipse(x - r * 0.18, y - r * 0.05, r * 0.62, r * 0.48, (*BUSH_L, 255), None)
-    for x, y in ((30, 44), (56, 42), (78, 46)):
-        lit.ellipse(x, y, 10, 7, (*BUSH_L, 150), None)
-    lit.img = lit.img.filter(ImageFilter.GaussianBlur(3.2 * k))
-    inner = ndimage.binary_erosion(m, iterations=int(2 * k)).astype(float)
-    a = np.array(lit.img)
-    a[..., 3] = (a[..., 3] * inner).astype(np.uint8)
-    c.img.alpha_composite(Image.fromarray(a))
-    # 혹 사이 골(짧은 호)
-    for x, y, r in lumps[1:]:
-        c.arc(x - r * 0.95, y + r * 0.55, r * 0.5, r * 0.55, 300, 380, BUSH_DD, 1.1)
-    for x, y in ((34, 58), (60, 56)):
-        c.arc(x, y, 9, 6, 200, 330, (132, 162, 76), 1.0)
-    for _ in range(16):
-        x, y = rnd.uniform(16, 84), rnd.uniform(22, 66)
-        s2 = rnd.uniform(2.4, 3.6)
-        col = (140, 170, 84) if y < 44 else BUSH_DD
-        c.line([(x - s2 * 0.5, y - s2), (x, y)], col, 0.9)
-        c.line([(x + s2 * 0.5, y - s2 * 1.05), (x, y)], col, 0.9)
-    clover(c, rnd.uniform(62, 74), rnd.uniform(22, 30), 6.4, rnd.uniform(0, 90), False, 1.0)
-    if rnd.random() < 0.75:
-        clover(c, rnd.uniform(20, 30), rnd.uniform(50, 58), 5.0, rnd.uniform(0, 90), False, 0.9)
-    tiny_flower(c, rnd.uniform(70, 82), rnd.uniform(56, 64), 3.0)
-    return c.result()
 
 def glow_ring() -> Image.Image:
     """튜토리얼·시작 칸 강조: 노란 부드러운 빛 테두리(칸 위에 얹는 투명 그림, 칸보다 조금 큼)."""

@@ -40,7 +40,21 @@ class TutorialDirector extends ChangeNotifier {
     return allow(input, controller);
   }
 
-  void _onBlocked() {
+  /// 막힌 입력(판·버튼을 눌렀지만 이 줄에서 받지 않는 동작). 설명 줄이면 "다음"처럼 넘기고,
+  /// 도망 안내 중이면 "다시 해 보기"처럼, 아니면 말풍선을 흔든다.
+  void _onBlocked() => tapAnywhere();
+
+  /// 화면 아무 곳이나 눌렀을 때.
+  void tapAnywhere() {
+    if (finished) return;
+    if (failed) {
+      retry();
+      return;
+    }
+    if (line.isExplain) {
+      next();
+      return;
+    }
     blockedSerial++;
     notifyListeners();
   }

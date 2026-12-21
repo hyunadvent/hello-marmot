@@ -84,7 +84,7 @@ void main() {
       c.tapCell(m);
       await _settle();
       expect(c.stateAt(m), CellState.awake);
-      expect(c.timerAt(m), 3);
+      expect(c.timerAt(m), MarmotGame.defaultTimerTurns);
       while (c.timerRunning && c.status == GameStatus.playing) {
         c.pass();
         await _settle();
@@ -105,15 +105,15 @@ void main() {
     var finished = false;
     final d = TutorialDirector(step: 1, controller: c, onFinish: () => finished = true);
     final start = c.game!.startCell;
-    // 설명 줄에서는 판을 누를 수 없다.
+    // 설명 줄에서 판을 누르면 칸은 열리지 않고 "다음"처럼 넘어간다.
     c.tapCell(start);
     await _settle();
     expect(c.started, isFalse);
-    expect(d.blockedSerial, 1);
-    d.next();
-    c.tapCell(_cell(1, 0, 0)); // 시작 칸이 아닌 곳
+    expect(d.index, 1);
+    c.tapCell(_cell(1, 0, 0)); // 시작 칸이 아닌 곳: 동작 줄에서는 막히고 말풍선이 흔들린다.
     await _settle();
     expect(c.started, isFalse);
+    expect(d.blockedSerial, 1);
     c.tapCell(start);
     await _settle();
     expect(c.started, isTrue);
@@ -125,6 +125,8 @@ void main() {
     expect(c.canOpenMenu(_cell(1, 0, 0)), isTrue);
     c.setCookies(_cell(1, 0, 0), 1);
     await _settle();
+    expect(c.isFedAt(_cell(1, 0, 0)), isTrue); // 숫자 1로 확정된 칸이라 마멋이 나와 먹는다.
+    d.next(); // 냠냠 설명
     c.toggleRiceMode();
     await _settle();
     c.tapCell(_cell(1, 4, 4));
@@ -178,21 +180,16 @@ void main() {
     await _settle();
     c.tapCell(tutorialDef(3).wakeCell!);
     await _settle();
-    expect(c.timerAt(tutorialDef(3).wakeCell!), 3);
+    expect(c.timerAt(tutorialDef(3).wakeCell!), 1);
     d.next(); // 깜짝 설명
     return (c, d);
   }
 
-  test('튜토리얼 3: 3턴 안에 둘레를 먹이면 진정, 기다리기 줄을 거쳐 끝난다', () async {
+  test('튜토리얼 3: 1턴 안에 둘레 중간 마멋을 먹이면 진정하고 끝난다', () async {
     final (c, d) = await wakeInTutorial3();
     final wake = tutorialDef(3).wakeCell!;
-    c.setCookies(_cell(3, 3, 5), 2);
-    await _settle();
-    c.setCookies(_cell(3, 5, 5), 1);
-    await _settle();
     expect(c.timerAt(wake), 1);
-    expect(d.line.allow, isNotNull); // 기다리기 줄
-    c.pass();
+    c.setCookies(_cell(3, 3, 5), 2);
     await _settle();
     expect(c.stateAt(wake), CellState.calmed);
     expect(d.failed, isFalse);
@@ -203,14 +200,9 @@ void main() {
     c.dispose();
   });
 
-  test('튜토리얼 3: 턴을 낭비해 도망가면 다시 해 보기로 처음부터', () async {
+  test('튜토리얼 3: 쌀과자 수를 틀려 도망가면 다시 해 보기로 처음부터', () async {
     final (c, d) = await wakeInTutorial3();
-    final med = _cell(3, 3, 5);
-    c.setCookies(med, 1);
-    await _settle();
-    c.setCookies(med, 3);
-    await _settle();
-    c.setCookies(med, 2);
+    c.setCookies(_cell(3, 3, 5), 1);
     await _settle();
     expect(c.stateAt(tutorialDef(3).wakeCell!), CellState.fled);
     expect(d.failed, isTrue);

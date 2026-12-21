@@ -55,7 +55,10 @@ void main() {
       final g = MarmotGame(t.toPuzzle());
       g.open(g.startCell);
       expect(g.allEmptyOpened, isTrue);
-      final marmots = [for (var i = 0; i < g.cellCount; i++) if (g.stateOf(i) == CellState.closed) i];
+      final marmots = [
+        for (var i = 0; i < g.cellCount; i++)
+          if (g.stateOf(i) == CellState.closed) i,
+      ];
       expect(marmots.length, 2);
       g.setCookies(marmots[0], 1);
       final e = g.setCookies(marmots[1], 1);
@@ -82,7 +85,7 @@ void main() {
       expect(g.isCleared, isTrue);
     });
 
-    test('튜토리얼 3: 일부러 연 중간 마멋을 3턴 안에 이웃 둘을 먹여 진정시킨다', () {
+    test('튜토리얼 3: 일부러 연 중간 마멋을 1턴 안에 이웃 하나를 먹여 진정시킨다', () {
       final t = tutorialDef(3);
       final g = MarmotGame(t.toPuzzle());
       g.open(g.startCell);
@@ -90,25 +93,20 @@ void main() {
       expect(g.puzzle.weights[w], 2);
       expect(g.stateOf(w), CellState.closed);
       final e = g.open(w);
-      expect(e.whereType<MarmotWoke>().single.turnsLeft, 3);
-      // 이웃 숨은 마멋들.
+      expect(e.whereType<MarmotWoke>().single.turnsLeft, 1);
+      // 이웃 숨은 마멋은 하나뿐.
       final hidden = [
         for (final n in g.layout.neighbors[w])
           if (g.puzzle.weights[n] > 0) n,
       ];
-      expect(hidden.length, 2);
-      for (final n in hidden) {
-        g.setCookies(n, g.puzzle.weights[n]);
-      }
-      final last = g.pass();
+      expect(hidden.length, 1);
+      final last = g.setCookies(hidden.single, g.puzzle.weights[hidden.single]);
       expect(last.whereType<MarmotCalmed>().single.cell, w);
       expect(g.hearts, 3);
 
       // 실패 연습: 다시 만들어 아무것도 안 먹이면 도망.
       final g2 = MarmotGame(t.toPuzzle())..open(t.toPuzzle().start);
       g2.open(w);
-      g2.pass();
-      g2.pass();
       final fail = g2.pass();
       expect(fail.whereType<MarmotFled>(), hasLength(1));
       expect(fail.whereType<MarmotWoke>().map((x) => x.cause), everyElement(WakeCause.chain));

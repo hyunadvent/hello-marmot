@@ -71,7 +71,7 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
                 const Spacer(flex: 2),
                 Text(
                   '${AppConstants.appName} 베타 0.1.0',
-                  style: const TextStyle(color: Color(0xFFFFF8EA), fontSize: 13, shadows: Wood.outlineShadows),
+                  style: const TextStyle(color: Color(0xFFFFF8EA), fontSize: 15, shadows: Wood.outlineShadows),
                 ),
                 const SizedBox(height: 10),
               ],

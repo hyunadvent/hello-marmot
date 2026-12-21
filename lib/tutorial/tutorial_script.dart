@@ -94,6 +94,7 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _cookiesOn({corner}),
           done: (c) => c.cookiesAt(corner) == 1,
         ),
+        TutorialLine('냠냠! 숫자로 확실한 칸에 맞게 주면\n마멋이 나와서 쌀과자를 먹어.', pose: MarmotPose.eating, target: _cell(corner)),
         TutorialLine(
           '잘했어! 이번엔 아래의 쌀과자 모드를 켜 봐.\n켜 두면 칸을 누를 때 쌀과자가 놓여.',
           pose: MarmotPose.victory,
@@ -109,7 +110,7 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _cookiesOn({far}),
           done: (c) => c.cookiesAt(far) == 1,
         ),
-        const TutorialLine('쌀과자 칸을 또 누르면 2개, 3개, 그다음엔 회수돼.\n모두 먹였으니 1단계 끝!', pose: MarmotPose.victory, finish: true),
+        const TutorialLine('아직 안 먹은 쌀과자 칸은 또 누르면 2개, 3개, 회수돼.\n모두 먹였으니 1단계 끝!', pose: MarmotPose.victory, finish: true),
       ];
     case 2:
       final a = at(0, 4), b = at(0, 5), mid = at(4, 4), one = at(0, 3), two = at(1, 4), two2 = at(3, 3);
@@ -167,7 +168,7 @@ List<TutorialLine> tutorialScript(int step) {
       ];
     case 3:
       final wake = def.wakeCell!;
-      final med = at(3, 5), small = at(5, 5);
+      final med = at(3, 5);
       bool resolved(GameController c) => c.stateAt(wake) != CellState.awake;
       return [
         const TutorialLine('마지막은 깜짝 타이머야!\n마멋 칸을 열면 마멋이 깜짝 놀라 깨어나.', pose: MarmotPose.alarmed),
@@ -186,35 +187,17 @@ List<TutorialLine> tutorialScript(int step) {
           watchFlee: true,
         ),
         TutorialLine(
-          '깜짝! 머리 위 숫자는 남은 턴이야.\n0이 될 때 둘레 숨은 마멋이 다 먹었으면 진정해.',
+          '깜짝! 딱 한 번 더 움직이면 판정해.\n그때 둘레 숨은 마멋이 다 먹었으면 진정해.',
           pose: MarmotPose.alarmed,
           target: _cell(wake),
           watchFlee: true,
         ),
         TutorialLine(
-          '쌀과자 놓기도 1턴이야. 서두르자!\n왼쪽 아래는 중간 마멋. 꾹 눌러 2개를 골라!',
+          '왼쪽 아래는 중간 마멋이야. 기회는 한 번!\n꾹 눌러 쌀과자 2개를 골라 줘.',
           pose: MarmotPose.alarmed,
           target: _cell(med),
           allow: _cookiesOn({med}),
           done: (c) => c.cookiesAt(med) == 2 || resolved(c),
-          watchFlee: true,
-        ),
-        TutorialLine(
-          '좋아! 오른쪽 아래 구석은 작은 마멋.\n쌀과자 1개!',
-          pose: MarmotPose.alarmed,
-          target: _cell(small),
-          allow: _cookiesOn({small}),
-          done: (c) => c.cookiesAt(small) == 1 || resolved(c),
-          skipIf: resolved,
-          watchFlee: true,
-        ),
-        TutorialLine(
-          '둘레는 다 먹였어. 남은 턴은\n기다리기 버튼으로 보내 보자.',
-          pose: MarmotPose.idle,
-          target: _hud(HudSpot.pass),
-          allow: (input, c) => input is PassInput,
-          done: resolved,
-          skipIf: resolved,
           watchFlee: true,
         ),
         const TutorialLine('진정 성공! 쌀과자를 먹고 다시 잠들었어.\n틀리면 도망가고 하트를 하나 잃어.', pose: MarmotPose.sleeping),

@@ -304,7 +304,7 @@ class _PassButton extends StatelessWidget {
         const SizedBox(height: 2),
         const Text(
           '한 턴 보내기',
-          style: TextStyle(fontFamily: _jua, fontSize: 12, color: Color(0xFFFFF8EA), shadows: Wood.outlineShadows),
+          style: TextStyle(fontFamily: _jua, fontSize: 13.5, color: Color(0xFFFFF8EA), shadows: Wood.outlineShadows),
         ),
       ],
     );

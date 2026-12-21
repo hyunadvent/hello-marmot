@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
 
-/// 판 문자열로 게임을 만든다.
-MarmotGame gameOf(List<String> rows, {int sc = 1, int sr = 1, int par = 100}) =>
-    MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: par));
+/// 판 문자열로 게임을 만든다. 타이머 흐름(연쇄·여러 타이머)을 넉넉히 보려고
+/// 여기서는 기본값과 달리 3턴 타이머, 마멋이 나와 먹는 규칙 끔. 실제 기본값은 "기본 규칙" 묶음에서 따로 본다.
+MarmotGame gameOf(List<String> rows, {int sc = 1, int sr = 1, int par = 100, int timer = 3, bool fed = false}) =>
+    MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: par), timerTurns: timer, revealFed: fed);
 
 int ix(MarmotGame g, int c, int r) => g.layout.index(c, r);
 
@@ -188,8 +189,10 @@ void main() {
       expect(fled.cell, m);
       expect(fled.heartsLeft, 2);
       expect(g.stateOf(m), CellState.fled);
-      expect(only<CookiesReturned>(e.where((x) => x is CookiesReturned && x.cells.contains(ix(g, 4, 4))).toList())
-          .cells, contains(ix(g, 4, 4)));
+      expect(
+        only<CookiesReturned>(e.where((x) => x is CookiesReturned && x.cells.contains(ix(g, 4, 4))).toList()).cells,
+        contains(ix(g, 4, 4)),
+      );
       expect(g.cookiesAt(ix(g, 4, 4)), 0);
       final chain = e.whereType<MarmotWoke>().toList();
       expect(chain.map((w) => w.cell), [ix(g, 3, 4)]);
@@ -216,15 +219,7 @@ void main() {
 
     test('하트를 모두 잃으면 실패하고, 이어 하기 뒤 계속한다', () {
       // 큰 판에서 외딴 마멋 셋을 차례로 깨우고 이웃을 틀리게 둔다.
-      final g = gameOf([
-        '0000000',
-        '0000000',
-        '0000000',
-        '0000000',
-        '1010100',
-        '1010100',
-      ], sc: 1, sr: 1)
-        ..open(8);
+      final g = gameOf(['0000000', '0000000', '0000000', '0000000', '1010100', '1010100'], sc: 1, sr: 1)..open(8);
       final tops = [ix(g, 0, 4), ix(g, 2, 4), ix(g, 4, 4)];
       // 각 마멋 아래칸은 숨은 작은 마멋. 쌀과자 0개라 판정 실패.
       List<GameEvent> last = [];
@@ -446,5 +441,72 @@ void main() {
         expect(g.fedMarmots.values.fold(0, (a, b) => a + b), stagePuzzle(stage).composition.count);
       });
     }
+  });
+
+  group('기본 규칙(1턴 타이머 · 확정되면 나와 먹기)', () {
+    MarmotGame real(List<String> rows, {int sc = 1, int sr = 0}) =>
+        MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: 100));
+
+    test('기본 타이머는 1턴: 깨운 다음 동작 하나 뒤 바로 판정', () {
+      final g = real(['0000', '0000', '1001']);
+      g.open(g.startCell);
+      final woke = g.open(ix(g, 0, 2));
+      expect(only<MarmotWoke>(woke).turnsLeft, 1);
+      final e = g.pass();
+      expect(only<MarmotCalmed>(e).cell, ix(g, 0, 2));
+    });
+
+    test('1턴 안에 둘레를 못 먹이면 도망하고 이웃이 연쇄로 깬다', () {
+      final g = real(['0000', '0000', '1100'], sc: 3);
+      g.open(g.startCell);
+      g.open(ix(g, 0, 2));
+      final e = g.pass();
+      expect(only<MarmotFled>(e).cell, ix(g, 0, 2));
+      expect(only<MarmotWoke>(e).cause, WakeCause.chain);
+      expect(g.hearts, 2);
+    });
+
+    test('숫자로 확정된 칸에 무게만큼 놓으면 마멋이 나와 먹고, 그 칸은 더 못 바꾼다', () {
+      final g = real(['0000', '0000', '1001']);
+      g.open(g.startCell);
+      final m = ix(g, 0, 2);
+      final e = g.setCookies(m, 1);
+      expect(only<MarmotFed>(e).fed, [(m, 1)]);
+      expect(g.isFed(m), isTrue);
+      expect(g.isPlaying, isTrue);
+      expect(only<ActionRejected>(g.setCookies(m, 0)).reason, RejectReason.alreadyFed);
+      expect(only<ActionRejected>(g.cycleCookies(m)).reason, RejectReason.alreadyFed);
+    });
+
+    test('수가 틀리면 먹지 않는다', () {
+      final g = real(['0000', '0000', '2001']);
+      g.open(g.startCell);
+      final e = g.setCookies(ix(g, 0, 2), 1);
+      expect(e.whereType<MarmotFed>(), isEmpty);
+      expect(g.isFed(ix(g, 0, 2)), isFalse);
+    });
+
+    test('아직 확정되지 않으면 맞게 놓아도 기다렸다가, 확정되는 순간 먹는다', () {
+      final g = real(['00', '00', '10'], sc: 0);
+      g.open(g.startCell);
+      final m = ix(g, 0, 2);
+      expect(g.stateOf(ix(g, 1, 2)), CellState.closed);
+      final placed = g.setCookies(m, 1);
+      expect(placed.whereType<MarmotFed>(), isEmpty, reason: '(0,2)와 (1,2) 중 어디인지 아직 모른다');
+      final opened = g.open(ix(g, 1, 2));
+      expect(only<MarmotFed>(opened).fed, [(m, 1)]);
+      expect(opened.last, isA<GameCleared>());
+    });
+
+    test('먹은 칸은 실행 취소로 되돌아간다', () {
+      final g = real(['0000', '0000', '1001']);
+      g.open(g.startCell);
+      final m = ix(g, 0, 2);
+      g.setCookies(m, 1);
+      expect(g.isFed(m), isTrue);
+      g.undo();
+      expect(g.isFed(m), isFalse);
+      expect(g.cookiesAt(m), 0);
+    });
   });
 }

@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'board.dart';
 import 'events.dart';
 import 'hint.dart';
+import 'solver.dart';
 
 /// 칸이 지금 어떤 모습인지.
 enum CellState {
@@ -64,13 +65,15 @@ class ScoreBreakdown {
 
 class _Snapshot {
   _Snapshot(MarmotGame g)
-      : states = List.of(g._state),
-        cookies = Uint8List.fromList(g._cookies),
-        hearts = g._hearts,
-        started = g._started,
-        turns = g._turns,
-        calms = g._calms,
-        flees = g._flees;
+    : states = List.of(g._state),
+      cookies = Uint8List.fromList(g._cookies),
+      hearts = g._hearts,
+      started = g._started,
+      turns = g._turns,
+      calms = g._calms,
+      flees = g._flees,
+      fed = Set.of(g._fed);
+  final Set<int> fed;
   final List<CellState> states;
   final Uint8List cookies;
   final int hearts;
@@ -82,12 +85,18 @@ class _Snapshot {
 
 /// 게임 한 판.
 class MarmotGame {
-  MarmotGame(this.puzzle, {this.maxHearts = 3, this.requireStartFirst = true})
-      : _state = List.filled(puzzle.layout.length, CellState.closed),
-        _cookies = Uint8List(puzzle.layout.length),
-        _hearts = maxHearts;
+  MarmotGame(
+    this.puzzle, {
+    this.maxHearts = 3,
+    this.requireStartFirst = true,
+    this.timerTurns = defaultTimerTurns,
+    this.revealFed = true,
+  }) : _state = List.filled(puzzle.layout.length, CellState.closed),
+       _cookies = Uint8List(puzzle.layout.length),
+       _hearts = maxHearts;
 
-  static const int timerTurns = 3;
+  /// 깜짝 타이머 기본 턴 수(깨운 다음 동작 하나가 끝나면 판정).
+  static const int defaultTimerTurns = 1;
   static const int pointsPerWeight = 100;
   static const int calmPoints = -50;
   static const int fleePoints = -200;
@@ -100,11 +109,20 @@ class MarmotGame {
   /// 참이면 첫 동작은 시작 칸 열기만 받는다(스테이지·튜토리얼·무한 모두 기본).
   final bool requireStartFirst;
 
+  /// 깜짝 타이머 턴 수.
+  final int timerTurns;
+
+  /// 참이면 숫자로 확정된 칸에 쌀과자가 정확히 놓였을 때 마멋이 나와 먹는다([MarmotFed]).
+  final bool revealFed;
+
   final List<CellState> _state;
   final Uint8List _cookies;
 
   /// 깨어난 마멋 칸 → 남은 턴. 깨어난 순서를 지킨다.
   final LinkedHashMap<int, int> _timers = LinkedHashMap();
+
+  /// 숫자로 확정된 칸에 쌀과자가 정확히 놓여 마멋이 나와 먹은 칸(닫힌 칸, 더는 못 바꿈).
+  final Set<int> _fed = {};
 
   int _hearts;
   bool _started = false;
@@ -133,6 +151,10 @@ class MarmotGame {
   bool get started => _started;
   int get hearts => _hearts;
   int get turns => _turns;
+
+  /// 마멋이 나와 쌀과자를 먹은 칸인지(숫자로 확정 + 쌀과자 수가 무게와 같음).
+  bool isFed(int cell) => _fed.contains(cell);
+  Set<int> get fedCells => Set.unmodifiable(_fed);
   int get calmCount => _calms;
   int get fleeCount => _flees;
   int get hintsUsed => _hints;
@@ -256,6 +278,7 @@ class MarmotGame {
     if (r != null) return [ActionRejected(r)];
     if (count < 0 || count > 3) return const [ActionRejected(RejectReason.badCookieCount)];
     if (_state[cell] != CellState.closed) return const [ActionRejected(RejectReason.notClosed)];
+    if (_fed.contains(cell)) return const [ActionRejected(RejectReason.alreadyFed)];
     if (_cookies[cell] == count) return const [ActionRejected(RejectReason.sameCookies)];
     return _act((ev, woken) {
       final from = _cookies[cell];
@@ -309,6 +332,9 @@ class MarmotGame {
     _turns = s.turns;
     _calms = s.calms;
     _flees = s.flees;
+    _fed
+      ..clear()
+      ..addAll(s.fed);
     _undoUsed = true;
     _undo = null;
     return const [UndoApplied()];
@@ -359,6 +385,7 @@ class MarmotGame {
     while (_timers.isNotEmpty && _hearts > 0 && !_hasClosedCell) {
       _tickTimers(ev, <int>{});
     }
+    _updateFed(ev);
     _checkEnd(ev, woken, justCompleted: !wasComplete && allEmptyOpened);
     // 타이머가 얽히지 않은 동작만 되돌릴 수 있다.
     final timerInvolved = ev.any((e) => e is MarmotWoke || e is TimerTicked);
@@ -388,6 +415,39 @@ class MarmotGame {
       }
     }
     if (opened.isNotEmpty) ev.insert(0, CellsOpened(opened));
+  }
+
+  /// 쌀과자가 무게만큼 놓인 닫힌 칸 가운데, 보이는 숫자만으로 그 무게가 확정되는 칸은
+  /// 마멋이 나와 먹는다([MarmotFed]). 확정 여부는 힌트와 같은 추리 엔진으로 본다.
+  void _updateFed(List<GameEvent> ev) {
+    if (!revealFed || !_started || _hearts <= 0) return;
+    final cand = <int>[];
+    for (var i = 0; i < cellCount; i++) {
+      final w = puzzle.weights[i];
+      if (w > 0 && _state[i] == CellState.closed && _cookies[i] == w && !_fed.contains(i)) cand.add(i);
+    }
+    if (cand.isEmpty) return;
+    final d = Deducer(layout, totalWeight);
+    for (var i = 0; i < cellCount; i++) {
+      final st = _state[i];
+      if (st == CellState.opened) {
+        d.addNumber(i, puzzle.sniff(i));
+      } else if (st != CellState.closed || _fed.contains(i)) {
+        d.fix(i, puzzle.weights[i]);
+      }
+    }
+    try {
+      d.deduceAll();
+    } on StateError {
+      return;
+    }
+    final newly = [
+      for (final c in cand)
+        if (d.isKnown(c) && d.valueOf(c) == puzzle.weights[c]) c,
+    ];
+    if (newly.isEmpty) return;
+    _fed.addAll(newly);
+    ev.add(MarmotFed([for (final c in newly) (c, puzzle.weights[c])]));
   }
 
   void _wake(int cell, WakeCause cause, List<GameEvent> ev, Set<int> woken) {

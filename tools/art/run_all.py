@@ -13,8 +13,9 @@ import marmots_sheet
 import preview
 import sound
 import tiles_ui
+import tint_sizes
 
 if __name__ == "__main__":
-    for m in (cut_sheet, marmots_sheet, extra_poses, assemble_marmots, tiles_ui, game_v2, logo, sound, gen_dart, preview):
+    for m in (cut_sheet, marmots_sheet, extra_poses, assemble_marmots, tint_sizes, tiles_ui, game_v2, logo, sound, gen_dart, preview):
         print("==", m.__name__)
         m.main()

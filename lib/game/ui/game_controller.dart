@@ -69,8 +69,12 @@ class GameController extends ChangeNotifier {
   late Uint8List _vCookies;
   final LinkedHashMap<int, int> _vTimers = LinkedHashMap();
   int _vHearts = 3;
+  final Set<int> _vFed = {};
 
   CellState stateAt(int cell) => _vState[cell];
+
+  /// 숫자로 확정돼 마멋이 나와 쌀과자를 먹은 칸.
+  bool isFedAt(int cell) => _vFed.contains(cell);
   int cookiesAt(int cell) => _vCookies[cell];
   int? timerAt(int cell) => _vTimers[cell];
   Map<int, int> get timers => Map.unmodifiable(_vTimers);
@@ -163,6 +167,7 @@ class GameController extends ChangeNotifier {
     _vState = List.filled(cellCount, CellState.closed);
     _vCookies = Uint8List(cellCount);
     _vTimers.clear();
+    _vFed.clear();
     _vHearts = g?.hearts ?? 3;
     if (g != null) _syncFromGame();
   }
@@ -176,6 +181,9 @@ class GameController extends ChangeNotifier {
     _vTimers
       ..clear()
       ..addAll(g.activeTimers);
+    _vFed
+      ..clear()
+      ..addAll(g.fedCells);
     _vHearts = g.hearts;
   }
 
@@ -228,7 +236,7 @@ class GameController extends ChangeNotifier {
   /// 길게 누르기: 쌀과자 메뉴를 열어도 되면 true.
   bool canOpenMenu(int cell) {
     if (!_canAct || _game == null) return false;
-    if (_vState[cell] != CellState.closed) return false;
+    if (_vState[cell] != CellState.closed || _vFed.contains(cell)) return false;
     if (!started) {
       _toast(_rejectText(RejectReason.mustOpenStart));
       return false;
@@ -436,6 +444,20 @@ class GameController extends ChangeNotifier {
           audio.playSfx(Sfx.calm);
           notifyListeners();
           await _wait(250);
+        case MarmotFed(:final fed):
+          for (final (c, _) in fed) {
+            _vFed.add(c);
+            eating.add(c);
+          }
+          audio.playSfx(Sfx.eat);
+          haptic.light();
+          notifyListeners();
+          await _wait(900);
+          for (final (c, _) in fed) {
+            eating.remove(c);
+          }
+          notifyListeners();
+          await _wait(120);
         case MarmotFled(:final cell, :final weight, :final heartsLeft):
           _vTimers.remove(cell);
           _vState[cell] = CellState.fled;
@@ -492,6 +514,7 @@ class GameController extends ChangeNotifier {
     RejectReason.undoUnavailable => '되돌릴 수 있는 동작이 없어요.',
     RejectReason.undoDuringTimer => '깜짝 타이머가 도는 동안에는 되돌릴 수 없어요.',
     RejectReason.noTimer => null,
+    RejectReason.alreadyFed => '이 마멋은 벌써 쌀과자를 먹었어요.',
     RejectReason.notPlaying ||
     RejectReason.notClosed ||
     RejectReason.sameCookies ||

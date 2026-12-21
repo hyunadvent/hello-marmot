@@ -136,7 +136,7 @@ class _SwitchRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: AppText.heading),
-                if (sub != null) Text(sub!, style: AppText.sub.copyWith(fontSize: 12)),
+                if (sub != null) Text(sub!, style: AppText.sub.copyWith(fontSize: 14)),
               ],
             ),
           ),

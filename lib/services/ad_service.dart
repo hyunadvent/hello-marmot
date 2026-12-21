@@ -101,7 +101,7 @@ class _FakeAdPageState extends State<_FakeAdPage> {
                     child: Text('$_left', style: const TextStyle(color: Wood.text, fontSize: 38, height: 1.1)),
                   ),
                   const SizedBox(height: 8),
-                  const Text('잠시 뒤 자동으로 닫혀요', style: TextStyle(color: Wood.textSub, fontSize: 13)),
+                  const Text('잠시 뒤 자동으로 닫혀요', style: TextStyle(color: Wood.textSub, fontSize: 15)),
                 ],
               ),
             ),

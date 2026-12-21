@@ -32,7 +32,6 @@ class OutlinedText extends StatelessWidget {
           textAlign: textAlign,
           style: TextStyle(
             fontSize: fontSize,
-            fontWeight: FontWeight.w900,
             foreground:
                 Paint()
                   ..style = PaintingStyle.stroke
@@ -41,11 +40,7 @@ class OutlinedText extends StatelessWidget {
                   ..color = stroke,
           ),
         ),
-        Text(
-          text,
-          textAlign: textAlign,
-          style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w900, color: fill),
-        ),
+        Text(text, textAlign: textAlign, style: TextStyle(fontSize: fontSize, color: fill)),
       ],
     );
   }

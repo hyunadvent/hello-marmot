@@ -193,6 +193,7 @@ class _Board extends StatelessWidget {
                         timer: c.timerAt(i),
                         isStart: start == i,
                         eating: c.eating.contains(i),
+                        fed: c.isFedAt(i),
                         revealDelay: c.revealOrder[i] ?? 0,
                         stepDir: (i % c.cols) < c.cols / 2 ? -1 : 1,
                       ),
@@ -273,6 +274,7 @@ class CellTile extends StatefulWidget {
     required this.timer,
     required this.isStart,
     required this.eating,
+    this.fed = false,
     required this.revealDelay,
     required this.stepDir,
   });
@@ -288,6 +290,9 @@ class CellTile extends StatefulWidget {
   final int? timer;
   final bool isStart;
   final bool eating;
+
+  /// 숫자로 확정돼 마멋이 나와 쌀과자를 먹은 닫힌 칸.
+  final bool fed;
   final int revealDelay;
 
   /// 깨어난 마멋이 한 발씩 나아갈 쪽(−1 왼쪽, 1 오른쪽: 가까운 판 가장자리).
@@ -343,6 +348,9 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     if (widget.cookies != old.cookies && widget.cookies > 0) {
       _bounce.forward(from: 0);
     }
+    if (widget.fed && !old.fed) {
+      _wake.forward(from: 0);
+    }
   }
 
   @override
@@ -369,6 +377,27 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     final s = widget.size;
     final closedTile = _img(GameArt.bushAt(widget.row, widget.col));
     switch (widget.state) {
+      case CellState.closed when widget.fed:
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            _img(GameArt.awake),
+            AnimatedBuilder(
+              animation: _wake,
+              builder: (context, child) {
+                final w = Curves.easeOutBack.transform(_wake.value.clamp(0.0, 1.0));
+                return Transform.translate(offset: Offset(0, (1 - w) * s * 0.5), child: child);
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: KeyedSubtree(
+                  key: ValueKey(widget.eating),
+                  child: _img(ArtAssets.peek(_sizeOf(widget.weight), widget.eating ? PeekMood.eating : PeekMood.happy)),
+                ),
+              ),
+            ),
+          ],
+        );
       case CellState.closed:
         return Stack(
           clipBehavior: Clip.none,
@@ -435,7 +464,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           ),
         );
       case CellState.awake:
-        final turnsGone = (3 - (widget.timer ?? 3)).clamp(0, 3);
+        final turnsGone = (MarmotGame.defaultTimerTurns - (widget.timer ?? MarmotGame.defaultTimerTurns)).clamp(0, 3);
         return Stack(
           clipBehavior: Clip.none,
           children: [

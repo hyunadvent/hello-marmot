@@ -221,7 +221,7 @@ class _Pill extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: Palette.outline),
           const SizedBox(width: 3),
-          Text('$label $value', style: const TextStyle(fontSize: 13, color: Wood.text)),
+          Text('$label $value', style: const TextStyle(fontSize: 15, color: Wood.text)),
         ],
       ),
     );
@@ -410,7 +410,7 @@ class _PoseSlot extends StatelessWidget {
                   : const Center(child: Icon(Icons.lock_rounded, color: Palette.textSub, size: 30)),
         ),
         const SizedBox(height: 2),
-        Text(unlocked ? label : '$need마리', style: AppText.sub.copyWith(fontSize: 12)),
+        Text(unlocked ? label : '$need마리', style: AppText.sub.copyWith(fontSize: 14.5)),
       ],
     );
   }

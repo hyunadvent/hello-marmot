@@ -32,7 +32,7 @@ class AppText {
   AppText._();
 
   static const title = TextStyle(color: Palette.outline, fontSize: 24);
-  static const heading = TextStyle(color: Palette.outline, fontSize: 18);
-  static const body = TextStyle(color: Palette.outline, fontSize: 15);
-  static const sub = TextStyle(color: Palette.textSub, fontSize: 13);
+  static const heading = TextStyle(color: Palette.outline, fontSize: 19);
+  static const body = TextStyle(color: Palette.outline, fontSize: 16);
+  static const sub = TextStyle(color: Palette.textSub, fontSize: 15);
 }

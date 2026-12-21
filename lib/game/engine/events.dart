@@ -56,6 +56,9 @@ enum RejectReason {
 
   /// 기다리기는 깜짝 타이머가 돌 때만.
   noTimer,
+
+  /// 마멋이 이미 나와 먹은 칸은 쌀과자를 바꿀 수 없다.
+  alreadyFed,
 }
 
 sealed class GameEvent {
@@ -123,6 +126,15 @@ class MarmotCalmed extends GameEvent {
   final int weight;
   @override
   String toString() => 'MarmotCalmed($cell)';
+}
+
+/// 숫자로 확정된 칸에 쌀과자가 정확히 놓여 마멋이 나와 먹었다. [fed]는 (칸, 무게).
+/// 점수는 클리어 때 "정확히 먹인 마멋"으로 셈한다(감점 없음).
+class MarmotFed extends GameEvent {
+  const MarmotFed(this.fed);
+  final List<(int, int)> fed;
+  @override
+  String toString() => 'MarmotFed($fed)';
 }
 
 /// 판정 실패: 마멋이 도망갔다(하트 −1, −200점). 바로 뒤에 연쇄 [MarmotWoke]가 올 수 있다.

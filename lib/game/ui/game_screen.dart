@@ -221,6 +221,9 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                 ),
               ),
+              // 튜토리얼: 판·버튼 밖 빈 곳을 눌러도 "다음"으로 넘긴다.
+              if (tutorial != null)
+                Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: tutorial.tapAnywhere)),
               SafeArea(
                 child: ListenableBuilder(
                   listenable: _c,
@@ -396,7 +399,7 @@ class _MessageStripState extends State<_MessageStrip> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontFamily: 'Jua',
-                              fontSize: 14,
+                              fontSize: 15,
                               height: 1.25,
                               color: Color(0xFF5E3E26),
                             ),
@@ -432,7 +435,7 @@ class _GeneratingCover extends StatelessWidget {
                 SizedBox(height: 8),
                 Text('판을 고르는 중...', style: TextStyle(fontFamily: 'Jua', fontSize: 20, color: Wood.text)),
                 SizedBox(height: 4),
-                Text('찍지 않고 풀리는 판만 골라요', style: TextStyle(fontFamily: 'Jua', fontSize: 14, color: Wood.textSub)),
+                Text('찍지 않고 풀리는 판만 골라요', style: TextStyle(fontFamily: 'Jua', fontSize: 15, color: Wood.textSub)),
               ],
             ),
           ),
