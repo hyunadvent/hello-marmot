@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/palette.dart';
 import '../../app/widgets/widgets.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
@@ -31,7 +30,7 @@ Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false}
         children: [
           const MarmotSprite(pose: MarmotPose.sleeping, height: 70),
           const SizedBox(height: 6),
-          Text(tutorial ? '튜토리얼을 잠깐 멈췄어요.' : '판은 그대로 기다리고 있어요.', style: _jua.copyWith(fontSize: 17)),
+          Text(tutorial ? '튜토리얼을 잠깐 멈췄어요.' : '판은 그대로 기다리고 있어요.', style: _jua.copyWith(fontSize: 17, color: Wood.text)),
         ],
       ),
     ),
@@ -137,53 +136,130 @@ class _ResultBodyState extends State<_ResultBody> {
   @override
   Widget build(BuildContext context) {
     final s = widget.score;
-    Widget line(String label, int v, {bool bold = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+    Widget line(String label, int v) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Text(label, style: _jua.copyWith(fontSize: bold ? 19 : 15, color: bold ? Palette.outline : Palette.textSub)),
-          const Spacer(),
-          Text(
-            bold ? '$v' : (v >= 0 ? '+$v' : '$v'),
-            style: _jua.copyWith(
-              fontSize: bold ? 22 : 15,
-              color: bold ? Palette.outline : (v < 0 ? Palette.heart : Palette.grassDark),
-            ),
+          Expanded(
+            child: Text(label, textAlign: TextAlign.left, style: _jua.copyWith(fontSize: 15, color: Wood.textSub)),
           ),
+          const SizedBox(width: 8),
+          Text(v >= 0 ? '+$v' : '$v', style: _jua.copyWith(fontSize: 16, color: v < 0 ? _minus : _plus)),
         ],
       ),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (var i = 0; i < 3; i++)
-              Padding(
-                padding: EdgeInsets.only(bottom: i == 1 ? 10 : 0, left: 2, right: 2),
-                child: AnimatedScale(
-                  scale: i < _shown ? 1 : 0.8,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  child: Image.asset(i < _shown ? ArtAssets.starFull : ArtAssets.starEmpty, width: i == 1 ? 60 : 48),
+        SizedBox(
+          height: 82,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              AnimatedOpacity(
+                opacity: _shown > 0 ? 1 : 0,
+                duration: const Duration(milliseconds: 400),
+                child: Container(
+                  width: 210,
+                  height: 130,
+                  decoration: const BoxDecoration(
+                    gradient: RadialGradient(
+                      colors: [Color(0xEEFFE07A), Color(0x88FFE07A), Color(0x00FFE07A)],
+                      stops: [0, 0.5, 1],
+                    ),
+                  ),
                 ),
               ),
-          ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: i == 1 ? 14 : 0, left: 3, right: 3),
+                      child: AnimatedScale(
+                        scale: i < _shown ? 1 : 0.8,
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutBack,
+                        child: Image.asset(
+                          i < _shown ? ArtAssets.starFull : ArtAssets.starEmpty,
+                          width: i == 1 ? 66 : 52,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-        const MarmotSprite(pose: MarmotPose.victory, height: 80),
+        SizedBox(
+          height: 92,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(ArtAssets.sparkle, width: 26),
+              const SizedBox(width: 10),
+              const MarmotSprite(pose: MarmotPose.victory, height: 90),
+              const SizedBox(width: 10),
+              Image.asset(ArtAssets.sparkle, width: 20),
+            ],
+          ),
+        ),
         const SizedBox(height: 8),
-        line('정확히 먹인 마멋', s.fedPoints),
-        if (s.calmPenalty != 0) line('진정시킨 마멋', -s.calmPenalty.abs()),
-        if (s.fleePenalty != 0) line('도망간 마멋', -s.fleePenalty.abs()),
-        line('남은 하트', s.heartBonus),
-        if (widget.parSeconds > 0)
-          line('시간 ${formatTime(widget.seconds)} / 기준 ${formatTime(widget.parSeconds)}', s.timeBonus),
-        const Divider(color: Palette.gridLine, thickness: 2, height: 10),
-        line('점수', s.total, bold: true),
+        _Inset(
+          child: Column(
+            children: [
+              line('정확히 먹인 마멋', s.fedPoints),
+              if (s.calmPenalty != 0) line('진정시킨 마멋', -s.calmPenalty.abs()),
+              if (s.fleePenalty != 0) line('도망간 마멋', -s.fleePenalty.abs()),
+              line('남은 하트', s.heartBonus),
+              if (widget.parSeconds > 0)
+                line('시간 ${formatTime(widget.seconds)} / 기준 ${formatTime(widget.parSeconds)}', s.timeBonus),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
+          decoration: BoxDecoration(
+            color: Wood.yellow,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Wood.outline, width: 2),
+            boxShadow: const [BoxShadow(color: Wood.rimShade, offset: Offset(0, 3))],
+          ),
+          child: Row(
+            children: [
+              Text('점수', style: _jua.copyWith(fontSize: 19, color: Wood.text)),
+              const Spacer(),
+              Text('${s.total}', style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text)),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+const _plus = Color(0xFF6E9A38);
+const _minus = Color(0xFFD0533F);
+
+/// 팝업 안의 오목한 크림 칸.
+class _Inset extends StatelessWidget {
+  const _Inset({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      decoration: BoxDecoration(
+        color: Wood.creamDeep,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Wood.innerLine, width: 1.5),
+      ),
+      child: child,
     );
   }
 }
@@ -198,12 +274,19 @@ Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}
       Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const MarmotSprite(pose: MarmotPose.fleeing, height: 76),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [for (var i = 0; i < 3; i++) Image.asset(ArtAssets.heartEmpty, width: 34)],
+          ),
           const SizedBox(height: 6),
-          Text(
-            canRevive ? '광고를 보면 하트 1개로\n이어서 할 수 있어요(판마다 한 번).' : '마멋들이 모두 도망갔어요.\n다시 해 볼까요?',
-            textAlign: TextAlign.center,
-            style: _jua.copyWith(fontSize: 16),
+          const MarmotSprite(pose: MarmotPose.fleeing, height: 92),
+          const SizedBox(height: 10),
+          _Inset(
+            child: Text(
+              canRevive ? '광고를 보면 하트 1개로\n이어서 할 수 있어요(판마다 한 번).' : '마멋들이 모두 도망갔어요.\n다시 해 볼까요?',
+              textAlign: TextAlign.center,
+              style: _jua.copyWith(fontSize: 16, color: Wood.text, height: 1.35),
+            ),
           ),
         ],
       ),
