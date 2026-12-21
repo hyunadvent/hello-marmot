@@ -207,6 +207,13 @@ class _GameScreenState extends State<GameScreen> {
     _c.tapCell(cell);
   }
 
+  /// 힌트가 판 아래쪽 칸을 가리키면 안내 줄을 위에 띄운다.
+  bool get _messageOnTop {
+    final h = _c.hint;
+    if (h == null || _c.rows <= 0) return false;
+    return h.cell ~/ _c.cols >= _c.rows / 2;
+  }
+
   bool get _tutorialTakesTap {
     final t = _tutorial;
     return t != null && !t.finished && (t.failed || t.line.isExplain);
@@ -260,17 +267,34 @@ class _GameScreenState extends State<GameScreen> {
                         children: [
                           TopHud(controller: _c, keys: _hud, title: _title, onPause: _pause),
                           Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 22, 12, 14),
-                              child: BoardView(
-                                controller: _c,
-                                handle: _board,
-                                onTap: _onTap,
-                                onLongPress: _onLongPress,
-                                onInteract: () {
-                                  if (_menuCell != null) setState(() => _menuCell = null);
-                                },
-                              ),
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                                    child: BoardView(
+                                      controller: _c,
+                                      handle: _board,
+                                      onTap: _onTap,
+                                      onLongPress: _onLongPress,
+                                      onInteract: () {
+                                        if (_menuCell != null) setState(() => _menuCell = null);
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                // 안내 한 줄은 자리를 따로 차지하지 않고 판 위에 잠깐 띄운다(판을 크게).
+                                // 힌트가 아래쪽 칸을 가리키면 위쪽에 띄워 그 칸을 가리지 않는다.
+                                if (tutorial == null)
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    height: 72,
+                                    top: _messageOnTop ? 0 : null,
+                                    bottom: _messageOnTop ? null : 0,
+                                    child: IgnorePointer(child: _MessageStrip(controller: _c)),
+                                  ),
+                              ],
                             ),
                           ),
                           if (tutorial != null)
@@ -292,9 +316,7 @@ class _GameScreenState extends State<GameScreen> {
                                           ),
                                     ),
                               ),
-                            )
-                          else
-                            SizedBox(height: 72, child: _MessageStrip(controller: _c)),
+                            ),
                           BottomHud(controller: _c, keys: _hud),
                         ],
                       ),
