@@ -80,13 +80,6 @@ class SettingsScreen extends StatelessWidget {
                               (v) => _set(s.copyWith(dimRemaining: v)),
                               sub: '이미 다 채운 숫자를 흐리게 보여 줘요',
                             ),
-                            _SwitchRow(
-                              '쌀과자 모드 기본값',
-                              Icons.cookie_rounded,
-                              s.riceModeDefault,
-                              (v) => _set(s.copyWith(riceModeDefault: v)),
-                              sub: '판을 시작할 때 쌀과자 모드를 켜 둬요',
-                            ),
                             const SizedBox(height: 14),
                             SecondaryButton(
                               label: '튜토리얼 다시 보기',

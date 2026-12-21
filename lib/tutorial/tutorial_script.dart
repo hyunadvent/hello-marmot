@@ -7,7 +7,7 @@ import '../game/ui/game_controller.dart';
 import '../game/ui/game_input.dart';
 
 /// 손가락이 가리킬 HUD 자리.
-enum HudSpot { pouch, hearts, riceMode, pass, hint }
+enum HudSpot { pouch, hearts, pass, hint }
 
 /// 손가락이 가리킬 곳: 칸 하나 또는 HUD 자리.
 class TutorialTarget {
@@ -52,12 +52,11 @@ class TutorialLine {
 TutorialTarget? Function(GameController) _cell(int cell) => (_) => TutorialTarget.cell(cell);
 TutorialTarget? Function(GameController) _hud(HudSpot s) => (_) => TutorialTarget.hud(s);
 
-/// 그 칸들에 쌀과자를 놓는 동작(길게 누르기 메뉴·쌀과자 모드)만 받는다.
+/// 그 칸들에 쌀과자를 놓는 동작(길게 누르기 메뉴)만 받는다.
 bool Function(GameInput, GameController) _cookiesOn(Set<int> cells) =>
     (input, c) => switch (input) {
       CookiesInput(:final cell) => cells.contains(cell),
       MenuInput(:final cell) => cells.contains(cell),
-      ToggleModeInput() => true,
       _ => false,
     };
 
@@ -96,15 +95,7 @@ List<TutorialLine> tutorialScript(int step) {
         ),
         TutorialLine('냠냠! 마멋 무게에 맞게 주면\n바로 나와서 쌀과자를 먹어.', pose: MarmotPose.eating, target: _cell(corner)),
         TutorialLine(
-          '잘했어! 이번엔 아래의 쌀과자 모드를 켜 봐.\n켜 두면 칸을 누를 때 쌀과자가 놓여.',
-          pose: MarmotPose.victory,
-          target: _hud(HudSpot.riceMode),
-          allow: (input, c) => input is ToggleModeInput && !c.riceMode,
-          done: (c) => c.riceMode,
-          skipIf: (c) => c.riceMode,
-        ),
-        TutorialLine(
-          '오른쪽 아래 구석에도 작은 마멋이 있어.\n그 칸을 눌러 쌀과자 1개를 놓아 줘!',
+          '오른쪽 아래 구석에도 작은 마멋이 있어.\n그 칸도 길게 눌러 쌀과자 1개를 놓아 줘!',
           pose: MarmotPose.idle,
           target: _cell(far),
           allow: _cookiesOn({far}),
@@ -152,16 +143,15 @@ List<TutorialLine> tutorialScript(int step) {
           target: _hud(HudSpot.pouch),
         ),
         TutorialLine(
-          '남은 빈 칸을 모두 눌러 열어 줘. 빈 칸을 다 열면 판을 깨!\n(쌀과자 모드가 켜져 있으면 먼저 꺼 줘.)',
+          '남은 빈 칸을 모두 눌러 열어 줘. 빈 칸을 다 열면 판을 깨!',
           pose: MarmotPose.idle,
           target: (c) {
-            if (c.riceMode) return const TutorialTarget.hud(HudSpot.riceMode);
             for (final e in empties) {
               if (c.stateAt(e) == CellState.closed) return TutorialTarget.cell(e);
             }
             return null;
           },
-          allow: (input, c) => input is ToggleModeInput || (input is OpenInput && empties.contains(input.cell)),
+          allow: (input, c) => (input is OpenInput && empties.contains(input.cell)),
           done: (c) => c.game?.isCleared ?? false,
         ),
         const TutorialLine('잘했어! 숫자를 이어 보고 주머니까지 보면\n마멋 자리를 다 찾을 수 있어. 2단계 끝!', pose: MarmotPose.victory, finish: true),

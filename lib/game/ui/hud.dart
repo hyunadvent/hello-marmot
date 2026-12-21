@@ -15,7 +15,6 @@ const _jua = 'Jua';
 class HudKeys {
   final pouch = GlobalKey();
   final hearts = GlobalKey();
-  final riceMode = GlobalKey();
   final pass = GlobalKey();
   final hint = GlobalKey();
   final undo = GlobalKey();
@@ -184,7 +183,7 @@ class TopHud extends StatelessWidget {
   }
 }
 
-/// 하단: 실행 취소 · 힌트 · 쌀과자 모드 · 기다리기(타이머 중에만).
+/// 하단: 실행 취소 · 힌트 · 기다리기(타이머 중에만).
 class BottomHud extends StatelessWidget {
   const BottomHud({super.key, required this.controller, required this.keys});
 
@@ -209,14 +208,6 @@ class BottomHud extends StatelessWidget {
             onTap: c.undo,
           ),
           _HudButton(key: keys.hint, asset: GameArt.iconBulb, label: '힌트', enabled: !c.busy, onTap: c.requestHint),
-          _HudButton(
-            key: keys.riceMode,
-            asset: GameArt.iconRiceMode,
-            label: c.riceMode ? '쌀과자 켬' : '쌀과자 모드',
-            enabled: true,
-            highlight: c.riceMode,
-            onTap: c.toggleRiceMode,
-          ),
           SizedBox(
             key: keys.pass,
             width: 84,
@@ -242,13 +233,11 @@ class _HudButton extends StatelessWidget {
     required this.label,
     required this.enabled,
     required this.onTap,
-    this.highlight = false,
   });
 
   final String asset;
   final String label;
   final bool enabled;
-  final bool highlight;
   final VoidCallback onTap;
 
   @override
@@ -260,14 +249,14 @@ class _HudButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _RoundButton(icon: asset, size: 62, on: highlight, onTap: enabled ? onTap : null, semantic: label),
+            _RoundButton(icon: asset, size: 62, onTap: enabled ? onTap : null, semantic: label),
             const SizedBox(height: 1),
             Text(
               label,
               style: TextStyle(
                 fontFamily: _jua,
                 fontSize: 15,
-                color: highlight ? const Color(0xFFFFF0B8) : const Color(0xFFFFFAF0),
+                color: const Color(0xFFFFFAF0),
                 shadows: _outlineShadows,
               ),
             ),
@@ -413,11 +402,9 @@ class _RoundButton extends StatelessWidget {
     required this.size,
     required this.onTap,
     required this.semantic,
-    this.on = false,
   });
   final String icon;
   final double size;
-  final bool on;
   final VoidCallback? onTap;
   final String semantic;
 
@@ -433,7 +420,7 @@ class _RoundButton extends StatelessWidget {
           height: size / GameArt.roundBtnAspect,
           child: Stack(
             children: [
-              Positioned.fill(child: Image.asset(on ? GameArt.roundBtnOn : GameArt.roundBtn, gaplessPlayback: true)),
+              Positioned.fill(child: Image.asset(GameArt.roundBtn, gaplessPlayback: true)),
               Positioned(
                 left: size * 0.2,
                 top: size * 0.2,

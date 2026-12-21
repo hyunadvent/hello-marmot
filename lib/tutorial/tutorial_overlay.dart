@@ -132,7 +132,6 @@ class _TutorialPointerState extends State<TutorialPointer> with SingleTickerProv
     final key = switch (t.hud!) {
       HudSpot.pouch => widget.hud.pouch,
       HudSpot.hearts => widget.hud.hearts,
-      HudSpot.riceMode => widget.hud.riceMode,
       HudSpot.pass => widget.hud.pass,
       HudSpot.hint => widget.hud.hint,
     };

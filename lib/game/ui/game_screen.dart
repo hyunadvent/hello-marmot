@@ -50,9 +50,6 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     _c.onEnd = _onEnd;
-    _c.onNeedMenu = (cell) {
-      if (mounted && _c.canOpenMenu(cell)) setState(() => _menuCell = cell);
-    };
     final l = launch;
     if (l is TutorialLaunch) {
       _tutorial = TutorialDirector(step: l.step, controller: _c, onFinish: _finishTutorial);
@@ -423,8 +420,6 @@ class _MessageStripState extends State<_MessageStrip> {
     } else if (c.game == null && !c.generating) {
       text = '아무 칸이나 눌러 시작해요.\n처음 누른 칸 둘레에는 마멋이 없어요.';
       pose = MarmotPose.wave;
-    } else if (c.riceMode && c.started) {
-      text = '쌀과자 모드: 닫힌 칸을 누르면 쌀과자를 놓아요.';
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 180),

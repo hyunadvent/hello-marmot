@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../services/audio_service.dart';
 import '../../services/haptic_service.dart';
-import '../../services/save_service.dart';
 import '../engine/engine.dart';
 import '../game_contract.dart';
 import 'game_input.dart';
@@ -30,9 +29,8 @@ class PlaybackTiming {
 /// 게임 화면의 두뇌. 엔진 [MarmotGame]을 감싸고, 엔진 이벤트를 차례로 재생하며
 /// 화면에 보이는 판(보기 상태)을 조금씩 바꾼다. 화면은 이 객체만 보고 그린다.
 class GameController extends ChangeNotifier {
-  GameController({required this.launch, this.gate, this.timing = const PlaybackTiming(), bool? riceMode})
-    : spec = boardSpecFor(launch),
-      riceMode = riceMode ?? SaveService.instance.settings.riceModeDefault {
+  GameController({required this.launch, this.gate, this.timing = const PlaybackTiming()})
+    : spec = boardSpecFor(launch) {
     if (!spec.needsGeneration) {
       _game = createGame(launch);
     }
@@ -51,9 +49,6 @@ class GameController extends ChangeNotifier {
 
   /// 연출이 다 끝나고 판이 멈췄을 때마다 부른다.
   VoidCallback? onSettled;
-
-  /// 쌀과자 모드에서 개수를 골라야 할 때(덩치가 여럿인 판) 그 칸의 개수 메뉴를 띄워 달라는 요청.
-  void Function(int cell)? onNeedMenu;
 
   /// 판이 끝났을 때(클리어·실패). 연출이 끝난 뒤 한 번.
   void Function(GameStatus status)? onEnd;
@@ -180,8 +175,6 @@ class GameController extends ChangeNotifier {
   /// 무한 모드 판을 고르는 중.
   bool generating = false;
 
-  bool riceMode;
-
   Hint? hint;
 
   /// 짧은 안내 글(거절 이유 등). 번호가 바뀌면 화면이 다시 띄운다.
@@ -257,14 +250,6 @@ class GameController extends ChangeNotifier {
         // 놓는 순간 판정이라 쌀과자가 있는 칸은 이미 먹은 칸이다(바꿀 수 없음).
         if (_vFed.contains(cell)) _toast(_rejectText(RejectReason.alreadyFed));
         return;
-      } else if (riceMode && started) {
-        // 고를 수 있는 개수가 하나뿐(작은 마멋만 나오는 판)이면 바로 놓고, 여럿이면 개수 메뉴를 띄운다.
-        final counts = [for (var n = 1; n <= 3; n++) if (canPlaceCount(n)) n];
-        if (counts.length == 1) {
-          setCookies(cell, counts.single);
-        } else {
-          onNeedMenu?.call(cell);
-        }
       } else {
         if (!_allowed(OpenInput(cell))) return;
         _run(_game!.open(cell));
@@ -309,15 +294,6 @@ class GameController extends ChangeNotifier {
     if (!_canAct || _game == null) return;
     if (!_allowed(const UndoInput())) return;
     _run(_game!.undo());
-  }
-
-  void toggleRiceMode() {
-    if (_disposed) return;
-    if (!_allowed(const ToggleModeInput())) return;
-    riceMode = !riceMode;
-    AudioService.instance.playSfx(Sfx.button);
-    notifyListeners();
-    onSettled?.call();
   }
 
   void requestHint() {

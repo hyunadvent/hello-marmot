@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 플레이 테스트 세션: 스테이지 1~12와 무한 모드 3난이도를 힌트만 따라 끝까지 깨고,
 /// 결과를 저장에 반영해 징검다리가 차례로 열리는지 확인한다.
-GameController _controller(GameLaunch l) => GameController(launch: l, timing: PlaybackTiming.instant, riceMode: false);
+GameController _controller(GameLaunch l) => GameController(launch: l, timing: PlaybackTiming.instant);
 
 Future<void> _settle() => pumpEventQueue(times: 50);
 

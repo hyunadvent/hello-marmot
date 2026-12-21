@@ -10,7 +10,7 @@ import 'package:hello_marmot/services/save_service.dart';
 import 'package:hello_marmot/tutorial/tutorial_director.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-GameController _controller(GameLaunch l) => GameController(launch: l, timing: PlaybackTiming.instant, riceMode: false);
+GameController _controller(GameLaunch l) => GameController(launch: l, timing: PlaybackTiming.instant);
 
 Future<void> _settle() => pumpEventQueue(times: 50);
 
@@ -123,9 +123,11 @@ void main() {
     expect(c.isFedAt(_cell(1, 0, 0)), isTrue); // 숫자 1로 확정된 칸이라 마멋이 나와 먹는다.
     expect([c.totalOf(1), c.remainingOf(1), c.totalOf(2)], [2, 1, 0]); // 판 위 남은 마멋 수가 준다.
     d.next(); // 냠냠 설명
-    c.toggleRiceMode();
+    c.tapCell(_cell(1, 4, 4)); // 톡 누르기는 여는 동작이라 막힌다
     await _settle();
-    c.tapCell(_cell(1, 4, 4));
+    expect(c.stateAt(_cell(1, 4, 4)), CellState.closed);
+    expect(c.canOpenMenu(_cell(1, 4, 4)), isTrue);
+    c.setCookies(_cell(1, 4, 4), 1);
     await _settle();
     expect(c.status, GameStatus.cleared);
     expect(d.line.finish, isTrue);
@@ -151,29 +153,6 @@ void main() {
     mid.dispose();
   });
 
-  test('쌀과자 모드: 작은 마멋만 있으면 1개를 바로 놓고, 덩치가 여럿이면 개수 메뉴를 부탁한다', () async {
-    for (final (stage, wantMenu) in [(1, false), (4, true)]) {
-      final c = GameController(launch: StageLaunch(stage), timing: PlaybackTiming.instant, riceMode: true);
-      int? asked;
-      c.onNeedMenu = (cell) => asked = cell;
-      c.tapCell(c.game!.startCell);
-      await _settle();
-      final closed = [for (var i = 0; i < c.cellCount; i++) if (c.stateAt(i) == CellState.closed) i].first;
-      final hearts = c.hearts;
-      c.tapCell(closed);
-      await _settle();
-      if (wantMenu) {
-        expect(asked, closed, reason: '스테이지 $stage');
-        expect(c.cookiesAt(closed), 0);
-      } else {
-        expect(asked, isNull);
-        // 놓는 순간 판정: 맞으면 먹고, 틀리면(빈 칸·다른 무게) 하트를 잃는다.
-        expect(c.isFedAt(closed) || c.hearts == hearts - 1, isTrue, reason: '스테이지 $stage');
-      }
-      c.dispose();
-    }
-  });
-
   test('튜토리얼 2: 숫자를 이어 보고 주머니로 판을 깬다', () async {
     final c = _controller(const TutorialLaunch(2));
     var finished = false;
@@ -189,7 +168,7 @@ void main() {
     c.setCookies(_cell(2, 0, 5), 1);
     await _settle();
     d.next(); // 오른쪽 1
-    c.tapCell(_cell(2, 4, 4)); // 쌀과자 모드가 꺼져 있으면 여는 동작이라 막힌다
+    c.tapCell(_cell(2, 4, 4)); // 톡 누르기는 여는 동작이라 막힌다
     await _settle();
     expect(c.stateAt(_cell(2, 4, 4)), CellState.closed);
     c.setCookies(_cell(2, 4, 4), 1);

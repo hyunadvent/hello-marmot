@@ -7,7 +7,6 @@ class GameSettings {
     this.sfx = true,
     this.haptic = true,
     this.dimRemaining = true,
-    this.riceModeDefault = false,
   });
 
   final bool bgm;
@@ -17,22 +16,17 @@ class GameSettings {
   /// 남은 무게가 0인 숫자를 옅게 보기.
   final bool dimRemaining;
 
-  /// 판을 시작할 때 쌀과자 모드를 켜 둘지.
-  final bool riceModeDefault;
-
   GameSettings copyWith({
     bool? bgm,
     bool? sfx,
     bool? haptic,
     bool? dimRemaining,
-    bool? riceModeDefault,
   }) =>
       GameSettings(
         bgm: bgm ?? this.bgm,
         sfx: sfx ?? this.sfx,
         haptic: haptic ?? this.haptic,
         dimRemaining: dimRemaining ?? this.dimRemaining,
-        riceModeDefault: riceModeDefault ?? this.riceModeDefault,
       );
 
   Map<String, dynamic> toJson() => {
@@ -40,7 +34,6 @@ class GameSettings {
         'sfx': sfx,
         'haptic': haptic,
         'dimRemaining': dimRemaining,
-        'riceModeDefault': riceModeDefault,
       };
 
   factory GameSettings.fromJson(Map<String, dynamic> j) => GameSettings(
@@ -48,7 +41,6 @@ class GameSettings {
         sfx: j['sfx'] as bool? ?? true,
         haptic: j['haptic'] as bool? ?? true,
         dimRemaining: j['dimRemaining'] as bool? ?? true,
-        riceModeDefault: j['riceModeDefault'] as bool? ?? false,
       );
 }
 
