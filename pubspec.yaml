@@ -25,4 +25,8 @@ flutter:
     - assets/images/ui/
     - assets/images/bg/
     - assets/audio/
+  fonts:
+    - family: Jua
+      fonts:
+        - asset: assets/fonts/Jua-Regular.ttf
 
