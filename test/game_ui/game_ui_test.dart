@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
 import 'package:hello_marmot/game/game_contract.dart';
+import 'package:hello_marmot/game/ui/board_view.dart';
 import 'package:hello_marmot/game/ui/game_controller.dart';
 import 'package:hello_marmot/game/ui/game_screen.dart';
 import 'package:hello_marmot/services/audio_service.dart';
@@ -257,6 +258,35 @@ void main() {
     expect(result, isNotNull);
     expect(result!.cleared, isFalse);
     expect(result!.nextAction, NextAction.toMap);
+  });
+
+  testWidgets('칸 누르기: 짧게 톡은 열기, 길게 누르려다 일찍 떼면 아무 일 없음, 333ms 이상은 쌀과자 메뉴', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var taps = 0, longs = 0;
+    final c = _controller(const StageLaunch(1));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BoardView(controller: c, handle: BoardHandle(), onTap: (_) => taps++, onLongPress: (_) => longs++),
+        ),
+      ),
+    );
+    final cell = find.byKey(const ValueKey(0));
+    Future<void> press(int ms) async {
+      final g = await tester.startGesture(tester.getCenter(cell));
+      await tester.pump(Duration(milliseconds: ms));
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    await press(80);
+    expect([taps, longs], [1, 0]);
+    await press(280); // 메뉴를 띄우려다 일찍 뗌: 열지 않는다
+    expect([taps, longs], [1, 0]);
+    await press(400);
+    expect([taps, longs], [1, 1]);
+    c.dispose();
   });
 
   testWidgets('모든 스테이지·튜토리얼·무한 모드 판이 390x844에서 오류 없이 그려진다', (tester) async {

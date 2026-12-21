@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/palette.dart';
@@ -13,6 +15,12 @@ import 'game_controller.dart';
 /// 칸 기준 크기(pt). 판은 항상 화면에 통째로 맞추므로 큰 판은 이보다 작아질 수 있다.
 const double kMinCellSize = 44;
 const double kMaxCellSize = 72;
+
+/// 쌀과자 메뉴를 띄우는 길게 누르기 시간(기본 500ms의 2/3).
+const Duration kCellLongPress = Duration(milliseconds: 333);
+
+/// 이보다 짧게 눌렀다 뗐을 때만 칸을 연다(메뉴를 띄우려다 일찍 뗀 경우는 무시).
+const Duration kCellTapMax = Duration(milliseconds: 200);
 
 /// 판 둘레 나무 틀 여백.
 const EdgeInsets kSlabPadding = GameArt.boardPadding;
@@ -136,8 +144,7 @@ class _Board extends StatelessWidget {
                     top: (i ~/ c.cols) * cs,
                     width: cs,
                     height: cs,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    child: _CellPress(
                       onTap: () => onTap(i),
                       onLongPress: () => onLongPress(i),
                       child: CellTile(
@@ -624,6 +631,61 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
             child: MarmotSprite(size: _sizeOf(widget.fx.weight), pose: MarmotPose.fleeing, height: h),
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// 칸 하나의 누르기: 짧게 톡 → [onTap], [kCellLongPress] 이상 → [onLongPress].
+/// 그 사이(길게 누르려다 일찍 뗀 경우)는 아무것도 하지 않는다.
+class _CellPress extends StatefulWidget {
+  const _CellPress({required this.onTap, required this.onLongPress, required this.child});
+
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final Widget child;
+
+  @override
+  State<_CellPress> createState() => _CellPressState();
+}
+
+class _CellPressState extends State<_CellPress> {
+  // 누른 뒤 [kCellTapMax]가 지나면 참: 그 뒤에 떼면 "톡"으로 치지 않는다.
+  Timer? _tapWindow;
+  bool _tooLong = false;
+
+  @override
+  void dispose() {
+    _tapWindow?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+          TapGestureRecognizer.new,
+          (r) =>
+              r.onTap = () {
+                if (!_tooLong) widget.onTap();
+              },
+        ),
+        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          () => LongPressGestureRecognizer(duration: kCellLongPress),
+          (r) => r.onLongPress = widget.onLongPress,
+        ),
+      },
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) {
+          _tooLong = false;
+          _tapWindow?.cancel();
+          _tapWindow = Timer(kCellTapMax, () => _tooLong = true);
+        },
+        child: widget.child,
       ),
     );
   }
