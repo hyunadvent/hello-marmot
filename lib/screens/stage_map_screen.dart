@@ -9,7 +9,7 @@ import '../game/game_contract.dart';
 import '../services/save_service.dart';
 import 'game_flow.dart';
 
-/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~12를 세로로 이어 올라가는 길.
+/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~20을 세로로 이어 올라가는 길.
 class StageMapScreen extends StatefulWidget {
   const StageMapScreen({super.key});
 
@@ -163,7 +163,7 @@ class _StageMapScreenState extends State<StageMapScreen> {
                             builder: (context, c) {
                               final w = c.maxWidth;
                               final h = _pad * 2 + _rowH * (AppConstants.stageCount - 1);
-                              // 돌 i의 중심: 아래(1)에서 위(12)로.
+                              // 돌 i의 중심: 아래(1)에서 위(마지막)로.
                               Offset center(int i) => Offset(w / 2 + _dx(i) * (w / 2 - 56), h - _pad - (i - 1) * _rowH);
                               return SizedBox(
                                 height: h,

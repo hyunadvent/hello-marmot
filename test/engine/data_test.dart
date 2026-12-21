@@ -1,13 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_marmot/app/app_constants.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
 import 'package:hello_marmot/game/engine/stage_data.dart';
 import 'package:hello_marmot/game/game_contract.dart';
 
 void main() {
-  group('스테이지 1~12 데이터', () {
-    test('12판이 계획서 표와 같다', () {
-      expect(storedStages.length, 12);
-      expect(stageCount, 12);
+  group('스테이지 1~20 데이터', () {
+    test('20판이 계획서 표와 같다', () {
+      expect(storedStages.length, 20);
+      expect(stageCount, 20);
+      expect(AppConstants.stageCount, stageCount);
       for (final s in stageSpecs) {
         final p = stagePuzzle(s.stage);
         expect(p.cols, s.cols, reason: '스테이지 ${s.stage}');
@@ -19,7 +21,7 @@ void main() {
       }
     });
 
-    for (var stage = 1; stage <= 12; stage++) {
+    for (var stage = 1; stage <= 20; stage++) {
       test('스테이지 $stage는 찍기 없이 풀린다', () {
         final r = solvePuzzle(stagePuzzle(stage));
         expect(r.solved, isTrue);
@@ -30,7 +32,20 @@ void main() {
 
     test('없는 스테이지는 RangeError', () {
       expect(() => stagePuzzle(0), throwsRangeError);
-      expect(() => stagePuzzle(13), throwsRangeError);
+      expect(() => stagePuzzle(21), throwsRangeError);
+    });
+
+    test('난이도가 천천히 오른다: 판·마멋·총무게가 줄지 않고, 한 판에 조금씩만 는다', () {
+      for (var i = 1; i < stageSpecs.length; i++) {
+        final a = stageSpecs[i - 1], b = stageSpecs[i];
+        final wa = a.small + a.medium * 2 + a.large * 3, wb = b.small + b.medium * 2 + b.large * 3;
+        final why = '스테이지 ${a.stage} → ${b.stage}';
+        expect(b.cols * b.rows, greaterThanOrEqualTo(a.cols * a.rows), reason: why);
+        expect(wb, greaterThanOrEqualTo(wa), reason: why);
+        expect(wb - wa, lessThanOrEqualTo(5), reason: why);
+        expect(b.marmots - a.marmots, inInclusiveRange(0, 3), reason: why);
+        expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
+      }
     });
   });
 
@@ -42,7 +57,7 @@ void main() {
         if (s.stage >= 4) expect(s.medium, greaterThan(0), reason: '스테이지 ${s.stage}');
         if (s.stage >= 9) expect(s.large, greaterThan(0), reason: '스테이지 ${s.stage}');
       }
-      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [null, null, null, 2, null, null, null, null, 3, null, null, null]);
+      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [null, null, null, 2, null, null, null, null, 3, for (var i = 10; i <= 20; i++) null]);
       for (final t in tutorialDefs) {
         final c = t.toPuzzle().composition;
         expect([c.medium, c.large], [0, 0], reason: '튜토리얼 ${t.step}');
@@ -120,9 +135,9 @@ void main() {
       final t = boardSpecFor(const TutorialLaunch(2));
       expect(t.needsGeneration, isFalse);
       expect(t.cols, 6);
-      final s = boardSpecFor(const StageLaunch(12));
-      expect([s.cols, s.rows, s.parSeconds], [12, 16, 500]);
-      expect(s.composition.count, 29);
+      final s = boardSpecFor(const StageLaunch(20));
+      expect([s.cols, s.rows, s.parSeconds], [12, 16, 520]);
+      expect(s.composition.count, 26);
       final g = createGame(const StageLaunch(1));
       expect(g.puzzle.cols, 7);
     });

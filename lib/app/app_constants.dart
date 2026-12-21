@@ -3,7 +3,7 @@ class AppConstants {
   AppConstants._();
 
   static const appName = '헬로우 마멋';
-  static const stageCount = 12;
+  static const stageCount = 20;
 
   /// 이 스테이지를 깨면 무한 모드 입구가 열린다.
   static const endlessUnlockStage = 4;

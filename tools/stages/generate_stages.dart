@@ -1,4 +1,4 @@
-// 스테이지 1~12판을 미리 생성해 lib/game/engine/stage_data.dart 로 저장한다.
+// 스테이지 1~20판을 미리 생성해 lib/game/engine/stage_data.dart 로 저장한다.
 //
 // 실행: dart run tools/stages/generate_stages.dart
 // 판마다 시드를 바꿔 후보 여러 개를 만들고(모두 풀이 검사기 통과), 그중 추리 단계가
