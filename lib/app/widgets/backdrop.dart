@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../palette.dart';
+import 'wood.dart';
 
 /// 크림 바탕 + 격자무늬 + (선택) 아래쪽 잔디.
 class GridBackdrop extends StatelessWidget {
@@ -13,10 +14,7 @@ class GridBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _GridPainter(grassHeight),
-      child: SizedBox.expand(child: child),
-    );
+    return CustomPaint(painter: _GridPainter(grassHeight), child: SizedBox.expand(child: child));
   }
 }
 
@@ -27,9 +25,10 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = Palette.cream);
-    final line = Paint()
-      ..color = Palette.gridLine
-      ..strokeWidth = 2;
+    final line =
+        Paint()
+          ..color = Palette.gridLine
+          ..strokeWidth = 2;
     const step = 36.0;
     for (var x = 0.0; x < size.width; x += step) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);
@@ -77,12 +76,7 @@ class StarRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < total; i++)
-          Icon(
-            Icons.star_rounded,
-            size: size,
-            color: i < filled ? Palette.riceCracker : Palette.gridLine,
-            shadows: const [Shadow(color: Palette.outline, blurRadius: 0, offset: Offset(0, 1))],
-          ),
+          Image.asset(i < filled ? Wood.starFull : Wood.starEmpty, width: size, height: size, gaplessPlayback: true),
       ],
     );
   }

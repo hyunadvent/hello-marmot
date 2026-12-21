@@ -605,6 +605,28 @@ def rice_overlay(n: int) -> Image.Image:
     return c.result()
 
 
+def icon_gear() -> Image.Image:
+    """설정 톱니(갈색)."""
+    c = Canvas(40, 40, 4.0, 4)
+    pts = []
+    for i in range(16):
+        a = math.radians(i * 22.5)
+        r = 15.5 if i % 2 == 0 else 11.5
+        pts.append((20 + r * math.cos(a), 20 + r * math.sin(a)))
+    c.poly(catmull(pts, closed=True, n=3), (150, 104, 64), OL_D, 1.6)
+    c.ellipse(20, 20, 5.2, 5.2, (252, 246, 230), OL_D, 1.4)
+    return c.result()
+
+
+def icon_back() -> Image.Image:
+    """뒤로(왼쪽 화살표, 갈색)."""
+    c = Canvas(40, 40, 4.0, 4)
+    c.line([(31, 20), (13, 20)], OL_D, 7.0)
+    c.line([(31, 20), (13, 20)], (150, 104, 64), 4.0)
+    c.poly([(7, 20), (18, 10), (18, 30)], (150, 104, 64), OL_D, 1.6)
+    return c.result()
+
+
 def main() -> None:
     save_multi(meadow_bg(), "bg/game_meadow", 844)
     save_multi(board_frame(), "bg/board_frame", 150)
@@ -628,6 +650,8 @@ def main() -> None:
     for k, f in (("icon_undo", icon_undo), ("icon_bulb", icon_bulb), ("icon_rice_mode", icon_rice_mode), ("icon_pause", icon_pause)):
         save_multi(f(), f"ui/{k}", 40)
     save_multi(icon_marmot_head(), "ui/icon_marmot_head", 40)
+    save_multi(icon_gear(), "ui/icon_gear", 40)
+    save_multi(icon_back(), "ui/icon_back", 40)
     save_multi(icon_stopwatch(), "ui/icon_stopwatch", 40)
     save_multi(bubble(), "ui/bubble_v2", 84)
     save_multi(deco_sprout(), "ui/deco_sprout", 34)

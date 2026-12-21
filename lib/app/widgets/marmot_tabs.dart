@@ -1,16 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../palette.dart';
+import 'wood.dart';
 
-/// 카드 아래에 붙는 탭(선택은 쌀과자 노랑, 나머지는 크림).
+/// 카드 아래에 붙는 나무 테 탭(선택은 쌀과자 노랑, 나머지는 크림).
 class MarmotTabs extends StatelessWidget {
-  const MarmotTabs({
-    super.key,
-    required this.labels,
-    required this.index,
-    required this.onChanged,
-    this.icons,
-  });
+  const MarmotTabs({super.key, required this.labels, required this.index, required this.onChanged, this.icons});
 
   final List<String> labels;
   final int index;
@@ -27,31 +21,24 @@ class MarmotTabs extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged(i),
-              child: AnimatedContainer(
+              child: AnimatedPadding(
                 duration: const Duration(milliseconds: 120),
-                height: i == index ? 52 : 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i == index ? Palette.riceCracker : Palette.creamDeep,
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22), top: Radius.circular(8)),
-                  border: Border.all(color: Palette.outline, width: 3.5),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icons != null) ...[
-                      Icon(icons![i], size: 22, color: i == index ? Palette.outline : Palette.textSub),
-                      const SizedBox(width: 6),
+                padding: EdgeInsets.only(top: i == index ? 0 : 4),
+                child: WoodBox(
+                  height: i == index ? 52 : 48,
+                  radius: 22,
+                  depth: i == index ? 4 : 3,
+                  fill: i == index ? Wood.yellow : Wood.cream,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icons != null) ...[
+                        Icon(icons![i], size: 22, color: i == index ? Wood.text : Wood.textSub),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(labels[i], style: TextStyle(fontSize: 18, color: i == index ? Wood.text : Wood.textSub)),
                     ],
-                    Text(
-                      labels[i],
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: i == index ? Palette.outline : Palette.textSub,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

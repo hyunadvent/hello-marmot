@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/audio_service.dart';
-import '../palette.dart';
+import 'wood.dart';
 
 /// 누르면 살짝 눌리는 둥근 굵은 외곽선 버튼의 바탕. 주 버튼·보조 버튼이 쓴다.
 class _ChunkyButton extends StatefulWidget {
@@ -34,38 +34,52 @@ class _ChunkyButtonState extends State<_ChunkyButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final depth = _down ? 1.0 : 5.0;
-    final fill = enabled ? widget.fill : Palette.creamDeep;
-    final shade = enabled ? widget.shade : Palette.gridLine;
+    final fill = enabled ? widget.fill : Wood.creamDeep;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: enabled ? (_) => setState(() => _down = true) : null,
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) => setState(() => _down = false),
-      onTap: enabled
-          ? () {
-              AudioService.instance.playSfx(Sfx.button);
-              widget.onPressed!();
-            }
-          : null,
+      onTap:
+          enabled
+              ? () {
+                AudioService.instance.playSfx(Sfx.button);
+                widget.onPressed!();
+              }
+              : null,
+      // 나무 테 버튼: 바깥 갈색 선 + 나무 테 + 안쪽 색. 누르면 아래 두께가 줄며 내려간다.
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 60),
         height: widget.height,
         width: widget.expand ? double.infinity : null,
         margin: EdgeInsets.only(top: 5 - depth, bottom: depth - 1),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        alignment: Alignment.center,
+        padding: const EdgeInsets.all(3.5),
         decoration: BoxDecoration(
-          color: fill,
+          color: Wood.rim,
           borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(color: Palette.outline, width: 3.5),
-          boxShadow: [BoxShadow(color: shade, offset: Offset(0, depth), blurRadius: 0)],
+          border: Border.all(color: Wood.outline, width: 2),
+          boxShadow: [
+            BoxShadow(color: Wood.rimShade, offset: Offset(0, depth)),
+            BoxShadow(color: Wood.outline, offset: Offset(0, depth + 1.6)),
+          ],
         ),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(
-            color: enabled ? Palette.outline : Palette.textSub,
-            fontWeight: FontWeight.w900,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular((widget.radius - 4).clamp(2.0, widget.radius)),
+            border: Border.all(color: Wood.innerLine, width: 1.2),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color.lerp(fill, Colors.white, 0.4)!, fill, fill],
+              stops: const [0, 0.4, 1],
+            ),
           ),
-          child: widget.child,
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: enabled ? Wood.text : Wood.textSub),
+            child: IconTheme.merge(data: IconThemeData(color: enabled ? Wood.text : Wood.textSub), child: widget.child),
+          ),
         ),
       ),
     );
@@ -95,8 +109,8 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ChunkyButton(
       onPressed: onPressed,
-      fill: Palette.riceCracker,
-      shade: Palette.riceCrackerDeep,
+      fill: Wood.yellow,
+      shade: Wood.rimShade,
       height: height,
       expand: expand,
       radius: height / 2,
@@ -138,8 +152,8 @@ class SecondaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ChunkyButton(
       onPressed: onPressed,
-      fill: green ? Palette.grass : Palette.creamDeep,
-      shade: green ? Palette.grassDark : Palette.gridLine,
+      fill: green ? Wood.green : Wood.cream,
+      shade: Wood.rimShade,
       height: height,
       expand: expand,
       radius: height / 2,
@@ -154,15 +168,10 @@ class SecondaryButton extends StatelessWidget {
   }
 }
 
-/// 둥근 아이콘 버튼(설정·닫기·뒤로).
-class RoundIconButton extends StatelessWidget {
-  const RoundIconButton({
-    super.key,
-    required this.icon,
-    required this.onPressed,
-    this.size = 48,
-    this.tooltip,
-  });
+/// 둥근 아이콘 버튼(설정·닫기·뒤로). 나무 테 둥근 버튼 그림 위에 아이콘을 얹는다.
+/// 설정·뒤로는 같은 화풍의 그림 아이콘으로, 나머지는 갈색 아이콘으로 그린다.
+class RoundIconButton extends StatefulWidget {
+  const RoundIconButton({super.key, required this.icon, required this.onPressed, this.size = 48, this.tooltip});
 
   final IconData icon;
   final VoidCallback? onPressed;
@@ -170,19 +179,66 @@ class RoundIconButton extends StatelessWidget {
   final String? tooltip;
 
   @override
+  State<RoundIconButton> createState() => _RoundIconButtonState();
+}
+
+class _RoundIconButtonState extends State<RoundIconButton> {
+  bool _down = false;
+
+  String? get _asset => switch (widget.icon) {
+    Icons.settings_rounded || Icons.settings => Wood.iconGear,
+    Icons.arrow_back_rounded || Icons.arrow_back => Wood.iconBack,
+    _ => null,
+  };
+
+  @override
   Widget build(BuildContext context) {
-    final btn = SizedBox(
-      width: size,
-      child: _ChunkyButton(
-        onPressed: onPressed,
-        fill: Palette.creamDeep,
-        shade: Palette.gridLine,
-        height: size,
-        expand: true,
-        radius: size / 2,
-        child: Icon(icon, size: size * 0.55, color: Palette.outline),
+    final s = widget.size;
+    final enabled = widget.onPressed != null;
+    final asset = _asset;
+    final btn = Semantics(
+      button: true,
+      label: widget.tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap:
+            enabled
+                ? () {
+                  AudioService.instance.playSfx(Sfx.button);
+                  widget.onPressed!();
+                }
+                : null,
+        child: AnimatedScale(
+          scale: _down ? 0.9 : 1,
+          duration: const Duration(milliseconds: 70),
+          child: Opacity(
+            opacity: enabled ? 1 : 0.5,
+            child: SizedBox(
+              width: s,
+              height: s / Wood.roundBtnAspect,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: Image.asset(Wood.roundBtn, gaplessPlayback: true)),
+                  Positioned(
+                    left: s * 0.21,
+                    top: s * 0.21,
+                    width: s * 0.58,
+                    height: s * 0.58,
+                    child:
+                        asset != null
+                            ? Image.asset(asset, gaplessPlayback: true)
+                            : Icon(widget.icon, size: s * 0.5, color: const Color(0xFF96683F)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
-    return tooltip == null ? btn : Tooltip(message: tooltip!, child: btn);
+    return widget.tooltip == null ? btn : Tooltip(message: widget.tooltip!, child: btn);
   }
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../palette.dart';
 import '../theme.dart';
 import 'marmot_button.dart';
+import 'wood.dart';
 
-/// 팝업 틀: 크림 카드 + 굵은 외곽선 + 제목 띠.
+/// 팝업 틀: 나무 테 크림 카드 + 위에 걸친 나무 리본 제목.
 /// 직접 쓰기보다 [showMarmotPopup]·[showConfirmPopup]을 쓴다.
 class MarmotPopup extends StatelessWidget {
   const MarmotPopup({super.key, required this.title, required this.child, this.actions = const []});
@@ -18,48 +18,52 @@ class MarmotPopup extends StatelessWidget {
     return Center(
       child: Material(
         color: Colors.transparent,
-        child: Container(
-          width: 320,
-          margin: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: BoxDecoration(
-            color: Palette.cream,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: Palette.outline, width: 4),
-            boxShadow: const [BoxShadow(color: Colors.black26, offset: Offset(0, 6), blurRadius: 0)],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                color: Palette.grass,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                alignment: Alignment.center,
-                child: Text(
-                  title,
-                  style: const TextStyle(color: Palette.cream, fontSize: 22, fontWeight: FontWeight.w900),
-                ),
-              ),
-              const Divider(height: 3, thickness: 3, color: Palette.outline),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-                child: DefaultTextStyle(style: AppText.body, textAlign: TextAlign.center, child: child),
-              ),
-              if (actions.isNotEmpty)
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: SizedBox(
+            width: 320,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.topCenter,
+              children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < actions.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 8),
-                        actions[i],
+                  padding: const EdgeInsets.only(top: 22),
+                  child: WoodBox(
+                    radius: 28,
+                    rimWidth: 6,
+                    depth: 5,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 34, 20, 8),
+                          child: DefaultTextStyle(
+                            style: AppText.body.copyWith(color: Wood.text, fontSize: 16, height: 1.4),
+                            textAlign: TextAlign.center,
+                            child: child,
+                          ),
+                        ),
+                        if (actions.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var i = 0; i < actions.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 8),
+                                  actions[i],
+                                ],
+                              ],
+                            ),
+                          ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
-            ],
+                WoodRibbon(title: title, fontSize: 20, minWidth: 220),
+              ],
+            ),
           ),
         ),
       ),
@@ -82,10 +86,11 @@ Future<T?> showMarmotPopup<T>(
     barrierLabel: title,
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 160),
-    transitionBuilder: (_, anim, __, w) => ScaleTransition(
-      scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
-      child: FadeTransition(opacity: anim, child: w),
-    ),
+    transitionBuilder:
+        (_, anim, __, w) => ScaleTransition(
+          scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+          child: FadeTransition(opacity: anim, child: w),
+        ),
     pageBuilder: (ctx, _, __) => MarmotPopup(title: title, actions: actions(ctx), child: child),
   );
 }
@@ -102,10 +107,11 @@ Future<bool> showConfirmPopup(
     context,
     title: title,
     child: Text(message),
-    actions: (ctx) => [
-      PrimaryButton(label: okLabel, height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx, true)),
-      SecondaryButton(label: cancelLabel, green: false, onPressed: () => Navigator.pop(ctx, false)),
-    ],
+    actions:
+        (ctx) => [
+          PrimaryButton(label: okLabel, height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx, true)),
+          SecondaryButton(label: cancelLabel, green: false, onPressed: () => Navigator.pop(ctx, false)),
+        ],
   );
   return r ?? false;
 }

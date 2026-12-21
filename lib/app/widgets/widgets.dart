@@ -7,3 +7,4 @@ export 'marmot_button.dart';
 export 'marmot_popup.dart';
 export 'marmot_tabs.dart';
 export 'outlined_text.dart';
+export 'wood.dart';

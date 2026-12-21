@@ -35,39 +35,58 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GridBackdrop(
+      body: MeadowBackdrop(
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    RoundIconButton(
-                        icon: Icons.arrow_back_rounded, size: 46, tooltip: '뒤로', onPressed: () => Navigator.of(context).pop()),
-                    const SizedBox(width: 12),
-                    const Text('설정', style: AppText.title),
-                  ],
+                SizedBox(
+                  height: 52,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const WoodRibbon(title: '설정', fontSize: 21),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: RoundIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          size: 44,
+                          tooltip: '뒤로',
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Expanded(
+                Flexible(
                   child: EaredCard(
                     child: ListenableBuilder(
                       listenable: SaveService.instance,
                       builder: (context, _) {
                         final s = SaveService.instance.settings;
                         return ListView(
+                          shrinkWrap: true,
                           padding: EdgeInsets.zero,
                           children: [
                             _SwitchRow('배경음', Icons.music_note_rounded, s.bgm, (v) => _set(s.copyWith(bgm: v))),
                             _SwitchRow('효과음', Icons.volume_up_rounded, s.sfx, (v) => _set(s.copyWith(sfx: v))),
                             _SwitchRow('진동', Icons.vibration_rounded, s.haptic, (v) => _set(s.copyWith(haptic: v))),
-                            _SwitchRow('남은 무게 옅게 보기', Icons.visibility_rounded, s.dimRemaining,
-                                (v) => _set(s.copyWith(dimRemaining: v)),
-                                sub: '이미 다 채운 숫자를 흐리게 보여 줘요'),
-                            _SwitchRow('쌀과자 모드 기본값', Icons.cookie_rounded, s.riceModeDefault,
-                                (v) => _set(s.copyWith(riceModeDefault: v)),
-                                sub: '판을 시작할 때 쌀과자 모드를 켜 둬요'),
+                            _SwitchRow(
+                              '남은 무게 옅게 보기',
+                              Icons.visibility_rounded,
+                              s.dimRemaining,
+                              (v) => _set(s.copyWith(dimRemaining: v)),
+                              sub: '이미 다 채운 숫자를 흐리게 보여 줘요',
+                            ),
+                            _SwitchRow(
+                              '쌀과자 모드 기본값',
+                              Icons.cookie_rounded,
+                              s.riceModeDefault,
+                              (v) => _set(s.copyWith(riceModeDefault: v)),
+                              sub: '판을 시작할 때 쌀과자 모드를 켜 둬요',
+                            ),
                             const SizedBox(height: 14),
                             SecondaryButton(
                               label: '튜토리얼 다시 보기',
@@ -125,10 +144,10 @@ class _SwitchRow extends StatelessWidget {
             value: value,
             onChanged: onChanged,
             activeColor: Palette.cream,
-            activeTrackColor: Palette.grassDark,
+            activeTrackColor: const Color(0xFF8DB55A),
             inactiveThumbColor: Palette.cream,
-            inactiveTrackColor: Palette.dirtLight,
-            trackOutlineColor: WidgetStateProperty.all(Palette.outline),
+            inactiveTrackColor: const Color(0xFFD8B88C),
+            trackOutlineColor: WidgetStateProperty.all(const Color(0xFF8A6040)),
           ),
         ],
       ),

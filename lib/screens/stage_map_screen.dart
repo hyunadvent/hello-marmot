@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../app/app_constants.dart';
-import '../app/palette.dart';
-import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
 import '../game/game_contract.dart';
@@ -55,16 +53,17 @@ class _StageMapScreenState extends State<StageMapScreen> {
       context,
       title: '무한 모드',
       child: const Text('판 크기를 골라 주세요'),
-      actions: (ctx) => [
-        for (final diff in Difficulty.values)
-          PrimaryButton(
-            label: '${diff.label}  ${diff.cols}x${diff.rows}',
-            height: 52,
-            fontSize: 19,
-            onPressed: () => Navigator.pop(ctx, diff),
-          ),
-        SecondaryButton(label: '닫기', green: false, onPressed: () => Navigator.pop(ctx)),
-      ],
+      actions:
+          (ctx) => [
+            for (final diff in Difficulty.values)
+              PrimaryButton(
+                label: '${diff.label}  ${diff.cols}x${diff.rows}',
+                height: 52,
+                fontSize: 19,
+                onPressed: () => Navigator.pop(ctx, diff),
+              ),
+            SecondaryButton(label: '닫기', green: false, onPressed: () => Navigator.pop(ctx)),
+          ],
     );
     if (picked != null && mounted) await GameFlow.playEndless(context, picked);
   }
@@ -72,7 +71,7 @@ class _StageMapScreenState extends State<StageMapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GridBackdrop(
+      body: MeadowBackdrop(
         child: SafeArea(
           child: ListenableBuilder(
             listenable: SaveService.instance,
@@ -84,13 +83,23 @@ class _StageMapScreenState extends State<StageMapScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                    child: Row(
-                      children: [
-                        RoundIconButton(
-                            icon: Icons.arrow_back_rounded, size: 46, tooltip: '뒤로', onPressed: () => Navigator.of(context).pop()),
-                        const SizedBox(width: 10),
-                        const Text('징검다리', style: AppText.title),
-                      ],
+                    child: SizedBox(
+                      height: 52,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          const WoodRibbon(title: '징검다리', fontSize: 21),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: RoundIconButton(
+                              icon: Icons.arrow_back_rounded,
+                              size: 44,
+                              tooltip: '뒤로',
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   Padding(
@@ -121,63 +130,78 @@ class _StageMapScreenState extends State<StageMapScreen> {
                     ),
                   ),
                   Expanded(
+                    // 나무 쟁반 틀 안에 잔디밭 길(게임 판과 같은 틀).
                     child: Container(
-                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                      decoration: BoxDecoration(
-                        color: Palette.grassLight,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: Palette.outline, width: 4),
+                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                      padding: const EdgeInsets.fromLTRB(11, 11, 11, 14),
+                      decoration: const BoxDecoration(
+                        image: DecorationImage(image: AssetImage(Wood.frame), centerSlice: Wood.frameSlice),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: SingleChildScrollView(
-                        controller: _scroll,
-                        reverse: true,
-                        child: LayoutBuilder(builder: (context, c) {
-                          final w = c.maxWidth;
-                          final h = _pad * 2 + _rowH * (AppConstants.stageCount - 1);
-                          // 돌 i의 중심: 아래(1)에서 위(12)로.
-                          Offset center(int i) => Offset(
-                                w / 2 + _dx(i) * (w / 2 - 56),
-                                h - _pad - (i - 1) * _rowH,
-                              );
-                          return SizedBox(
-                            height: h,
-                            width: w,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Positioned.fill(
-                                  child: CustomPaint(
-                                    painter: _PathPainter([for (var i = 1; i <= AppConstants.stageCount; i++) center(i)]),
-                                  ),
-                                ),
-                                for (var i = 1; i <= AppConstants.stageCount; i++)
-                                  Positioned(
-                                    left: center(i).dx - 44,
-                                    top: center(i).dy - 44,
-                                    width: 88,
-                                    height: 100,
-                                    child: _Stone(
-                                      stage: i,
-                                      stars: d.stageStars[i] ?? 0,
-                                      state: i <= d.highestCleared
-                                          ? _StoneState.cleared
-                                          : (i == cur ? _StoneState.current : _StoneState.locked),
-                                      onTap: () => _tapStone(i, i <= cur),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Wood.meadowColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFF9C7048), width: 1.5),
+                          image: const DecorationImage(
+                            image: AssetImage(Wood.meadow),
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: SingleChildScrollView(
+                          controller: _scroll,
+                          reverse: true,
+                          child: LayoutBuilder(
+                            builder: (context, c) {
+                              final w = c.maxWidth;
+                              final h = _pad * 2 + _rowH * (AppConstants.stageCount - 1);
+                              // 돌 i의 중심: 아래(1)에서 위(12)로.
+                              Offset center(int i) => Offset(w / 2 + _dx(i) * (w / 2 - 56), h - _pad - (i - 1) * _rowH);
+                              return SizedBox(
+                                height: h,
+                                width: w,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    ..._scatter(w, h),
+                                    Positioned.fill(
+                                      child: CustomPaint(
+                                        painter: _PathPainter([
+                                          for (var i = 1; i <= AppConstants.stageCount; i++) center(i),
+                                        ]),
+                                      ),
                                     ),
-                                  ),
-                                Positioned(
-                                  left: center(AppConstants.stageCount).dx - 100,
-                                  top: 6,
-                                  child: MarmotSprite(
-                                    pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
-                                    height: 56,
-                                  ),
+                                    for (var i = 1; i <= AppConstants.stageCount; i++)
+                                      Positioned(
+                                        left: center(i).dx - 46,
+                                        top: center(i).dy - 36,
+                                        width: 92,
+                                        height: 96,
+                                        child: _Stone(
+                                          stage: i,
+                                          stars: d.stageStars[i] ?? 0,
+                                          state:
+                                              i <= d.highestCleared
+                                                  ? _StoneState.cleared
+                                                  : (i == cur ? _StoneState.current : _StoneState.locked),
+                                          onTap: () => _tapStone(i, i <= cur),
+                                        ),
+                                      ),
+                                    Positioned(
+                                      left: center(AppConstants.stageCount).dx - 100,
+                                      top: 6,
+                                      child: MarmotSprite(
+                                        pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
+                                        height: 56,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          );
-                        }),
+                              );
+                            },
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -188,6 +212,36 @@ class _StageMapScreenState extends State<StageMapScreen> {
         ),
       ),
     );
+  }
+
+  /// 길 둘레 장식(새싹·클로버·민들레·버섯·잔디). 같은 자리에 늘 같게.
+  List<Widget> _scatter(double w, double h) {
+    final rnd = math.Random(11);
+    const kinds = [
+      Wood.decoClover,
+      Wood.decoGrass,
+      Wood.decoDandelion,
+      Wood.decoSprout,
+      Wood.decoGrass,
+      Wood.decoMushrooms,
+    ];
+    const sizes = [26.0, 16.0, 30.0, 26.0, 14.0, 28.0];
+    final out = <Widget>[];
+    final n = (h / 70).round();
+    for (var i = 0; i < n; i++) {
+      final k = rnd.nextInt(kinds.length);
+      // 돌 길(가운데 띠)을 피해 양옆에 둔다.
+      final side = rnd.nextBool();
+      final x = side ? rnd.nextDouble() * (w * 0.22) : w * 0.78 + rnd.nextDouble() * (w * 0.22 - 30);
+      out.add(
+        Positioned(
+          left: x,
+          top: rnd.nextDouble() * (h - 40),
+          child: IgnorePointer(child: Image.asset(kinds[k], height: sizes[k])),
+        ),
+      );
+    }
+    return out;
   }
 
   Future<void> _tapStone(int stage, bool open) async {
@@ -215,39 +269,89 @@ class _Stone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = switch (state) {
-      _StoneState.cleared => Palette.belly,
-      _StoneState.current => Palette.riceCracker,
-      _StoneState.locked => Palette.dirtLight,
+    final asset = switch (state) {
+      _StoneState.cleared => Wood.stoneCleared,
+      _StoneState.current => Wood.stoneOpen,
+      _StoneState.locked => Wood.stoneLocked,
     };
+    const w = 86.0, h = w * 50 / 70;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
         children: [
-          Container(
-            width: 72,
-            height: 60,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.all(Radius.elliptical(36, 30)),
-              border: Border.all(color: Palette.outline, width: 4),
-              boxShadow: [
-                BoxShadow(color: Palette.dirtDark.withValues(alpha: 0.5), offset: const Offset(0, 5)),
+          SizedBox(
+            width: w,
+            height: h,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
                 if (state == _StoneState.current)
-                  BoxShadow(color: Palette.riceCracker.withValues(alpha: 0.7), blurRadius: 14, spreadRadius: 3),
+                  const Positioned(left: -10, right: -10, top: -8, bottom: -8, child: _Glow()),
+                Positioned.fill(child: Image.asset(asset, gaplessPlayback: true)),
+                // 숫자는 윗면 가운데(세로 46%).
+                Align(
+                  alignment: const Alignment(0, -0.16),
+                  child:
+                      state == _StoneState.locked
+                          ? Image.asset(Wood.lock, width: 26, height: 26)
+                          : Text(
+                            '$stage',
+                            style: TextStyle(
+                              color: state == _StoneState.current ? const Color(0xFF6E4A2C) : const Color(0xFF7A6250),
+                              fontSize: 26,
+                              height: 1,
+                              shadows: const [Shadow(color: Color(0xAAFFFFFF), offset: Offset(0, 1.5))],
+                            ),
+                          ),
+                ),
               ],
             ),
-            child: state == _StoneState.locked
-                ? const Icon(Icons.lock_rounded, color: Palette.dirtDark, size: 28)
-                : Text('$stage',
-                    style: const TextStyle(color: Palette.outline, fontSize: 28, fontWeight: FontWeight.w900)),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           if (state != _StoneState.locked) StarRow(filled: stars, size: 22),
         ],
       ),
+    );
+  }
+}
+
+/// 지금 갈 돌 둘레 노란 빛(천천히 깜빡).
+class _Glow extends StatefulWidget {
+  const _Glow();
+
+  @override
+  State<_Glow> createState() => _GlowState();
+}
+
+class _GlowState extends State<_Glow> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder:
+          (context, _) => DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.rectangle,
+              borderRadius: const BorderRadius.all(Radius.elliptical(60, 40)),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFE38A).withValues(alpha: 0.55 + _c.value * 0.4),
+                  blurRadius: 14 + _c.value * 8,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+          ),
     );
   }
 }
@@ -258,26 +362,23 @@ class _PathPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Palette.dirtLight
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round;
-    // 징검다리 사이를 점선처럼 이은 발자국 길.
+    // 징검다리 사이를 잇는 모래 발자국(옅은 갈색 테).
+    final fill = Paint()..color = const Color(0xFFE8C894);
+    final edge =
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = const Color(0xFFB08458);
     for (var i = 0; i < points.length - 1; i++) {
       final a = points[i];
       final b = points[i + 1];
       const dots = 5;
       for (var k = 1; k < dots; k++) {
         final p = Offset.lerp(a, b, k / dots)!;
-        canvas.drawCircle(p, k.isOdd ? 6 : 4, paint..style = PaintingStyle.fill);
+        final r = Rect.fromCenter(center: p, width: k.isOdd ? 13 : 10, height: k.isOdd ? 9 : 7);
+        canvas.drawOval(r, fill);
+        canvas.drawOval(r, edge);
       }
-    }
-    // 잔디 풀 장식.
-    final rnd = math.Random(7);
-    final tuft = Paint()..color = Palette.grassDark;
-    for (var i = 0; i < 40; i++) {
-      final p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
-      canvas.drawCircle(p, 3 + rnd.nextDouble() * 3, tuft);
     }
   }
 

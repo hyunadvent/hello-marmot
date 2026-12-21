@@ -37,10 +37,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
         style: AppText.heading,
         decoration: const InputDecoration(counterText: ''),
       ),
-      actions: (ctx) => [
-        PrimaryButton(label: '저장', height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx, true)),
-        SecondaryButton(label: '취소', green: false, onPressed: () => Navigator.pop(ctx, false)),
-      ],
+      actions:
+          (ctx) => [
+            PrimaryButton(label: '저장', height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx, true)),
+            SecondaryButton(label: '취소', green: false, onPressed: () => Navigator.pop(ctx, false)),
+          ],
     );
     if (ok == true) await save.setPlayerName(controller.text);
     controller.dispose();
@@ -49,8 +50,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GridBackdrop(
-        grassHeight: 70,
+      body: MeadowBackdrop(
         child: SafeArea(
           child: ListenableBuilder(
             listenable: SaveService.instance,
@@ -70,15 +70,27 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          EaredCard(
-                            title: _tab == 0 ? '기록' : '마멋 도감',
-                            titleIcon: _tab == 0 ? Icons.pets : Icons.menu_book_rounded,
-                            child: _tab == 0 ? _RecordsTab(data: d) : _DexTab(data: d),
+                          Positioned.fill(
+                            child: EaredCard(
+                              title: _tab == 0 ? '기록' : '마멋 도감',
+                              titleIcon: _tab == 0 ? Icons.pets : Icons.menu_book_rounded,
+                              child: _tab == 0 ? _RecordsTab(data: d) : _DexTab(data: d),
+                            ),
                           ),
                           const Positioned(
                             right: 4,
                             top: -6,
                             child: MarmotSprite(pose: MarmotPose.sleeping, height: 64),
+                          ),
+                          Positioned(
+                            left: -6,
+                            bottom: -14,
+                            child: IgnorePointer(child: Image.asset(Wood.decoMushrooms, height: 30)),
+                          ),
+                          Positioned(
+                            right: -8,
+                            bottom: -12,
+                            child: IgnorePointer(child: Image.asset(Wood.decoClover, height: 28)),
                           ),
                         ],
                       ),
@@ -94,7 +106,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const MarmotSprite(pose: MarmotPose.wave, height: 84),
+                        const MarmotSprite(pose: MarmotPose.wave, height: 90),
                         const SizedBox(width: 6),
                         Expanded(
                           child: PrimaryButton(
@@ -132,68 +144,41 @@ class _TopBar extends StatelessWidget {
         Expanded(
           child: GestureDetector(
             onTap: onEditName,
-            child: Container(
-              height: 56,
-              decoration: BoxDecoration(
-                color: Palette.grass,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Palette.outline, width: 3.5),
-              ),
+            child: WoodPill(
+              padding: const EdgeInsets.fromLTRB(8, 4, 14, 7),
               child: Row(
                 children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    margin: const EdgeInsets.all(1),
-                    decoration: BoxDecoration(
-                      color: Palette.cream,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Palette.outline, width: 2.5),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    alignment: Alignment.bottomCenter,
-                    child: const MarmotSprite(pose: MarmotPose.wave, height: 42),
-                  ),
-                  const SizedBox(width: 8),
+                  Image.asset(Wood.iconMarmotHead, width: 32, height: 29),
+                  const SizedBox(width: 6),
+                  Text('Lv.${data.level}', style: const TextStyle(color: Color(0xFF7FA040), fontSize: 17, height: 1.1)),
+                  const SizedBox(width: 6),
                   Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Lv. ${data.level}',
-                            style: const TextStyle(color: Palette.cream, fontSize: 15, fontWeight: FontWeight.w900)),
-                        Text(data.playerName,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Palette.cream, fontSize: 14, fontWeight: FontWeight.w700)),
-                      ],
+                    child: Text(
+                      data.playerName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.1),
                     ),
                   ),
-                  const Icon(Icons.edit_rounded, color: Palette.cream, size: 18),
-                  const SizedBox(width: 10),
+                  const Icon(Icons.edit_rounded, color: Wood.textSub, size: 17),
                 ],
               ),
             ),
           ),
         ),
         const SizedBox(width: 8),
-        Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: Palette.creamDeep,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Palette.outline, width: 3.5),
-          ),
+        WoodPill(
+          padding: const EdgeInsets.fromLTRB(9, 4, 14, 7),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.star_rounded, color: Palette.riceCracker, size: 26),
+              Image.asset(Wood.starFull, width: 26, height: 26),
               const SizedBox(width: 4),
-              Text('${data.totalStars}', style: AppText.heading),
+              Text('${data.totalStars}', style: const TextStyle(color: Wood.text, fontSize: 19, height: 1.1)),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        RoundIconButton(icon: Icons.settings_rounded, size: 46, tooltip: '설정', onPressed: onSettings),
+        RoundIconButton(icon: Icons.settings_rounded, size: 44, tooltip: '설정', onPressed: onSettings),
       ],
     );
   }
@@ -213,14 +198,14 @@ class _Pill extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Palette.outline.withValues(alpha: 0.5), width: 2),
+        border: Border.all(color: Wood.innerLine, width: 1.4),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: Palette.outline),
           const SizedBox(width: 3),
-          Text('$label $value', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          Text('$label $value', style: const TextStyle(fontSize: 13, color: Wood.text)),
         ],
       ),
     );
@@ -239,69 +224,79 @@ class _RecordsTab extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Palette.grassLight.withValues(alpha: 0.35),
+            color: const Color(0xFFEAF1CF),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Palette.grass, width: 2.5),
+            border: Border.all(color: const Color(0xFFB5CC7E), width: 2),
           ),
           child: const Row(
             children: [
               Icon(Icons.local_florist_rounded, color: Palette.clover),
               SizedBox(width: 8),
-              Expanded(
-                child: Text('오늘도 마멋마멋한 하루가 시작됐어요!\n마멋들과 함께 풀밭을 지켜 주세요!', style: AppText.body),
-              ),
+              Expanded(child: Text('오늘도 마멋마멋한 하루가 시작됐어요!\n마멋들과 함께 풀밭을 지켜 주세요!', style: AppText.body)),
             ],
           ),
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: data.records.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      MarmotSprite(pose: MarmotPose.hiding, height: 80),
-                      SizedBox(height: 8),
-                      Text('아직 기록이 없어요.\n"출발!"을 눌러 첫 판을 해 보세요.',
-                          textAlign: TextAlign.center, style: AppText.sub),
-                    ],
-                  ),
-                )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: data.records.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: Palette.gridLine, thickness: 2),
-                  itemBuilder: (_, i) {
-                    final r = data.records[i];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: [
-                          Icon(r.cleared ? Icons.auto_awesome_rounded : Icons.close_rounded,
-                              color: r.cleared ? Palette.riceCrackerDeep : Palette.heart),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('${r.title} ${r.cleared ? '클리어!' : '실패'}', style: AppText.heading),
-                                const SizedBox(height: 4),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    _Pill(Icons.star_rounded, '별', '${r.stars}', Palette.riceCracker.withValues(alpha: 0.5)),
-                                    _Pill(Icons.emoji_events_rounded, '점수', '${r.score}', Palette.grassLight.withValues(alpha: 0.5)),
-                                    _Pill(Icons.timer_rounded, '', formatSeconds(r.seconds), Palette.creamDeep),
-                                  ],
-                                ),
-                              ],
+          child:
+              data.records.isEmpty
+                  ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MarmotSprite(pose: MarmotPose.hiding, height: 80),
+                        SizedBox(height: 8),
+                        Text('아직 기록이 없어요.\n"출발!"을 눌러 첫 판을 해 보세요.', textAlign: TextAlign.center, style: AppText.sub),
+                      ],
+                    ),
+                  )
+                  : ListView.separated(
+                    padding: EdgeInsets.zero,
+                    itemCount: data.records.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1, color: Wood.creamDeep, thickness: 2),
+                    itemBuilder: (_, i) {
+                      final r = data.records[i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            Icon(
+                              r.cleared ? Icons.auto_awesome_rounded : Icons.close_rounded,
+                              color: r.cleared ? Palette.riceCrackerDeep : Palette.heart,
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${r.title} ${r.cleared ? '클리어!' : '실패'}', style: AppText.heading),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      _Pill(
+                                        Icons.star_rounded,
+                                        '별',
+                                        '${r.stars}',
+                                        Palette.riceCracker.withValues(alpha: 0.5),
+                                      ),
+                                      _Pill(
+                                        Icons.emoji_events_rounded,
+                                        '점수',
+                                        '${r.score}',
+                                        Palette.grassLight.withValues(alpha: 0.5),
+                                      ),
+                                      _Pill(Icons.timer_rounded, '', formatSeconds(r.seconds), Palette.creamDeep),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
         ),
       ],
     );
@@ -336,35 +331,37 @@ class _DexTab extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Palette.creamDeep,
+              color: Wood.creamDeep,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Palette.outline, width: 2.5),
+              border: Border.all(color: Wood.innerLine, width: 1.6),
             ),
-            child: Builder(builder: (context) {
-              final fed = data.dex[size.weight] ?? 0;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(name, style: AppText.heading),
-                      const SizedBox(width: 6),
-                      Text('무게 ${size.weight}, $desc', style: AppText.sub),
-                      const Spacer(),
-                      Text('먹인 수 $fed', style: AppText.heading),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      for (final (pose, label, need) in _poses)
-                        _PoseSlot(size: size, pose: pose, label: label, need: need, unlocked: fed >= need),
-                    ],
-                  ),
-                ],
-              );
-            }),
+            child: Builder(
+              builder: (context) {
+                final fed = data.dex[size.weight] ?? 0;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(name, style: AppText.heading),
+                        const SizedBox(width: 6),
+                        Text('무게 ${size.weight}, $desc', style: AppText.sub),
+                        const Spacer(),
+                        Text('먹인 수 $fed', style: AppText.heading),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        for (final (pose, label, need) in _poses)
+                          _PoseSlot(size: size, pose: pose, label: label, need: need, unlocked: fed >= need),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
       ],
     );
@@ -372,7 +369,13 @@ class _DexTab extends StatelessWidget {
 }
 
 class _PoseSlot extends StatelessWidget {
-  const _PoseSlot({required this.size, required this.pose, required this.label, required this.need, required this.unlocked});
+  const _PoseSlot({
+    required this.size,
+    required this.pose,
+    required this.label,
+    required this.need,
+    required this.unlocked,
+  });
   final MarmotSize size;
   final MarmotPose pose;
   final String label;
@@ -385,9 +388,10 @@ class _PoseSlot extends StatelessWidget {
       children: [
         SizedBox(
           height: 56,
-          child: unlocked
-              ? MarmotSprite(size: size, pose: pose, height: 52)
-              : const Center(child: Icon(Icons.lock_rounded, color: Palette.textSub, size: 30)),
+          child:
+              unlocked
+                  ? MarmotSprite(size: size, pose: pose, height: 52)
+                  : const Center(child: Icon(Icons.lock_rounded, color: Palette.textSub, size: 30)),
         ),
         const SizedBox(height: 2),
         Text(unlocked ? label : '$need마리', style: AppText.sub.copyWith(fontSize: 12)),

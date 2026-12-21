@@ -33,11 +33,12 @@ class OutlinedText extends StatelessWidget {
           style: TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.w900,
-            foreground: Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = w
-              ..strokeJoin = StrokeJoin.round
-              ..color = stroke,
+            foreground:
+                Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = w
+                  ..strokeJoin = StrokeJoin.round
+                  ..color = stroke,
           ),
         ),
         Text(

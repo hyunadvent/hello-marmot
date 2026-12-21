@@ -24,28 +24,24 @@ ThemeData buildAppTheme() {
   );
 }
 
-/// 자주 쓰는 글자 모양.
+/// 자주 쓰는 글자 모양. Jua는 굵기가 하나라 굵게(fontWeight)를 주지 않는다.
 class AppText {
   AppText._();
 
   static const title = TextStyle(
     color: Palette.outline,
     fontSize: 24,
-    fontWeight: FontWeight.w900,
   );
   static const heading = TextStyle(
     color: Palette.outline,
     fontSize: 18,
-    fontWeight: FontWeight.w800,
   );
   static const body = TextStyle(
     color: Palette.outline,
     fontSize: 15,
-    fontWeight: FontWeight.w600,
   );
   static const sub = TextStyle(
     color: Palette.textSub,
     fontSize: 13,
-    fontWeight: FontWeight.w600,
   );
 }
