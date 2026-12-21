@@ -10,6 +10,7 @@ import wave
 from PIL import Image
 
 from common import ASSETS, IMG, ROOT
+from fed_frames import FRAMES as FED_FRAMES
 
 POSES = ("idle", "wave", "alarmed", "hiding", "victory", "sleeping", "eating", "fleeing")
 SIZES = ("small", "medium", "large")
@@ -93,6 +94,7 @@ def art() -> str:
         + [f"marmot/peek_{s}_{m}" for s in SIZES for m in MOODS]
         + [f"marmot/walk_{s}_{i}" for s in SIZES for i in range(4)]
         + [f"marmot/fed_{s}" for s in SIZES]
+        + [f"marmot/fed_{s}_{f}" for s in SIZES for f in FED_FRAMES]
         + [f"tiles/closed_{i}" for i in range(3)]
         + [f"tiles/rice_{n}" for n in (1, 2, 3)]
         + [v[0] for v in tiles.values()]
@@ -105,6 +107,7 @@ def art() -> str:
     all_s = "\n".join(f"    {p(r)}," for r in all_list)
     tw, th = dim("tiles/open")
     bw, bh = dim("ui/badge_timer")
+    fed_frames = ", ".join(f"'{f}'" for f in FED_FRAMES)
     return f"""// 이 파일은 tools/art/gen_dart.py 가 만든다. 손으로 고치지 말고 스크립트를 다시 돌린다.
 import 'package:flutter/painting.dart';
 
@@ -143,6 +146,10 @@ class ArtAssets {{
 
   /// 쌀과자를 받고 나온 마멋(정사각 1x 64, 잔디 없이 마멋만). 쥔 쌀과자 수 = 무게.
   static String fed(MarmotSize size) => 'assets/images/marmot/fed_${{size.name}}.png';
+
+  /// 먹은 마멋 움직임 프레임(정사각 1x 64, [fed]와 같은 칸 위치·배 숫자). [fedFrames] 이름 하나.
+  static String fedFrame(MarmotSize size, String frame) => 'assets/images/marmot/fed_${{size.name}}_$frame.png';
+  static const fedFrames = [{fed_frames}];
 
   /// 로딩 화면 걷기 프레임(옆모습, 오른쪽을 봄). 0~3을 0.15초 간격으로 돌린다.
   static String walk(MarmotSize size, int frame) =>

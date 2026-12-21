@@ -348,7 +348,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            // 잔디 뚜껑 없이 흙구멍만 두고, 쌀과자를 쥔 마멋(쥔 개수 = 무게)이 솟아오른다.
+            // 잔디 뚜껑 없이 흙구멍만 두고, 쌀과자를 먹은 마멋(배 숫자 = 무게)이 솟아오른다.
             _img(GameArt.hole),
             AnimatedBuilder(
               animation: _wake,
@@ -356,13 +356,18 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                 final w = Curves.easeOutBack.transform(_wake.value.clamp(0.0, 1.0));
                 return Transform.translate(
                   offset: Offset(0, (1 - w) * s * 0.5),
-                  child: Transform.scale(scale: widget.eating ? 1.08 : 1.0, alignment: Alignment.bottomCenter, child: child),
+                  child: Transform.scale(
+                    scale: widget.eating ? 1.08 : 1.0,
+                    alignment: Alignment.bottomCenter,
+                    child: child,
+                  ),
                 );
               },
               child: _FedMarmot(
                 size: s,
                 weight: widget.weight,
                 seed: widget.row * 7919 + widget.col * 104729 + widget.weight,
+                intro: _wake.value < 1,
               ),
             ),
           ],
@@ -490,126 +495,186 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   }
 }
 
-/// 먹은 마멋 한 동작: 숨쉬기(쉼) · 오물오물 · 멀리 쳐다보기.
-enum _FedAct { rest, munch, look }
+/// 먹은 마멋 프레임 하나: (그림 이름, 보여 줄 ms). 이름은 [ArtAssets.fedFrames] 중 하나.
+typedef _Beat = (String, int);
 
-class _FedSeg {
-  const _FedSeg(this.act, this.start, this.dur);
-  final _FedAct act;
-  final double start;
-  final double dur;
-}
-
-/// 쌀과자를 먹고 구멍 위에 나와 있는 마멋. 칸마다 다른 시간표(씨앗 = 칸 위치)로
-/// 몇 초씩 쉬다가 동작을 바꿔, 판 전체가 한꺼번에 똑같이 움직이지 않는다.
-/// 어느 동작에서도 배의 무게 숫자는 그림에 그대로 보인다.
+/// 쌀과자를 먹고 구멍 위에 나와 있는 마멋. 동작마다 따로 그린 프레임을 차례로 바꿔 끼운다.
+/// 쉬기(숨쉬기·깜빡임) 사이사이에 오물오물 먹기 · 멀리 쳐다보기 · 벌렁 뒹굴기 중 하나를 한다.
+/// 시간표는 칸마다 다른 씨앗(칸 위치)으로 정해 판 전체가 한꺼번에 똑같이 움직이지 않는다.
+/// 모든 프레임의 배에 무게 숫자가 그려져 있다.
 class _FedMarmot extends StatefulWidget {
-  const _FedMarmot({required this.size, required this.weight, required this.seed});
+  const _FedMarmot({required this.size, required this.weight, required this.seed, this.intro = false});
 
   final double size;
   final int weight;
   final int seed;
 
+  /// 방금 쌀과자를 받아 나온 참이면 만세 → 쌀과자 내려놓기 → 먹기로 시작한다.
+  final bool intro;
+
   @override
   State<_FedMarmot> createState() => _FedMarmotState();
 }
 
-class _FedMarmotState extends State<_FedMarmot> with SingleTickerProviderStateMixin {
-  late final List<_FedSeg> _plan;
-  late final double _total;
-  late final AnimationController _c;
+class _FedMarmotState extends State<_FedMarmot> {
+  // 나오기: 만세 두 번 → 쌀과자 더미에 내려놓기
+  static const List<_Beat> _introBeats = [
+    ('cheer0', 190),
+    ('cheer1', 190),
+    ('cheer0', 190),
+    ('cheer1', 260),
+    ('place', 360),
+    ('idle0', 260),
+  ];
+  // 오물오물: 집기 → 들어 올리기 → 한 입 → 씹기 → 부스러기 → 씹기 → 냠 → 내려놓기
+  static const List<_Beat> _munch = [
+    ('m_reach', 260),
+    ('m_lift', 240),
+    ('m_bite', 300),
+    ('m_chew0', 150),
+    ('m_chew1', 150),
+    ('m_chew0', 150),
+    ('m_chew1', 150),
+    ('m_chew0', 150),
+    ('m_chew1', 150),
+    ('m_crumb', 300),
+    ('m_chew0', 150),
+    ('m_chew1', 150),
+    ('m_chew0', 150),
+    ('m_chew1', 150),
+    ('m_yum', 700),
+    ('m_lift', 200),
+    ('m_reach', 240),
+    ('place', 220),
+  ];
+  // 멀리 쳐다보기: 발끝 서기 → 손 얹기 → 왼쪽 → 더 왼쪽 → 돌아와 오른쪽 → 더 오른쪽 → 원래대로
+  static const List<_Beat> _look = [
+    ('l_tall', 420),
+    ('l_shade', 300),
+    ('l_left', 420),
+    ('l_left2', 900),
+    ('l_left', 260),
+    ('l_shade', 240),
+    ('l_right', 420),
+    ('l_right2', 900),
+    ('l_right', 260),
+    ('l_shade', 300),
+    ('l_tall', 320),
+  ];
+  // 뒹굴기: 웅크리기 → 앉기 → 벌렁 → 발 동동 → 데굴데굴 → 옆으로 누워 쉬기 → 거꾸로 일어나기
+  static const List<_Beat> _roll = [
+    ('r_crouch', 240),
+    ('r_sit', 300),
+    ('r_flop', 300),
+    ('r_lie0', 260),
+    ('r_lie1', 260),
+    ('r_lie0', 260),
+    ('r_lie1', 260),
+    ('r_rollL', 300),
+    ('r_lie0', 220),
+    ('r_rollR', 300),
+    ('r_lie0', 220),
+    ('r_rollL', 300),
+    ('r_lie0', 220),
+    ('r_kick', 320),
+    ('r_lie1', 240),
+    ('r_kick', 320),
+    ('r_side0', 500),
+    ('r_side1', 1400),
+    ('r_side0', 500),
+    ('r_flop', 260),
+    ('r_sit', 300),
+    ('r_crouch', 260),
+  ];
+  static const _acts = [_munch, _look, _roll];
 
-  static const _dur = {_FedAct.munch: 1.8, _FedAct.look: 2.6};
+  late final Random _rnd = Random(widget.seed);
+  final List<_Beat> _queue = [];
+  Timer? _timer;
+  String _frame = 'idle0';
+  bool _resting = false;
+  List<_Beat>? _lastAct;
+  bool _precached = false;
+
+  MarmotSize get _kind => _sizeOf(widget.weight);
 
   @override
   void initState() {
     super.initState();
-    final rnd = Random(widget.seed);
-    final plan = <_FedSeg>[];
-    var t = 0.0;
-    void add(_FedAct a, double d) {
-      plan.add(_FedSeg(a, t, d));
-      t += d;
+    if (widget.intro) {
+      _queue
+        ..addAll(_introBeats)
+        ..addAll(_munch);
+      _lastAct = _munch;
+    } else {
+      // 판을 다시 그릴 때 모두 같은 순간에 움직이지 않게 쉬는 시간부터 칸마다 다르게
+      _queueRest(extra: _rnd.nextInt(2400));
     }
+    _next();
+  }
 
-    // 나오자마자 한 번 오물오물(칸마다 살짝 다른 박자), 그다음은 무작위로 돌린다.
-    add(_FedAct.rest, 0.5 + rnd.nextDouble() * 0.6);
-    add(_FedAct.munch, _dur[_FedAct.munch]!);
-    var last = _FedAct.munch;
-    for (var i = 0; i < 7; i++) {
-      add(_FedAct.rest, 1.8 + rnd.nextDouble() * 3.4);
-      last = last == _FedAct.munch ? _FedAct.look : _FedAct.munch;
-      add(last, _dur[last]! * (0.85 + rnd.nextDouble() * 0.3));
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_precached) {
+      _precached = true;
+      for (final f in ArtAssets.fedFrames) {
+        precacheImage(AssetImage(ArtAssets.fedFrame(_kind, f)), context);
+      }
     }
-    add(_FedAct.rest, 1.5 + rnd.nextDouble() * 2);
-    _plan = plan;
-    _total = t;
-    _c = AnimationController(vsync: this, duration: Duration(milliseconds: (t * 1000).round()))..repeat();
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
-  Widget _img(String path) => Image.asset(
-    path,
-    width: widget.size,
-    height: widget.size,
-    fit: BoxFit.fill,
-    gaplessPlayback: true,
-    filterQuality: FilterQuality.medium,
-  );
+  /// 숨쉬기(idle0·idle1 번갈아)와 가끔 깜빡임으로 몇 초 쉰다.
+  void _queueRest({int extra = 0}) {
+    var left = 1800 + _rnd.nextInt(3200) + extra;
+    var up = _rnd.nextBool();
+    while (left > 0) {
+      if (_rnd.nextDouble() < 0.22) {
+        _queue
+          ..add(('blink', 140))
+          ..add(('idle0', 120));
+      }
+      final d = 480 + _rnd.nextInt(160);
+      _queue.add((up ? 'idle1' : 'idle0', d));
+      up = !up;
+      left -= d;
+    }
+    _resting = true;
+  }
 
-  /// 0→1→0 사다리꼴(들어가기·머물기·나오기). e는 들어가고 나오는 비율.
-  static double _hold(double p, double e) =>
-      Curves.easeInOut.transform(p < e ? p / e : (p > 1 - e ? (1 - p) / e : 1.0).clamp(0.0, 1.0));
+  void _queueAct() {
+    final choices = _acts.where((a) => !identical(a, _lastAct)).toList();
+    final act = choices[_rnd.nextInt(choices.length)];
+    _queue.addAll(act);
+    _lastAct = act;
+    _resting = false;
+  }
+
+  void _next() {
+    if (!mounted) return;
+    if (_queue.isEmpty) {
+      _resting ? _queueAct() : _queueRest();
+    }
+    final (frame, ms) = _queue.removeAt(0);
+    if (frame != _frame) setState(() => _frame = frame);
+    _timer = Timer(Duration(milliseconds: ms), _next);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.size;
-    final size = _sizeOf(widget.weight);
-    final stand = _img(ArtAssets.fed(size));
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) {
-        final now = _c.value * _total;
-        final seg = _plan.lastWhere((g) => g.start <= now, orElse: () => _plan.first);
-        final p = ((now - seg.start) / seg.dur).clamp(0.0, 1.0);
-        // 늘 깔리는 숨쉬기(칸마다 박자가 다름)
-        final breathe = sin((now + widget.seed % 97 * 0.1) * 2 * pi / 1.7);
-        var sx = 1.0 - 0.008 * breathe;
-        var sy = 1.0 + 0.015 * breathe;
-        var dy = 0.0;
-        var rot = 0.0;
-        switch (seg.act) {
-          case _FedAct.rest:
-            break;
-          case _FedAct.munch:
-            // 볼을 오물오물: 빠르게 눌렸다 펴지고 고개를 살짝 끄덕
-            final k = _hold(p, 0.12);
-            final chew = sin(p * seg.dur * 2 * pi * 4.2).abs();
-            sy *= 1 - 0.06 * chew * k;
-            sx *= 1 + 0.035 * chew * k;
-            rot = 0.04 * sin(p * seg.dur * 2 * pi * 2.1) * k;
-          case _FedAct.look:
-            // 발끝으로 서서 길게 늘어난 뒤 왼쪽·오른쪽을 차례로 멀리 바라본다
-            final k = _hold(p, 0.2);
-            sy *= 1 + 0.07 * k;
-            sx *= 1 - 0.03 * k;
-            dy = -s * 0.04 * k;
-            rot = -0.13 * sin(p * 2 * pi) * k;
-        }
-        return Transform(
-          alignment: Alignment.bottomCenter,
-          transform: Matrix4.identity()
-            ..translate(0.0, dy)
-            ..rotateZ(rot)
-            ..scale(sx, sy),
-          child: stand,
-        );
-      },
+    return Image.asset(
+      ArtAssets.fedFrame(_kind, _frame),
+      width: widget.size,
+      height: widget.size,
+      fit: BoxFit.fill,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
     );
   }
 }
@@ -763,7 +828,6 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
     );
   }
 }
-
 
 /// 칸 하나의 누르기: 짧게 톡 → [onTap], [kCellLongPress] 이상 → [onLongPress].
 /// 그 사이(길게 누르려다 일찍 뗀 경우)는 아무것도 하지 않는다.
