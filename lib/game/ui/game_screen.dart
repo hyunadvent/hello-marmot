@@ -50,6 +50,9 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     _c.onEnd = _onEnd;
+    _c.onNeedMenu = (cell) {
+      if (mounted && _c.canOpenMenu(cell)) setState(() => _menuCell = cell);
+    };
     final l = launch;
     if (l is TutorialLaunch) {
       _tutorial = TutorialDirector(step: l.step, controller: _c, onFinish: _finishTutorial);

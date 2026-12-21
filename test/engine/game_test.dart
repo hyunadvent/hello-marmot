@@ -3,8 +3,8 @@ import 'package:hello_marmot/game/engine/engine.dart';
 
 /// 판 문자열로 게임을 만든다. 타이머 흐름(연쇄·여러 타이머)을 넉넉히 보려고
 /// 여기서는 기본값과 달리 3턴 타이머, 마멋이 나와 먹는 규칙 끔. 실제 기본값은 "기본 규칙" 묶음에서 따로 본다.
-MarmotGame gameOf(List<String> rows, {int sc = 1, int sr = 1, int par = 100, int timer = 3, bool fed = false}) =>
-    MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: par), timerTurns: timer, revealFed: fed);
+MarmotGame gameOf(List<String> rows, {int sc = 1, int sr = 1, int par = 100, int timer = 3, bool fed = false, bool instant = false}) =>
+    MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: par), timerTurns: timer, revealFed: fed, instantJudge: instant);
 
 int ix(MarmotGame g, int c, int r) => g.layout.index(c, r);
 
@@ -443,7 +443,7 @@ void main() {
     }
   });
 
-  group('기본 규칙(틀리면 바로 도망 · 확정되면 나와 먹기)', () {
+  group('기본 규칙(틀리면 바로 도망 · 놓는 순간 판정)', () {
     MarmotGame real(List<String> rows, {int sc = 1, int sr = 0}) =>
         MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: 100));
 
@@ -470,18 +470,48 @@ void main() {
       expect(g.isFailed, isTrue);
     });
 
-    test('다 놓았을 때 쌀과자 수가 틀린 마멋은 바로 도망하고, 나머지가 맞으면 클리어', () {
+    test('놓는 순간 판정: 틀린 수를 놓으면 그 마멋이 바로 도망(하트 −1)', () {
       final g = real(['0000', '0000', '2001']);
       g.open(g.startCell);
-      g.open(ix(g, 1, 2));
+      final e = g.setCookies(ix(g, 0, 2), 1); // 무게 2
+      expect(only<MarmotWoke>(e).cause, WakeCause.wrongCookies);
+      expect(only<MarmotFled>(e).cell, ix(g, 0, 2));
+      expect(g.hearts, 2);
+      expect(g.cookiesAt(ix(g, 0, 2)), 0);
+      expect(g.canUndo, isFalse, reason: '하트를 잃은 동작은 되돌릴 수 없다');
+    });
+
+    test('놓는 순간 판정: 마멋이 없는 칸에 놓으면 하트 −1, 쌀과자는 돌려받고 칸이 열린다', () {
+      final g = real(['0000', '0000', '2001']);
+      g.open(g.startCell);
+      final empty = ix(g, 1, 2);
+      expect(g.stateOf(empty), CellState.closed);
+      final e = g.setCookies(empty, 1);
+      expect(only<EmptyGuessed>(e).heartsLeft, 2);
+      expect(e.indexWhere((x) => x is CookiesChanged), lessThan(e.indexWhere((x) => x is CellsOpened)));
+      expect(g.stateOf(empty), CellState.opened);
+      expect(g.cookiesAt(empty), 0);
+      expect(g.hearts, 2);
+      expect(g.canUndo, isFalse);
+    });
+
+    test('놓는 순간 판정: 확정되지 않은 칸이라도 맞는 수면 바로 나와 먹는다', () {
+      final g = real(['00', '00', '10'], sc: 0);
+      g.open(g.startCell);
+      final m = ix(g, 0, 2);
+      expect(only<MarmotFed>(g.setCookies(m, 1)).fed, [(m, 1)]);
+      expect(g.open(ix(g, 1, 2)).last, isA<GameCleared>());
+    });
+
+    test('놓는 순간 판정: 맞게 다 먹이고 빈 칸을 다 열면 클리어(별 = 남은 하트)', () {
+      final g = real(['0000', '0000', '2001']);
+      g.open(g.startCell);
+      g.setCookies(ix(g, 1, 2), 1); // 빈 칸 실수: 하트 2, 칸 열림
+      g.setCookies(ix(g, 0, 2), 2);
       g.open(ix(g, 2, 2));
-      expect(g.allEmptyOpened, isTrue);
-      g.setCookies(ix(g, 0, 2), 1); // 틀림(무게 2)
-      final e = g.setCookies(ix(g, 3, 2), 2); // 틀림(무게 1), 주머니 0 → 제출
-      expect(e.whereType<MarmotFled>(), hasLength(2));
-      expect(g.hearts, 1);
+      final e = g.setCookies(ix(g, 3, 2), 1);
       expect(e.last, isA<GameCleared>());
-      expect(g.stars, 1);
+      expect(g.stars, 2);
     });
 
     test('숫자로 확정된 칸에 무게만큼 놓으면 마멋이 나와 먹고, 그 칸은 더 못 바꾼다', () {
@@ -493,24 +523,14 @@ void main() {
       expect(g.isFed(m), isTrue);
       expect(g.isPlaying, isTrue);
       expect(only<ActionRejected>(g.setCookies(m, 0)).reason, RejectReason.alreadyFed);
-      expect(only<ActionRejected>(g.cycleCookies(m)).reason, RejectReason.alreadyFed);
+      expect(only<ActionRejected>(g.setCookies(m, 2)).reason, RejectReason.alreadyFed);
     });
 
-    test('수가 틀리면 먹지 않는다', () {
-      final g = real(['0000', '0000', '2001']);
-      g.open(g.startCell);
-      final e = g.setCookies(ix(g, 0, 2), 1);
-      expect(e.whereType<MarmotFed>(), isEmpty);
-      expect(g.isFed(ix(g, 0, 2)), isFalse);
-    });
-
-    test('아직 확정되지 않으면 맞게 놓아도 기다렸다가, 확정되는 순간 먹는다', () {
-      final g = real(['00', '00', '10'], sc: 0);
+    test('예전 규칙(instantJudge: false): 확정될 때까지 기다렸다가 먹고, 끝에 몰아 판정', () {
+      final g = MarmotGame(Puzzle.fromRows(['00', '00', '10'], startCol: 0, startRow: 0, parSeconds: 100), instantJudge: false);
       g.open(g.startCell);
       final m = ix(g, 0, 2);
-      expect(g.stateOf(ix(g, 1, 2)), CellState.closed);
-      final placed = g.setCookies(m, 1);
-      expect(placed.whereType<MarmotFed>(), isEmpty, reason: '(0,2)와 (1,2) 중 어디인지 아직 모른다');
+      expect(g.setCookies(m, 1).whereType<MarmotFed>(), isEmpty);
       final opened = g.open(ix(g, 1, 2));
       expect(only<MarmotFed>(opened).fed, [(m, 1)]);
       expect(opened.last, isA<GameCleared>());

@@ -11,6 +11,9 @@ enum WakeCause {
 
   /// 마지막 빈 칸까지 연 뒤 쌀과자 양이 틀린 마멋이 깼다.
   wrongAtEnd,
+
+  /// 놓는 순간 판정: 쌀과자 수가 무게와 달랐다.
+  wrongCookies,
 }
 
 /// 동작이 거절된 까닭. 거절되면 턴은 지나지 않는다.
@@ -138,6 +141,14 @@ class MarmotFed extends GameEvent {
 }
 
 /// 판정 실패: 마멋이 도망갔다(하트 −1, −200점). 바로 뒤에 연쇄 [MarmotWoke]가 올 수 있다.
+/// 놓는 순간 판정: 마멋이 없는 칸에 쌀과자를 놓았다. 하트 −1, 쌀과자는 돌려받고 그 칸이 열린다
+/// (열린 칸은 이어 오는 [CellsOpened]로 알린다).
+class EmptyGuessed extends GameEvent {
+  const EmptyGuessed(this.cell, this.heartsLeft);
+  final int cell;
+  final int heartsLeft;
+}
+
 class MarmotFled extends GameEvent {
   const MarmotFled(this.cell, this.weight, this.heartsLeft);
   final int cell;

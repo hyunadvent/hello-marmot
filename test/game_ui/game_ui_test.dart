@@ -151,6 +151,29 @@ void main() {
     mid.dispose();
   });
 
+  test('쌀과자 모드: 작은 마멋만 있으면 1개를 바로 놓고, 덩치가 여럿이면 개수 메뉴를 부탁한다', () async {
+    for (final (stage, wantMenu) in [(1, false), (4, true)]) {
+      final c = GameController(launch: StageLaunch(stage), timing: PlaybackTiming.instant, riceMode: true);
+      int? asked;
+      c.onNeedMenu = (cell) => asked = cell;
+      c.tapCell(c.game!.startCell);
+      await _settle();
+      final closed = [for (var i = 0; i < c.cellCount; i++) if (c.stateAt(i) == CellState.closed) i].first;
+      final hearts = c.hearts;
+      c.tapCell(closed);
+      await _settle();
+      if (wantMenu) {
+        expect(asked, closed, reason: '스테이지 $stage');
+        expect(c.cookiesAt(closed), 0);
+      } else {
+        expect(asked, isNull);
+        // 놓는 순간 판정: 맞으면 먹고, 틀리면(빈 칸·다른 무게) 하트를 잃는다.
+        expect(c.isFedAt(closed) || c.hearts == hearts - 1, isTrue, reason: '스테이지 $stage');
+      }
+      c.dispose();
+    }
+  });
+
   test('튜토리얼 2: 숫자를 이어 보고 주머니로 판을 깬다', () async {
     final c = _controller(const TutorialLaunch(2));
     var finished = false;
@@ -199,6 +222,7 @@ void main() {
     expect(d.line.isExplain, isTrue);
     d.next();
     d.next();
+    d.next(); // 확실할 때만 놓자
     expect(d.line.finish, isTrue);
     d.dispose();
     c.dispose();

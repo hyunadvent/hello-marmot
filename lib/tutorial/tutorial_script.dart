@@ -52,7 +52,7 @@ class TutorialLine {
 TutorialTarget? Function(GameController) _cell(int cell) => (_) => TutorialTarget.cell(cell);
 TutorialTarget? Function(GameController) _hud(HudSpot s) => (_) => TutorialTarget.hud(s);
 
-/// 그 칸들에 쌀과자를 놓는 동작(길게 누르기 메뉴·탭 순환·쌀과자 모드)만 받는다.
+/// 그 칸들에 쌀과자를 놓는 동작(길게 누르기 메뉴·쌀과자 모드)만 받는다.
 bool Function(GameInput, GameController) _cookiesOn(Set<int> cells) =>
     (input, c) => switch (input) {
       CookiesInput(:final cell) => cells.contains(cell),
@@ -94,7 +94,7 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _cookiesOn({corner}),
           done: (c) => c.cookiesAt(corner) == 1,
         ),
-        TutorialLine('냠냠! 숫자로 확실한 칸에 맞게 주면\n마멋이 나와서 쌀과자를 먹어.', pose: MarmotPose.eating, target: _cell(corner)),
+        TutorialLine('냠냠! 마멋 무게에 맞게 주면\n바로 나와서 쌀과자를 먹어.', pose: MarmotPose.eating, target: _cell(corner)),
         TutorialLine(
           '잘했어! 이번엔 아래의 쌀과자 모드를 켜 봐.\n켜 두면 칸을 누를 때 쌀과자가 놓여.',
           pose: MarmotPose.victory,
@@ -110,7 +110,7 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _cookiesOn({far}),
           done: (c) => c.cookiesAt(far) == 1,
         ),
-        const TutorialLine('아직 안 먹은 쌀과자 칸은 또 누르면 2개, 3개, 회수돼.\n모두 먹였으니 1단계 끝!', pose: MarmotPose.victory, finish: true),
+        const TutorialLine('쌀과자는 한 번 놓으면 되돌릴 수 없어.\n모두 먹였으니 1단계 끝!', pose: MarmotPose.victory, finish: true),
       ];
     case 2:
       final a = at(0, 4), b = at(0, 5), mid = at(4, 4), one = at(0, 3), two = at(1, 4), two2 = at(3, 3);
@@ -184,7 +184,8 @@ List<TutorialLine> tutorialScript(int step) {
           done: (c) => c.stateAt(wake) != CellState.closed,
         ),
         TutorialLine('앗, 도망갔어! 하트가 하나 줄었지?\n하트를 모두 잃으면 판을 다시 해야 해.', pose: MarmotPose.fleeing, target: _hud(HudSpot.hearts)),
-        const TutorialLine('쌀과자 수가 틀려도 마멋은 바로 도망가.\n숫자를 잘 보고 확실할 때만 놓자!', pose: MarmotPose.idle),
+        const TutorialLine('쌀과자 수가 틀려도 마멋은 바로 도망가.\n마멋이 없는 칸에 놓아도 하트를 잃어!', pose: MarmotPose.idle),
+        const TutorialLine('숫자를 잘 보고 확실할 때만 놓자!', pose: MarmotPose.idle),
         const TutorialLine('이제 진짜 모험을 떠나자!\n징검다리 1번 돌부터 출발이야.', pose: MarmotPose.victory, finish: true),
       ];
   }

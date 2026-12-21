@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'game_art.dart';
 
-/// 길게 누른 칸 위쪽에 뜨는 쌀과자 메뉴(1 · 2 · 3 · 회수).
+/// 길게 누른 칸 위쪽에 뜨는 쌀과자 메뉴(1 · 2 · 3). 놓는 순간 판정이라 회수는 없다.
 /// [anchor]는 칸의 사각형(메뉴를 얹은 Stack 좌표).
 class CookieMenu extends StatelessWidget {
   const CookieMenu({
@@ -25,7 +25,7 @@ class CookieMenu extends StatelessWidget {
   final Set<int> enabled;
 
   static const double itemSize = 56;
-  static const double width = itemSize * 4 + 8 * 3 + 20;
+  static const double width = itemSize * 3 + 8 * 2 + 40;
   static const double height = itemSize + 44;
 
   @override
@@ -71,7 +71,6 @@ class CookieMenu extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   for (final n in [1, 2, 3]) _item(n, '$n개', current == n, disabled: !enabled.contains(n)),
-                  _item(0, '회수', false, disabled: current == 0),
                 ],
               ),
             ),

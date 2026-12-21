@@ -91,6 +91,7 @@ class MarmotGame {
     this.requireStartFirst = true,
     this.timerTurns = defaultTimerTurns,
     this.revealFed = true,
+    this.instantJudge = true,
   }) : _state = List.filled(puzzle.layout.length, CellState.closed),
        _cookies = Uint8List(puzzle.layout.length),
        _hearts = maxHearts;
@@ -115,6 +116,12 @@ class MarmotGame {
 
   /// 참이면 숫자로 확정된 칸에 쌀과자가 정확히 놓였을 때 마멋이 나와 먹는다([MarmotFed]).
   final bool revealFed;
+
+  /// 참이면 쌀과자를 놓는 순간 판정한다(기본, rules.md "놓는 순간 판정").
+  /// 맞는 수 → 마멋이 나와 먹고 칸이 고정, 틀린 수 → 그 마멋이 바로 도망(하트 −1),
+  /// 빈 칸 → 하트 −1 · 쌀과자를 돌려받고 칸이 열린다. 놓은 뒤 개수를 바꾸거나 회수할 수 없다.
+  /// 거짓이면 예전처럼 마지막에 몰아 판정한다(테스트·이전 규칙용).
+  final bool instantJudge;
 
   final List<CellState> _state;
   final Uint8List _cookies;
@@ -281,6 +288,28 @@ class MarmotGame {
     if (_state[cell] != CellState.closed) return const [ActionRejected(RejectReason.notClosed)];
     if (_fed.contains(cell)) return const [ActionRejected(RejectReason.alreadyFed)];
     if (_cookies[cell] == count) return const [ActionRejected(RejectReason.sameCookies)];
+    if (instantJudge) {
+      // 놓는 순간 판정: 개수는 한 번에 고르고, 놓은 뒤에는 바꾸거나 회수하지 않는다.
+      if (count == 0 || _cookies[cell] > 0) return const [ActionRejected(RejectReason.alreadyFed)];
+      return _act((ev, woken) {
+        _cookies[cell] = count;
+        ev.add(CookiesChanged(cell, 0, count));
+        final w = puzzle.weights[cell];
+        if (w == count) {
+          _fed.add(cell);
+          ev.add(MarmotFed([(cell, w)]));
+        } else if (w > 0) {
+          _wake(cell, WakeCause.wrongCookies, ev, woken);
+        } else {
+          _cookies[cell] = 0;
+          ev.add(CookiesReturned([cell]));
+          _flees++;
+          if (_hearts > 0) _hearts--;
+          ev.add(EmptyGuessed(cell, _hearts));
+          _openCells([cell], ev, woken);
+        }
+      });
+    }
     return _act((ev, woken) {
       final from = _cookies[cell];
       _cookies[cell] = count;
@@ -386,15 +415,16 @@ class MarmotGame {
     while (_timers.isNotEmpty && _hearts > 0 && !_hasClosedCell) {
       _tickTimers(ev, <int>{});
     }
-    _updateFed(ev);
+    if (!instantJudge) _updateFed(ev);
     _checkEnd(ev, woken, justCompleted: !wasComplete && allEmptyOpened);
-    // 타이머가 얽히지 않은 동작만 되돌릴 수 있다.
-    final timerInvolved = ev.any((e) => e is MarmotWoke || e is TimerTicked);
+    // 타이머가 얽히지 않고 하트를 잃지 않은 동작만 되돌릴 수 있다(찍어 보고 되돌리는 꼼수 방지).
+    final timerInvolved = ev.any((e) => e is MarmotWoke || e is TimerTicked || e is EmptyGuessed);
     if (!_undoUsed) _undo = (snap != null && !timerInvolved) ? snap : null;
     return ev;
   }
 
   void _openCells(List<int> cells, List<GameEvent> ev, Set<int> woken) {
+    final at = ev.length; // 열린 칸 알림은 이 동작에서 앞서 생긴 이벤트 뒤, 깨어남보다 앞에 둔다.
     final opened = <int>[];
     final queue = Queue<int>();
     for (final c in cells) {
@@ -415,7 +445,7 @@ class MarmotGame {
         }
       }
     }
-    if (opened.isNotEmpty) ev.insert(0, CellsOpened(opened));
+    if (opened.isNotEmpty) ev.insert(at, CellsOpened(opened));
   }
 
   /// 쌀과자가 무게만큼 놓인 닫힌 칸 가운데, 보이는 숫자만으로 그 무게가 확정되는 칸은

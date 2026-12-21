@@ -52,6 +52,9 @@ class GameController extends ChangeNotifier {
   /// 연출이 다 끝나고 판이 멈췄을 때마다 부른다.
   VoidCallback? onSettled;
 
+  /// 쌀과자 모드에서 개수를 골라야 할 때(덩치가 여럿인 판) 그 칸의 개수 메뉴를 띄워 달라는 요청.
+  void Function(int cell)? onNeedMenu;
+
   /// 판이 끝났을 때(클리어·실패). 연출이 끝난 뒤 한 번.
   void Function(GameStatus status)? onEnd;
 
@@ -251,9 +254,17 @@ class GameController extends ChangeNotifier {
     if (s == CellState.closed) {
       final c = _vCookies[cell];
       if (c > 0) {
-        setCookies(cell, nextCookieCount(c));
+        // 놓는 순간 판정이라 쌀과자가 있는 칸은 이미 먹은 칸이다(바꿀 수 없음).
+        if (_vFed.contains(cell)) _toast(_rejectText(RejectReason.alreadyFed));
+        return;
       } else if (riceMode && started) {
-        setCookies(cell, 1);
+        // 고를 수 있는 개수가 하나뿐(작은 마멋만 나오는 판)이면 바로 놓고, 여럿이면 개수 메뉴를 띄운다.
+        final counts = [for (var n = 1; n <= 3; n++) if (canPlaceCount(n)) n];
+        if (counts.length == 1) {
+          setCookies(cell, counts.single);
+        } else {
+          onNeedMenu?.call(cell);
+        }
       } else {
         if (!_allowed(OpenInput(cell))) return;
         _run(_game!.open(cell));
@@ -492,6 +503,14 @@ class GameController extends ChangeNotifier {
           }
           notifyListeners();
           await _wait(120);
+        case EmptyGuessed(:final heartsLeft):
+          haptic.heavy();
+          _vHearts = heartsLeft;
+          heartLostSerial++;
+          audio.playSfx(Sfx.heartLose);
+          _toast('여기엔 마멋이 없어요! 하트가 하나 줄었어요.');
+          notifyListeners();
+          await _wait(420);
         case MarmotFled(:final cell, :final weight, :final heartsLeft):
           _vTimers.remove(cell);
           _vState[cell] = CellState.fled;
