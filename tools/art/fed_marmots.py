@@ -88,7 +88,8 @@ def _number(img: Image.Image, n: int, cx: float, cy: float, size: int) -> None:
            stroke_width=max(3, size // 8), stroke_fill=(255, 248, 232, 255))
 
 
-def fed(size: str, n: int) -> Image.Image:
+def _body(size: str, n: int) -> tuple[Image.Image, tuple[float, float, float]]:
+    """숫자 쓰기 전 몸(쌀과자 쥔 그림)과 그 그림 좌표의 배 (x, y, 세로 반지름)."""
     base = _load(size)
     with Image.open(HIRES / "marmot" / f"{size}_victory.png") as im:
         raw = im.convert("RGBA")
@@ -122,18 +123,52 @@ def fed(size: str, n: int) -> Image.Image:
     ba[..., 3] *= keep
     out.alpha_composite(Image.fromarray(ba.astype(np.uint8)))
     bx, by, bry = belly
-    # 덩치와 상관없이 같은 크기(작은 칸에서도 읽히게)
-    _number(out, n, bx * s, by * s - bry * s * 0.1, int(max(out.size) * 0.27))
-    # 정사각 캔버스(바닥 가운데)
+    return out, (bx * s, by * s, bry * s)
+
+
+def _square(out: Image.Image) -> Image.Image:
+    """정사각 캔버스(바닥 가운데)."""
     side = max(out.width, out.height)
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     sq.alpha_composite(out, ((side - out.width) // 2, side - out.height))
     return sq
 
 
+def _num_px(out: Image.Image) -> int:
+    # 덩치와 상관없이 같은 크기(작은 칸에서도 읽히게)
+    return int(max(out.size) * 0.27)
+
+
+def fed(size: str, n: int) -> Image.Image:
+    out, (bx, by, bry) = _body(size, n)
+    _number(out, n, bx, by - bry * 0.1, _num_px(out))
+    return _square(out)
+
+
+def fed_lie(size: str, n: int) -> Image.Image:
+    """옆으로 벌렁 누운 마멋(머리가 왼쪽). 몸만 돌리고 배 숫자는 똑바로 다시 써서 덩치가 읽히게 한다."""
+    out, (bx, by, bry) = _body(size, n)
+    px = _num_px(out)
+    w, h = out.size
+    rot = out.rotate(90, resample=Image.BICUBIC, expand=True)
+    # 시계 반대 90°: (x, y) → (y, w - x)
+    nx, ny = by - bry * 0.1, w - bx
+    # 투명 여백 잘라내고 숫자 좌표도 같이 옮긴다
+    l, t, r, b = rot.getbbox()
+    rot = rot.crop((l, t, r, b))
+    nx, ny = nx - l, ny - t
+    _number(rot, n, nx, ny, px)
+    # 원래 그림과 같은 정사각 한 변에 바닥 가운데로(축척 유지)
+    side = max(w, h)
+    sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    sq.alpha_composite(rot, ((side - rot.width) // 2, side - rot.height - int(side * 0.04)))
+    return sq
+
+
 def main() -> None:
     for i, s in enumerate(SIZES):
         save_multi(fed(s, i + 1), f"marmot/fed_{s}", FED_H)
+        save_multi(fed_lie(s, i + 1), f"marmot/fed_lie_{s}", FED_H)
     print("fed 완료")
 
 

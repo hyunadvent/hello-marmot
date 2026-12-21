@@ -1,7 +1,7 @@
 """아트·사운드 전체 다시 만들기: python tools/art/run_all.py
 
 필요: Python 3.12 + Pillow, numpy, scipy. 로고·확인 시트는 assets/fonts/Jua-Regular.ttf 를 쓴다.
-순서: 시트 오리기 → 덩치 변형 → 추가 포즈 → 캔버스 맞춤·칸 얼굴 → 덩치 색 → 먹은 마멋 → 칸·UI → 로고 → 소리 → Dart 상수 → 확인 시트
+순서: 시트 오리기 → 덩치 변형 → 추가 포즈 → 캔버스 맞춤·칸 얼굴 → 덩치 색 → 먹은 마멋(서기·눕기) → 칸·UI → 로고 → 소리 → Dart 상수 → 확인 시트
 """
 import assemble_marmots
 import cut_sheet

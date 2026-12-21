@@ -44,6 +44,9 @@ class ArtAssets {
   /// 쌀과자를 받고 나온 마멋(정사각 1x 64, 잔디 없이 마멋만). 쥔 쌀과자 수 = 무게.
   static String fed(MarmotSize size) => 'assets/images/marmot/fed_${size.name}.png';
 
+  /// [fed]와 같은 마멋이 옆으로 벌렁 누운 그림(같은 정사각·축척). 배 숫자는 똑바로 다시 썼다.
+  static String fedLie(MarmotSize size) => 'assets/images/marmot/fed_lie_${size.name}.png';
+
   /// 로딩 화면 걷기 프레임(옆모습, 오른쪽을 봄). 0~3을 0.15초 간격으로 돌린다.
   static String walk(MarmotSize size, int frame) =>
       'assets/images/marmot/walk_${size.name}_${frame % walkFrames}.png';
@@ -211,6 +214,9 @@ class ArtAssets {
     'assets/images/marmot/fed_small.png',
     'assets/images/marmot/fed_medium.png',
     'assets/images/marmot/fed_large.png',
+    'assets/images/marmot/fed_lie_small.png',
+    'assets/images/marmot/fed_lie_medium.png',
+    'assets/images/marmot/fed_lie_large.png',
     'assets/images/tiles/closed_0.png',
     'assets/images/tiles/closed_1.png',
     'assets/images/tiles/closed_2.png',
