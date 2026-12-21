@@ -1,0 +1,18 @@
+/// 앱 껍데기 전체에서 쓰는 상수. 스테이지 표는 docs/PLAN.md 4장.
+class AppConstants {
+  AppConstants._();
+
+  static const appName = '헬로우 마멋';
+  static const stageCount = 12;
+
+  /// 이 스테이지를 깨면 무한 모드 입구가 열린다.
+  static const endlessUnlockStage = 4;
+
+  /// 기록 목록에 남기는 최근 판 수.
+  static const maxRecords = 30;
+
+  /// 레벨 하나에 필요한 경험치.
+  static const expPerLevel = 100;
+
+  static const tutorialSteps = 3;
+}

@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../app/app_constants.dart';
+import '../game/game_contract.dart';
+import 'save_models.dart';
+
+/// 저장 데이터(shared_preferences에 JSON 한 덩어리). 어디서든 `SaveService.instance`.
+/// 값이 바뀌면 `notifyListeners()`로 알리므로 `ListenableBuilder`로 화면을 갱신할 수 있다.
+class SaveService extends ChangeNotifier {
+  SaveService._();
+  static final SaveService instance = SaveService._();
+
+  static const _key = 'hello_marmot_save_v1';
+
+  SharedPreferences? _prefs;
+  SaveData data = SaveData();
+
+  GameSettings get settings => data.settings;
+
+  /// 저장 데이터를 읽는다(로딩 작업 1번). 깨진 데이터는 새로 시작한다.
+  Future<void> load() async {
+    _prefs = await SharedPreferences.getInstance();
+    final raw = _prefs!.getString(_key);
+    if (raw != null) {
+      try {
+        data = SaveData.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {
+        data = SaveData();
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _commit() async {
+    notifyListeners();
+    _prefs ??= await SharedPreferences.getInstance();
+    await _prefs!.setString(_key, jsonEncode(data.toJson()));
+  }
+
+  Future<void> updateSettings(GameSettings s) {
+    data.settings = s;
+    return _commit();
+  }
+
+  Future<void> setPlayerName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isNotEmpty) data.playerName = trimmed;
+    return _commit();
+  }
+
+  Future<void> setTutorialDone(bool done) {
+    data.tutorialDone = done;
+    return _commit();
+  }
+
+  /// 데이터 초기화(설정까지 모두).
+  Future<void> reset() {
+    data = SaveData();
+    return _commit();
+  }
+
+  /// 게임 화면이 돌려준 결과를 진행·별·점수·기록·도감·경험치에 반영한다.
+  Future<void> applyOutcome(GameOutcome o) {
+    final launch = o.launch;
+    if (launch is TutorialLaunch) {
+      if (o.cleared && launch.step >= AppConstants.tutorialSteps) {
+        data.tutorialDone = true;
+      }
+      return _commit();
+    }
+
+    String title;
+    if (launch is StageLaunch) {
+      title = '스테이지 ${launch.stage}';
+      if (o.cleared) {
+        final s = o.stars.clamp(1, 3);
+        if (s > (data.stageStars[launch.stage] ?? 0)) {
+          data.stageStars[launch.stage] = s;
+        }
+        if (o.score > (data.stageBest[launch.stage] ?? 0)) {
+          data.stageBest[launch.stage] = o.score;
+        }
+      }
+    } else if (launch is EndlessLaunch) {
+      title = '무한 모드 · ${launch.difficulty.label}';
+      if (o.cleared &&
+          o.score > (data.endlessBest[launch.difficulty.name] ?? 0)) {
+        data.endlessBest[launch.difficulty.name] = o.score;
+      }
+    } else {
+      title = '판';
+    }
+
+    o.fedMarmots.forEach((w, n) {
+      data.dex[w] = (data.dex[w] ?? 0) + n;
+    });
+    data.exp += o.cleared ? 30 + o.stars * 10 : 5;
+    data.records.insert(
+      0,
+      PlayRecord(
+        title: title,
+        cleared: o.cleared,
+        stars: o.cleared ? o.stars : 0,
+        score: o.score,
+        seconds: o.seconds,
+        at: DateTime.now(),
+      ),
+    );
+    if (data.records.length > AppConstants.maxRecords) {
+      data.records.removeRange(AppConstants.maxRecords, data.records.length);
+    }
+    return _commit();
+  }
+}

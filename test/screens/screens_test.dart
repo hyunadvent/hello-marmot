@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_marmot/app/app.dart';
+import 'package:hello_marmot/game/game_contract.dart';
+import 'package:hello_marmot/screens/lobby_screen.dart';
+import 'package:hello_marmot/screens/settings_screen.dart';
+import 'package:hello_marmot/screens/stage_map_screen.dart';
+import 'package:hello_marmot/services/audio_service.dart';
+import 'package:hello_marmot/services/loading_task.dart';
+import 'package:hello_marmot/services/save_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+GameOutcome _outcome(GameLaunch l, {bool cleared = true, int stars = 2}) => GameOutcome(
+      launch: l,
+      cleared: cleared,
+      stars: stars,
+      score: 1000,
+      seconds: 75,
+      fedMarmots: const {1: 3, 2: 1},
+      nextAction: NextAction.toMap,
+    );
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    AudioService.instance.disabled = true;
+    await SaveService.instance.reset();
+    await SaveService.instance.load();
+  });
+
+  testWidgets('로딩 작업을 차례로 실행하고 타이틀로 간다', (tester) async {
+    final ran = <String>[];
+    await tester.pumpWidget(MarmotApp(tasks: [
+      LoadingTask('가', 1, (_) async => ran.add('가')),
+      LoadingTask('나', 3, (_) async => ran.add('나')),
+    ]));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    expect(ran, ['가', '나']);
+    expect(find.text('화면을 터치하세요'), findsOneWidget);
+  });
+
+  test('결과 반영: 별은 높은 쪽만, 4를 깨면 무한 모드가 열린다', () async {
+    final s = SaveService.instance;
+    await s.applyOutcome(_outcome(const StageLaunch(1), stars: 3));
+    await s.applyOutcome(_outcome(const StageLaunch(1), stars: 1));
+    expect(s.data.stageStars[1], 3);
+    expect(s.data.currentStage, 2);
+    expect(s.data.endlessUnlocked, false);
+    for (final n in [2, 3, 4]) {
+      await s.applyOutcome(_outcome(StageLaunch(n)));
+    }
+    expect(s.data.endlessUnlocked, true);
+    expect(s.data.dex[1], 15);
+    expect(s.data.records.length, 5);
+    // 저장했다가 다시 읽어도 같다.
+    final before = s.data.totalStars;
+    await s.load();
+    expect(s.data.totalStars, before);
+  });
+
+  testWidgets('로비: 기록 탭과 도감 탭 전환', (tester) async {
+    await SaveService.instance.applyOutcome(_outcome(const StageLaunch(1)));
+    await tester.pumpWidget(MaterialApp(home: const LobbyScreen()));
+    await tester.pump();
+    expect(find.text('출발!'), findsOneWidget);
+    expect(find.textContaining('스테이지 1 클리어!'), findsOneWidget);
+    await tester.tap(find.text('마멋 도감').last);
+    await tester.pump();
+    expect(find.text('작은 마멋'), findsOneWidget);
+    expect(find.text('먹인 수 3'), findsOneWidget);
+  });
+
+  testWidgets('스테이지 지도: 다음 돌만 열리고 나머지는 잠김', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: const StageMapScreen()));
+    await tester.pump();
+    expect(find.byIcon(Icons.lock_rounded), findsWidgets);
+    expect(find.text('1'), findsOneWidget);
+  });
+
+  testWidgets('설정: 스위치가 저장에 반영되고 초기화는 확인을 거친다', (tester) async {
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: const SettingsScreen()));
+    await tester.pump();
+    expect(SaveService.instance.settings.sfx, true);
+    await tester.tap(find.byType(Switch).at(1));
+    await tester.pump();
+    expect(SaveService.instance.settings.sfx, false);
+
+    await tester.tap(find.text('데이터 초기화'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('모두 지워져요'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(SaveService.instance.settings.sfx, false); // 취소했으니 그대로
+  });
+}

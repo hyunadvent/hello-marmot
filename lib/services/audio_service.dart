@@ -1,0 +1,112 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+
+import '../app/app_assets.dart';
+import 'save_service.dart';
+
+/// 효과음 종류. 파일 경로는 `lib/app/app_assets.dart`에서 연결한다.
+enum Sfx { button, reveal, eat, alarm, flee, win, lose, star }
+
+/// 배경음·효과음. 어디서든 `AudioService.instance`.
+/// 파일이 없거나 재생에 실패해도 앱은 멈추지 않고 조용히 넘어간다.
+class AudioService {
+  AudioService._();
+  static final AudioService instance = AudioService._();
+
+  /// 테스트처럼 소리 장치가 없는 곳에서 끈다.
+  bool disabled = false;
+
+  AudioPlayer? _bgm;
+  bool _wantBgm = false;
+  bool _fast = false;
+  String? _playing;
+
+  /// 로딩 작업 3번: 소리 파일을 미리 읽는다.
+  Future<void> preload() async {
+    if (disabled) return;
+    final paths = [
+      ...AppAssets.sfxPaths.values,
+      AppAssets.bgmNormal,
+      AppAssets.bgmFast,
+    ];
+    for (final p in paths) {
+      try {
+        await AudioCache.instance.load(p);
+      } catch (_) {}
+    }
+  }
+
+  /// 배경음 시작. [fast] true면 빠른 곡(깜짝 타이머 동안).
+  Future<void> playBgm({bool fast = false}) async {
+    _wantBgm = true;
+    _fast = fast;
+    await _syncBgm();
+  }
+
+  /// 배경음 속도 전환(보통 ↔ 빠름).
+  Future<void> setBgmFast(bool fast) async {
+    if (_fast == fast) return;
+    _fast = fast;
+    if (_wantBgm) await _syncBgm();
+  }
+
+  Future<void> stopBgm() async {
+    _wantBgm = false;
+    _playing = null;
+    if (disabled) return;
+    try {
+      await _bgm?.stop();
+    } catch (_) {}
+  }
+
+  Future<void> pauseBgm() async {
+    if (disabled) return;
+    try {
+      await _bgm?.pause();
+    } catch (_) {}
+  }
+
+  Future<void> resumeBgm() async {
+    if (_wantBgm) await _syncBgm(force: true);
+  }
+
+  /// 설정(배경음 켜기/끄기)이 바뀌었을 때 부른다.
+  Future<void> applySettings() => _syncBgm();
+
+  Future<void> _syncBgm({bool force = false}) async {
+    if (disabled) return;
+    try {
+      final on = _wantBgm && SaveService.instance.settings.bgm;
+      if (!on) {
+        await _bgm?.pause();
+        return;
+      }
+      final path = _fast ? AppAssets.bgmFast : AppAssets.bgmNormal;
+      if (!force && _playing == path) {
+        await _bgm?.resume();
+        return;
+      }
+      _bgm ??= AudioPlayer();
+      await _bgm!.setReleaseMode(ReleaseMode.loop);
+      await _bgm!.setVolume(0.5);
+      await _bgm!.play(AssetSource(path));
+      _playing = path;
+    } catch (e) {
+      if (kDebugMode) debugPrint('배경음 재생 실패: $e');
+    }
+  }
+
+  /// 효과음 한 번.
+  Future<void> playSfx(Sfx sfx) async {
+    if (disabled || !SaveService.instance.settings.sfx) return;
+    final path = AppAssets.sfxPaths[sfx];
+    if (path == null) return;
+    try {
+      final p = AudioPlayer();
+      p.onPlayerComplete.listen((_) => p.dispose());
+      await p.play(AssetSource(path));
+    } catch (e) {
+      if (kDebugMode) debugPrint('효과음 재생 실패: $e');
+    }
+  }
+}

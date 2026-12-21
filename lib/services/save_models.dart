@@ -1,0 +1,179 @@
+import '../app/app_constants.dart';
+
+/// 설정값.
+class GameSettings {
+  const GameSettings({
+    this.bgm = true,
+    this.sfx = true,
+    this.haptic = true,
+    this.dimRemaining = true,
+    this.riceModeDefault = false,
+  });
+
+  final bool bgm;
+  final bool sfx;
+  final bool haptic;
+
+  /// 남은 무게가 0인 숫자를 옅게 보기.
+  final bool dimRemaining;
+
+  /// 판을 시작할 때 쌀과자 모드를 켜 둘지.
+  final bool riceModeDefault;
+
+  GameSettings copyWith({
+    bool? bgm,
+    bool? sfx,
+    bool? haptic,
+    bool? dimRemaining,
+    bool? riceModeDefault,
+  }) =>
+      GameSettings(
+        bgm: bgm ?? this.bgm,
+        sfx: sfx ?? this.sfx,
+        haptic: haptic ?? this.haptic,
+        dimRemaining: dimRemaining ?? this.dimRemaining,
+        riceModeDefault: riceModeDefault ?? this.riceModeDefault,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'bgm': bgm,
+        'sfx': sfx,
+        'haptic': haptic,
+        'dimRemaining': dimRemaining,
+        'riceModeDefault': riceModeDefault,
+      };
+
+  factory GameSettings.fromJson(Map<String, dynamic> j) => GameSettings(
+        bgm: j['bgm'] as bool? ?? true,
+        sfx: j['sfx'] as bool? ?? true,
+        haptic: j['haptic'] as bool? ?? true,
+        dimRemaining: j['dimRemaining'] as bool? ?? true,
+        riceModeDefault: j['riceModeDefault'] as bool? ?? false,
+      );
+}
+
+/// 최근 판 결과 한 줄.
+class PlayRecord {
+  const PlayRecord({
+    required this.title,
+    required this.cleared,
+    required this.stars,
+    required this.score,
+    required this.seconds,
+    required this.at,
+  });
+
+  final String title; // 예: "스테이지 3", "무한 모드 · 들판"
+  final bool cleared;
+  final int stars;
+  final int score;
+  final int seconds;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'cleared': cleared,
+        'stars': stars,
+        'score': score,
+        'seconds': seconds,
+        'at': at.toIso8601String(),
+      };
+
+  factory PlayRecord.fromJson(Map<String, dynamic> j) => PlayRecord(
+        title: j['title'] as String? ?? '',
+        cleared: j['cleared'] as bool? ?? false,
+        stars: j['stars'] as int? ?? 0,
+        score: j['score'] as int? ?? 0,
+        seconds: j['seconds'] as int? ?? 0,
+        at: DateTime.tryParse(j['at'] as String? ?? '') ?? DateTime.now(),
+      );
+}
+
+Map<int, int> _intMap(Object? raw) {
+  if (raw is! Map) return {};
+  return {for (final e in raw.entries) int.parse('${e.key}'): (e.value as num).toInt()};
+}
+
+/// 저장되는 모든 것.
+class SaveData {
+  SaveData({
+    this.playerName = '마멋 친구',
+    this.exp = 0,
+    this.tutorialDone = false,
+    this.settings = const GameSettings(),
+    Map<int, int>? stageStars,
+    Map<int, int>? stageBest,
+    Map<String, int>? endlessBest,
+    Map<int, int>? dex,
+    List<PlayRecord>? records,
+  })  : stageStars = stageStars ?? {},
+        stageBest = stageBest ?? {},
+        endlessBest = endlessBest ?? {},
+        dex = dex ?? {},
+        records = records ?? [];
+
+  String playerName;
+  int exp;
+  bool tutorialDone;
+  GameSettings settings;
+
+  /// 스테이지 번호 → 별(1~3). 깬 스테이지만 들어 있다.
+  final Map<int, int> stageStars;
+
+  /// 스테이지 번호 → 최고 점수.
+  final Map<int, int> stageBest;
+
+  /// 난이도 이름(`Difficulty.name`) → 최고 점수.
+  final Map<String, int> endlessBest;
+
+  /// 마멋 무게(1·2·3) → 정확히 먹인 수.
+  final Map<int, int> dex;
+
+  /// 최신이 맨 앞.
+  final List<PlayRecord> records;
+
+  int get level => 1 + exp ~/ AppConstants.expPerLevel;
+  double get levelProgress => (exp % AppConstants.expPerLevel) / AppConstants.expPerLevel;
+  int get totalStars => stageStars.values.fold(0, (a, b) => a + b);
+
+  /// 깬 가장 높은 스테이지(없으면 0).
+  int get highestCleared =>
+      stageStars.keys.fold(0, (a, b) => a > b ? a : b);
+
+  /// 지금 열려 있는 가장 높은 스테이지(깬 것 다음 돌).
+  int get currentStage => (highestCleared + 1).clamp(1, AppConstants.stageCount);
+
+  bool get endlessUnlocked => highestCleared >= AppConstants.endlessUnlockStage;
+
+  Map<String, dynamic> toJson() => {
+        'v': 1,
+        'playerName': playerName,
+        'exp': exp,
+        'tutorialDone': tutorialDone,
+        'settings': settings.toJson(),
+        'stageStars': stageStars.map((k, v) => MapEntry('$k', v)),
+        'stageBest': stageBest.map((k, v) => MapEntry('$k', v)),
+        'endlessBest': endlessBest,
+        'dex': dex.map((k, v) => MapEntry('$k', v)),
+        'records': records.map((r) => r.toJson()).toList(),
+      };
+
+  factory SaveData.fromJson(Map<String, dynamic> j) => SaveData(
+        playerName: j['playerName'] as String? ?? '마멋 친구',
+        exp: j['exp'] as int? ?? 0,
+        tutorialDone: j['tutorialDone'] as bool? ?? false,
+        settings: GameSettings.fromJson(
+            (j['settings'] as Map?)?.cast<String, dynamic>() ?? {}),
+        stageStars: _intMap(j['stageStars']),
+        stageBest: _intMap(j['stageBest']),
+        endlessBest: {
+          for (final e in ((j['endlessBest'] as Map?) ?? {}).entries)
+            '${e.key}': (e.value as num).toInt()
+        },
+        dex: _intMap(j['dex']),
+        records: [
+          for (final r in (j['records'] as List? ?? []))
+            PlayRecord.fromJson((r as Map).cast<String, dynamic>())
+        ],
+      );
+}
