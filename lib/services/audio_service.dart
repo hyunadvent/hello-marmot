@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
@@ -22,18 +24,23 @@ class AudioService {
   String? _playing;
 
   /// 로딩 작업 3번: 소리 파일을 미리 읽는다.
+  ///
+  /// 웹에서는 파일마다 내려받기 한 번이라, 하나씩 기다리면 왕복 시간(약 0.2초)이 파일 수만큼 쌓인다.
+  /// 그래서 효과음(작은 파일 12개)은 한꺼번에 받고, 큰 배경음 두 개는 기다리지 않고 뒤에서 받는다
+  /// (배경음은 재생할 때 스트리밍되므로 미리 받기가 끝나지 않아도 된다).
   Future<void> preload() async {
     if (disabled) return;
-    final paths = [
-      ...AppAssets.sfxPaths.values,
-      AppAssets.bgmNormal,
-      AppAssets.bgmFast,
-    ];
-    for (final p in paths) {
+    Future<void> load(String p) async {
       try {
         await AudioCache.instance.load(p);
       } catch (_) {}
     }
+
+    unawaited(load(AppAssets.bgmNormal).then((_) => load(AppAssets.bgmFast)));
+    await Future.wait([for (final p in AppAssets.sfxPaths.values) load(p)]).timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => const [],
+    );
   }
 
   /// 배경음 시작. [fast] true면 빠른 곡(깜짝 타이머 동안).

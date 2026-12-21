@@ -41,14 +41,14 @@ class _LoadingScreenState extends State<LoadingScreen> {
       if (!mounted) return;
       setState(() => _target = total == 0 ? 1 : done / total);
       // 막대가 눈에 보이도록 아주 잠깐 쉰다.
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await Future<void>.delayed(const Duration(milliseconds: 120));
     }
     if (!mounted) return;
     setState(() {
       _target = 1;
       _label = '준비 끝!';
     });
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     if (mounted) widget.onDone();
   }
 

@@ -1,11 +1,11 @@
 {
-    "name": "hello_marmot",
-    "short_name": "hello_marmot",
+    "name": "헬로우 마멋",
+    "short_name": "헬로우 마멋",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#C9D68B",
+    "theme_color": "#8BC34A",
+    "description": "킁킁 숫자로 숨은 마멋을 찾아 쌀과자를 주는 퍼즐",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
