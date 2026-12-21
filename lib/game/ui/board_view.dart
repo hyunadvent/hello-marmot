@@ -10,7 +10,7 @@ import '../engine/engine.dart';
 import 'game_art.dart';
 import 'game_controller.dart';
 
-/// 칸 최소 크기(pt). 화면에 다 넣으면 이보다 작아지는 판은 확대·축소로 본다.
+/// 칸 기준 크기(pt). 판은 항상 화면에 통째로 맞추므로 큰 판은 이보다 작아질 수 있다.
 const double kMinCellSize = 44;
 const double kMaxCellSize = 72;
 
@@ -50,7 +50,7 @@ class BoardView extends StatefulWidget {
   final ValueChanged<int> onTap;
   final ValueChanged<int> onLongPress;
 
-  /// 확대·이동을 시작하면(쌀과자 메뉴 닫기용).
+  /// 판을 만지기 시작하면(쌀과자 메뉴 닫기용). 지금은 확대·이동이 없어 부르지 않는다.
   final VoidCallback? onInteract;
 
   @override
@@ -58,67 +58,27 @@ class BoardView extends StatefulWidget {
 }
 
 class _BoardViewState extends State<BoardView> {
-  final _transform = TransformationController();
-  Size? _laidOutFor;
-
-  @override
-  void dispose() {
-    _transform.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
     return LayoutBuilder(
       builder: (context, box) {
+        // 판은 잘리지 않게 항상 주어진 칸에 통째로 맞춘다(큰 판은 칸이 작아진다).
         final availW = box.maxWidth - kSlabPadding.horizontal;
         final availH = box.maxHeight - kSlabPadding.vertical;
         final fit = min(availW / c.cols, availH / c.rows);
-        final zoom = fit < kMinCellSize;
-        final cs = zoom ? kMinCellSize : min(fit, kMaxCellSize).floorToDouble();
+        final cs = max(1.0, min(fit, kMaxCellSize).floorToDouble());
         widget.handle
           ..cellSize = cs
           ..cols = c.cols;
-        final boardW = c.cols * cs + kSlabPadding.horizontal;
-        final boardH = c.rows * cs + kSlabPadding.vertical;
-        final board = _Board(
-          controller: c,
-          handle: widget.handle,
-          cs: cs,
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
-        );
-        if (!zoom) return Center(child: board);
-
-        final fitScale = min(box.maxWidth / boardW, box.maxHeight / boardH);
-        final size = box.biggest;
-        if (_laidOutFor != size) {
-          _laidOutFor = size;
-          // 처음에는 칸 44pt 그대로, 시작 칸(없으면 판 가운데)이 화면 가운데 오게.
-          final start = c.startCell;
-          final focus =
-              start == null
-                  ? Offset(boardW / 2, boardH / 2)
-                  : Offset(
-                    kSlabPadding.left + (start % c.cols + 0.5) * cs,
-                    kSlabPadding.top + (start ~/ c.cols + 0.5) * cs,
-                  );
-          var dx = size.width / 2 - focus.dx;
-          var dy = size.height / 2 - focus.dy;
-          // 판이 화면보다 작은 쪽은 가운데, 큰 쪽은 판 밖이 보이지 않게.
-          dx = boardW <= size.width ? (size.width - boardW) / 2 : dx.clamp(size.width - boardW, 0.0);
-          dy = boardH <= size.height ? (size.height - boardH) / 2 : dy.clamp(size.height - boardH, 0.0);
-          _transform.value = Matrix4.identity()..translate(dx, dy);
-        }
-        return InteractiveViewer(
-          transformationController: _transform,
-          constrained: false,
-          minScale: min(fitScale, 1.0),
-          maxScale: 1.8,
-          boundaryMargin: EdgeInsets.all(cs * 1.5),
-          onInteractionStart: (_) => widget.onInteract?.call(),
-          child: board,
+        return Center(
+          child: _Board(
+            controller: c,
+            handle: widget.handle,
+            cs: cs,
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+          ),
         );
       },
     );
