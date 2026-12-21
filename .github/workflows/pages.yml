@@ -1,0 +1,44 @@
+# main에 올라오면 웹 빌드를 만들어 GitHub Pages(https://hyunadvent.github.io/hello-marmot/)에 배포한다.
+name: Pages 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.29.3
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # 저장소 이름 경로(/hello-marmot/) 아래에서 열리므로 base-href 를 맞춘다.
+      # 서비스 워커는 끈다(새 빌드가 옛 캐시에 가려지지 않게).
+      - run: flutter build web --release --base-href /hello-marmot/ --pwa-strategy=none
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
