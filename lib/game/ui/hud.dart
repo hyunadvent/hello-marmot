@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
+import 'game_art.dart';
 import 'game_controller.dart';
 
 const _jua = 'Jua';
@@ -22,19 +23,19 @@ String formatTime(int s) => '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).
 
 /// 크림 알약 바탕(굵은 갈색 외곽선).
 class _Pill extends StatelessWidget {
-  const _Pill({super.key, required this.child, this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4)});
+  const _Pill({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(12, 4, 12, 7)});
   final Widget child;
   final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
+    // 나무 테 크림 알약(9-조각). 높이 44 고정.
     return Container(
+      height: 44,
       padding: padding,
-      decoration: BoxDecoration(
-        color: Palette.cream,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Palette.outline, width: 3),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), offset: Offset(0, 3))],
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        image: DecorationImage(image: AssetImage(GameArt.hudPill), centerSlice: GameArt.hudPillSlice),
       ),
       child: child,
     );
@@ -83,7 +84,7 @@ class TopHud extends StatelessWidget {
                             _Fit(
                               child: _Pill(
                                 key: keys.hearts,
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                padding: const EdgeInsets.fromLTRB(11, 4, 11, 7),
                                 child: _ShakeOnChange(
                                   serial: c.heartLostSerial,
                                   child: Row(
@@ -98,8 +99,8 @@ class TopHud extends StatelessWidget {
                                             child: Image.asset(
                                               i < c.hearts ? ArtAssets.heartFull : ArtAssets.heartEmpty,
                                               key: ValueKey(i < c.hearts),
-                                              width: 30,
-                                              height: 30,
+                                              width: 27,
+                                              height: 27,
                                             ),
                                           ),
                                         ),
@@ -112,17 +113,17 @@ class TopHud extends StatelessWidget {
                             _Fit(
                               child: _Pill(
                                 key: keys.pouch,
-                                padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+                                padding: const EdgeInsets.fromLTRB(9, 4, 13, 7),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Image.asset(ArtAssets.riceBag, width: 30, height: 30),
-                                    const SizedBox(width: 2),
+                                    Image.asset(GameArt.iconMarmotHead, width: 30, height: 27),
+                                    const SizedBox(width: 4),
                                     Text(
                                       'x$pouch',
                                       style: TextStyle(
                                         fontFamily: _jua,
-                                        fontSize: 22,
+                                        fontSize: 21,
                                         height: 1.1,
                                         color: pouch < 0 ? Palette.heart : Palette.outline,
                                       ),
@@ -139,12 +140,12 @@ class TopHud extends StatelessWidget {
                           children: [
                             _Fit(
                               child: _Pill(
-                                padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+                                padding: const EdgeInsets.fromLTRB(10, 4, 14, 7),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Image.asset(ArtAssets.clock, width: 28, height: 28),
-                                    const SizedBox(width: 3),
+                                    Image.asset(GameArt.iconStopwatch, width: 26, height: 27),
+                                    const SizedBox(width: 5),
                                     ValueListenableBuilder<int>(
                                       valueListenable: c.seconds,
                                       builder:
@@ -163,7 +164,7 @@ class TopHud extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            _ImageButton(asset: ArtAssets.pause, size: 46, onTap: onPause, semantic: '일시정지'),
+                            _RoundButton(icon: GameArt.iconPause, size: 44, onTap: onPause, semantic: '일시정지'),
                           ],
                         ),
                       ],
@@ -171,21 +172,8 @@ class TopHud extends StatelessWidget {
                   ),
                 ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: _jua,
-              fontSize: 18,
-              color: Palette.cream,
-              shadows: [
-                Shadow(color: Palette.outline, offset: Offset(0, 2), blurRadius: 0),
-                Shadow(color: Palette.outline, offset: Offset(1.5, 0), blurRadius: 0),
-                Shadow(color: Palette.outline, offset: Offset(-1.5, 0), blurRadius: 0),
-                Shadow(color: Palette.outline, offset: Offset(0, -1.5), blurRadius: 0),
-              ],
-            ),
-          ),
+          const SizedBox(height: 8),
+          _TitleRibbon(title: title),
         ],
       ),
     );
@@ -211,15 +199,15 @@ class BottomHud extends StatelessWidget {
         children: [
           _HudButton(
             key: keys.undo,
-            asset: ArtAssets.undo,
+            asset: GameArt.iconUndo,
             label: c.undoUsed ? '취소 0' : '취소 1',
             enabled: c.canUndo,
             onTap: c.undo,
           ),
-          _HudButton(key: keys.hint, asset: ArtAssets.hint, label: '힌트', enabled: !c.busy, onTap: c.requestHint),
+          _HudButton(key: keys.hint, asset: GameArt.iconBulb, label: '힌트', enabled: !c.busy, onTap: c.requestHint),
           _HudButton(
             key: keys.riceMode,
-            asset: c.riceMode ? ArtAssets.crackerModeOn : ArtAssets.crackerMode,
+            asset: GameArt.iconRiceMode,
             label: c.riceMode ? '쌀과자 켬' : '쌀과자 모드',
             enabled: true,
             highlight: c.riceMode,
@@ -262,26 +250,21 @@ class _HudButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 78,
+      width: 86,
       child: Opacity(
         opacity: enabled ? 1 : 0.45,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _ImageButton(asset: asset, size: 54, onTap: enabled ? onTap : null, semantic: label),
-            const SizedBox(height: 2),
+            _RoundButton(icon: asset, size: 62, on: highlight, onTap: enabled ? onTap : null, semantic: label),
+            const SizedBox(height: 1),
             Text(
               label,
               style: TextStyle(
                 fontFamily: _jua,
-                fontSize: 14,
-                color: highlight ? Palette.riceCracker : Palette.cream,
-                shadows: const [
-                  Shadow(color: Palette.outline, offset: Offset(0, 1.5)),
-                  Shadow(color: Palette.outline, offset: Offset(1.2, 0)),
-                  Shadow(color: Palette.outline, offset: Offset(-1.2, 0)),
-                  Shadow(color: Palette.outline, offset: Offset(0, -1.2)),
-                ],
+                fontSize: 15,
+                color: highlight ? const Color(0xFFFFF0B8) : const Color(0xFFFFFAF0),
+                shadows: _outlineShadows,
               ),
             ),
           ],
@@ -335,11 +318,65 @@ class _PassButton extends StatelessWidget {
   }
 }
 
-/// 그림 버튼(눌리면 살짝 작아짐).
-class _ImageButton extends StatelessWidget {
-  const _ImageButton({required this.asset, required this.size, required this.onTap, required this.semantic});
-  final String asset;
+const _outlineShadows = [
+  Shadow(color: Color(0xFF7A5030), offset: Offset(0, 1.6)),
+  Shadow(color: Color(0xFF7A5030), offset: Offset(1.4, 0)),
+  Shadow(color: Color(0xFF7A5030), offset: Offset(-1.4, 0)),
+  Shadow(color: Color(0xFF7A5030), offset: Offset(0, -1.4)),
+  Shadow(color: Color(0xFF7A5030), offset: Offset(1, 1)),
+  Shadow(color: Color(0xFF7A5030), offset: Offset(-1, 1)),
+];
+
+/// 나무 리본 위 제목(오른쪽 위에 잎 장식).
+class _TitleRibbon extends StatelessWidget {
+  const _TitleRibbon({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 236, maxWidth: 330),
+          padding: const EdgeInsets.fromLTRB(54, 7, 54, 13),
+          decoration: const BoxDecoration(
+            image: DecorationImage(image: AssetImage(GameArt.ribbon), centerSlice: GameArt.ribbonSlice),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              maxLines: 1,
+              style: const TextStyle(
+                fontFamily: _jua,
+                fontSize: 19,
+                height: 1.1,
+                color: Color(0xFFFFF8EA),
+                shadows: _outlineShadows,
+              ),
+            ),
+          ),
+        ),
+        Positioned(right: 30, top: -9, child: IgnorePointer(child: Image.asset(GameArt.leafPair, height: 22))),
+      ],
+    );
+  }
+}
+
+/// 나무 테 둥근 버튼 + 아이콘.
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.size,
+    required this.onTap,
+    required this.semantic,
+    this.on = false,
+  });
+  final String icon;
   final double size;
+  final bool on;
   final VoidCallback? onTap;
   final String semantic;
 
@@ -348,7 +385,25 @@ class _ImageButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: semantic,
-      child: _Pressable(onTap: onTap, child: Image.asset(asset, width: size, height: size, gaplessPlayback: true)),
+      child: _Pressable(
+        onTap: onTap,
+        child: SizedBox(
+          width: size,
+          height: size / GameArt.roundBtnAspect,
+          child: Stack(
+            children: [
+              Positioned.fill(child: Image.asset(on ? GameArt.roundBtnOn : GameArt.roundBtn, gaplessPlayback: true)),
+              Positioned(
+                left: size * 0.2,
+                top: size * 0.2,
+                width: size * 0.6,
+                height: size * 0.6,
+                child: Image.asset(icon, gaplessPlayback: true),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

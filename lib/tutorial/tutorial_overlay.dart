@@ -3,10 +3,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../app/palette.dart';
-import '../art/art_assets.dart';
 import '../art/marmot_sprite.dart';
 import '../game/ui/board_view.dart';
+import '../game/ui/game_art.dart';
 import '../game/ui/hud.dart';
+import '../game/ui/speech_bubble.dart';
 import 'tutorial_director.dart';
 import 'tutorial_script.dart';
 
@@ -38,15 +39,12 @@ class TutorialBubble extends StatelessWidget {
           children: [
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
-              child: MarmotSprite(key: ValueKey(pose), pose: pose, height: 86),
+              child: MarmotSprite(key: ValueKey(pose), pose: pose, height: 90),
             ),
             const SizedBox(width: 2),
             Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 12, 18),
-                decoration: const BoxDecoration(
-                  image: DecorationImage(image: AssetImage(ArtAssets.bubble), centerSlice: ArtAssets.bubbleSlice),
-                ),
+              child: SpeechBubble(
+                minHeight: 74,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -56,7 +54,8 @@ class TutorialBubble extends StatelessWidget {
                       child: Text(
                         text,
                         key: ValueKey('${d.index}$failed'),
-                        style: _jua.copyWith(fontSize: 15, height: 1.35),
+                        textAlign: button == null ? TextAlign.center : TextAlign.start,
+                        style: _jua.copyWith(fontSize: 15.5, height: 1.38, color: const Color(0xFF5E3E26)),
                       ),
                     ),
                     if (button != null) ...[
@@ -153,24 +152,41 @@ class _TutorialPointerState extends State<TutorialPointer> with SingleTickerProv
           final g = _globalRect(target);
           if (g == null) return const SizedBox.expand();
           final r = Rect.fromPoints(me.globalToLocal(g.topLeft), me.globalToLocal(g.bottomRight));
-          final bob = Curves.easeInOut.transform(_c.value) * 10;
-          const paw = 52.0;
+          final t = Curves.easeInOut.transform(_c.value);
+          final bob = t * 8;
+          // 칸이면 마멋 발, HUD면 발 크기를 대상에 맞춘다.
+          final pawH = (target.cell != null ? r.height * 1.15 : 60.0).clamp(48.0, 84.0);
+          final pawW = pawH * GameArt.pawArmAspect;
+          // 목표 그림처럼 손끝은 칸 오른쪽 아래쪽을 짚어 숫자를 가리지 않는다(HUD는 가운데).
+          final tip = target.cell != null
+              ? Offset(r.left + r.width * 0.78, r.top + r.height * 0.8)
+              : Offset(r.center.dx + r.width * 0.1, r.center.dy + r.height * 0.2);
+          final ring = r.width * GameArt.glowRingScale;
           return Stack(
+            clipBehavior: Clip.none,
             children: [
               Positioned(
-                left: r.left - 4,
-                top: r.top - 4,
-                width: r.width + 8,
-                height: r.height + 8,
+                left: r.center.dx - ring / 2,
+                top: r.center.dy - ring / 2,
+                width: ring,
+                height: r.height * GameArt.glowRingScale,
                 child: const PulseRing(),
               ),
-              // 손끝(그림 왼쪽 위)이 대상 가운데를 가리키게.
+              // 손끝 물결(누르는 순간 퍼짐)
               Positioned(
-                left: r.center.dx - 4 + bob * 0.6,
-                top: r.center.dy - 2 + bob,
-                width: paw,
-                height: paw,
-                child: Image.asset(ArtAssets.pawPointer),
+                left: tip.dx - 18 - (1 - t) * 6,
+                top: tip.dy - 18 - (1 - t) * 6,
+                width: 36 + (1 - t) * 12,
+                height: 36 + (1 - t) * 12,
+                child: Opacity(opacity: 0.4 + (1 - t) * 0.6, child: Image.asset(GameArt.tapRipple)),
+              ),
+              // 손끝(그림의 pawTip 지점)이 대상 가운데를 가리키게.
+              Positioned(
+                left: tip.dx - pawW * GameArt.pawTip.dx + bob * 0.5,
+                top: tip.dy - pawH * GameArt.pawTip.dy + bob,
+                width: pawW,
+                height: pawH,
+                child: Image.asset(GameArt.pawArm),
               ),
             ],
           );

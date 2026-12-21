@@ -7,14 +7,15 @@ import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../services/save_service.dart';
 import '../engine/engine.dart';
+import 'game_art.dart';
 import 'game_controller.dart';
 
 /// 칸 최소 크기(pt). 화면에 다 넣으면 이보다 작아지는 판은 확대·축소로 본다.
 const double kMinCellSize = 44;
 const double kMaxCellSize = 72;
 
-/// 판 둘레 받침(잔디 윗면 + 흙 옆면) 여백.
-const EdgeInsets kSlabPadding = EdgeInsets.fromLTRB(10, 10, 10, 24);
+/// 판 둘레 나무 틀 여백.
+const EdgeInsets kSlabPadding = GameArt.boardPadding;
 
 /// 게임 화면이 판의 칸 위치를 알아낼 때 쓰는 손잡이.
 class BoardHandle {
@@ -153,12 +154,13 @@ class _Board extends StatelessWidget {
         children: [
           Positioned.fill(
             child: Image.asset(
-              ArtAssets.boardSlab,
-              centerSlice: ArtAssets.boardSlabSlice,
+              GameArt.boardFrame,
+              centerSlice: GameArt.boardFrameSlice,
               fit: BoxFit.fill,
               gaplessPlayback: true,
             ),
           ),
+          ..._decorations(c.cols * cs + kSlabPadding.horizontal, c.rows * cs + kSlabPadding.vertical),
           Positioned(
             left: kSlabPadding.left,
             top: kSlabPadding.top,
@@ -207,10 +209,10 @@ class _Board extends StatelessWidget {
                   ),
                 if (hint != null)
                   Positioned(
-                    left: (hint.cell % c.cols) * cs - 3,
-                    top: (hint.cell ~/ c.cols) * cs - 3,
-                    width: cs + 6,
-                    height: cs + 6,
+                    left: (hint.cell % c.cols) * cs - cs * 0.1,
+                    top: (hint.cell ~/ c.cols) * cs - cs * 0.1,
+                    width: cs * GameArt.glowRingScale,
+                    height: cs * GameArt.glowRingScale,
                     child: const IgnorePointer(child: PulseRing()),
                   ),
                 for (final f in c.flees) _FleeRunner(key: ValueKey('flee${f.id}'), fx: f, cs: cs, cols: c.cols),
@@ -223,16 +225,33 @@ class _Board extends StatelessWidget {
   }
 }
 
-/// 숫자가 클수록 진한 색.
+/// 판 모서리 장식(새싹·버섯·클로버·잔디). 판 밖으로 살짝 걸친다.
+List<Widget> _decorations(double w, double h) {
+  Widget deco(String a, double height) => IgnorePointer(child: Image.asset(a, height: height, gaplessPlayback: true));
+  return [
+    Positioned(left: 2, top: -26, child: deco(GameArt.decoSprout, 32)),
+    Positioned(left: 30, top: -14, child: deco(GameArt.decoSprout, 20)),
+    Positioned(right: -6, top: -30, child: deco(GameArt.decoMushrooms, 36)),
+    Positioned(left: -12, bottom: 10, child: deco(GameArt.decoMushrooms, 22)),
+    Positioned(right: -10, bottom: -8, child: deco(GameArt.decoClover, 28)),
+    Positioned(left: 18, bottom: -10, child: deco(GameArt.decoGrass, 16)),
+    Positioned(left: w * 0.55, bottom: -10, child: deco(GameArt.decoGrass, 14)),
+    Positioned(left: 4, bottom: -48, child: deco(GameArt.decoDandelion, 34)),
+    Positioned(left: 34, bottom: -40, child: deco(GameArt.decoDandelion, 24)),
+    Positioned(left: w * 0.62, bottom: -46, child: deco(GameArt.decoDandelion, 28)),
+  ];
+}
+
+/// 숫자가 클수록 진한 색(흙 위 갈색 → 진한 적갈색 → 가지색).
 Color sniffColor(int n) {
   const ramp = [
-    Color(0xFF8A5C30), // 1
-    Color(0xFFB2551C), // 2
-    Color(0xFFC63A28), // 3
-    Color(0xFFA02C3C), // 4
-    Color(0xFF822650), // 5
-    Color(0xFF642356), // 6
-    Color(0xFF45204A), // 7+
+    Color(0xFF6E4A2C), // 1
+    Color(0xFF7A3F1E), // 2
+    Color(0xFF8E3420), // 3
+    Color(0xFF7E2A2C), // 4
+    Color(0xFF68263C), // 5
+    Color(0xFF552244), // 6
+    Color(0xFF3F1E3A), // 7+
   ];
   return ramp[(n - 1).clamp(0, ramp.length - 1)];
 }
@@ -348,7 +367,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final closedTile = _img(ArtAssets.tileClosedAt(widget.row, widget.col));
+    final closedTile = _img(GameArt.bushAt(widget.row, widget.col));
     switch (widget.state) {
       case CellState.closed:
         return Stack(
@@ -358,12 +377,20 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
             if (widget.cookies > 0)
               ScaleTransition(
                 scale: Tween(begin: 1.3, end: 1.0).animate(CurvedAnimation(parent: _bounce, curve: Curves.easeOutBack)),
-                child: _img(ArtAssets.rice(widget.cookies)),
+                child: _img(GameArt.rice(widget.cookies)),
               ),
             if (_pulse != null)
-              FadeTransition(
-                opacity: Tween(begin: 0.35, end: 1.0).animate(_pulse!),
-                child: _img(ArtAssets.tileStartSparkle),
+              Positioned(
+                left: -s * 0.1,
+                top: -s * 0.1,
+                width: s * GameArt.glowRingScale,
+                height: s * GameArt.glowRingScale,
+                child: IgnorePointer(
+                  child: FadeTransition(
+                    opacity: Tween(begin: 0.45, end: 1.0).animate(_pulse!),
+                    child: Image.asset(GameArt.glowRing, gaplessPlayback: true),
+                  ),
+                ),
               ),
           ],
         );
@@ -384,7 +411,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           },
           child: Stack(
             children: [
-              _img(alt ? ArtAssets.tileOpenAlt : ArtAssets.tileOpen),
+              _img(alt ? GameArt.sandAt(1, 0) : GameArt.sand),
               if (n > 0)
                 Positioned.fill(
                   child: Center(
@@ -395,10 +422,10 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                         '$n',
                         style: TextStyle(
                           fontFamily: 'Jua',
-                          fontSize: s * 0.58,
+                          fontSize: s * 0.6,
                           height: 1.0,
                           color: sniffColor(n),
-                          shadows: const [Shadow(color: Color(0x99FFF6E0), offset: Offset(0, 2))],
+                          shadows: const [Shadow(color: Color(0x80FFF4DC), offset: Offset(0, 1.5))],
                         ),
                       ),
                     ),
@@ -412,7 +439,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            _img(ArtAssets.tileAwake),
+            _img(GameArt.awake),
             AnimatedBuilder(
               animation: Listenable.merge([_wake, _hop]),
               builder: (context, child) {
@@ -435,7 +462,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            _img(ArtAssets.tileOpen),
+            _img(GameArt.sand),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 260),
               child:
@@ -460,7 +487,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           ],
         );
       case CellState.fled:
-        return _img(ArtAssets.tileHole);
+        return _img(GameArt.hole);
     }
   }
 }
@@ -547,16 +574,12 @@ class _PulseRingState extends State<PulseRing> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder:
-          (context, _) => Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: widget.color, width: 3 + _c.value * 2.5),
-              boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.35 + _c.value * 0.3), blurRadius: 10)],
-            ),
-          ),
+    return FadeTransition(
+      opacity: Tween(begin: 0.55, end: 1.0).animate(_c),
+      child: ScaleTransition(
+        scale: Tween(begin: 0.97, end: 1.03).animate(_c),
+        child: Image.asset(GameArt.glowRing, fit: BoxFit.fill, gaplessPlayback: true),
+      ),
     );
   }
 }

@@ -14,9 +14,11 @@ import '../engine/engine.dart';
 import '../game_contract.dart';
 import 'board_view.dart';
 import 'cookie_menu.dart';
+import 'game_art.dart';
 import 'game_controller.dart';
 import 'game_popups.dart';
 import 'hud.dart';
+import 'speech_bubble.dart';
 
 /// 게임 화면. 계약: 생성자 `GameScreen({required GameLaunch launch})`,
 /// 끝나면 `Navigator.pop(context, GameOutcome)`.
@@ -57,8 +59,8 @@ class _GameScreenState extends State<GameScreen> {
 
   void _precache() {
     if (!mounted) return;
-    for (final p in ArtAssets.all) {
-      if (p.contains('/tiles/') || p.contains('/peek_') || p.contains('_fleeing') || p.contains('_sleeping')) {
+    for (final p in [...ArtAssets.all, ...GameArt.all]) {
+      if (p.contains('/peek_') || p.contains('_fleeing') || p.contains('_sleeping') || GameArt.all.contains(p)) {
         precacheImage(AssetImage(p), context).catchError((_) {});
       }
     }
@@ -205,7 +207,7 @@ class _GameScreenState extends State<GameScreen> {
         if (!didPop) _pause();
       },
       child: Scaffold(
-        backgroundColor: Palette.grass,
+        backgroundColor: const Color(0xFFC9D68B),
         body: DefaultTextStyle.merge(
           style: const TextStyle(fontFamily: 'Jua', color: Palette.outline),
           child: Stack(
@@ -214,7 +216,7 @@ class _GameScreenState extends State<GameScreen> {
               const Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    image: DecorationImage(image: AssetImage(ArtAssets.meadowTile), repeat: ImageRepeat.repeat),
+                    image: DecorationImage(image: AssetImage(GameArt.meadow), fit: BoxFit.cover),
                   ),
                 ),
               ),
@@ -227,7 +229,7 @@ class _GameScreenState extends State<GameScreen> {
                           TopHud(controller: _c, keys: _hud, title: _title, onPause: _pause),
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.fromLTRB(12, 22, 12, 14),
                               child: BoardView(
                                 controller: _c,
                                 handle: _board,
@@ -260,7 +262,7 @@ class _GameScreenState extends State<GameScreen> {
                               ),
                             )
                           else
-                            SizedBox(height: 66, child: _MessageStrip(controller: _c)),
+                            SizedBox(height: 72, child: _MessageStrip(controller: _c)),
                           BottomHud(controller: _c, keys: _hud),
                         ],
                       ),
@@ -377,25 +379,27 @@ class _MessageStripState extends State<_MessageStrip> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    MarmotSprite(pose: pose, height: 56),
+                    MarmotSprite(pose: pose, height: 62),
                     const SizedBox(width: 4),
                     Expanded(
-                      child: Container(
-                        // 한 줄짜리 글에서도 말풍선 그림(9-조각)이 찌그러지지 않도록 최소 높이를 둔다.
-                        constraints: const BoxConstraints(minHeight: 56),
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.fromLTRB(12, 6, 10, 12),
-                        decoration: const BoxDecoration(
-                          image: DecorationImage(
-                            image: AssetImage(ArtAssets.bubble),
-                            centerSlice: ArtAssets.bubbleSlice,
+                      // 한 줄짜리 글에서도 말풍선 그림(9-조각)이 찌그러지지 않도록 최소 높이를 둔다.
+                      child: SpeechBubble(
+                        minHeight: 60,
+                        leaves: false,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            text,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontFamily: 'Jua',
+                              fontSize: 14,
+                              height: 1.25,
+                              color: Color(0xFF5E3E26),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          text,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: 'Jua', fontSize: 13, height: 1.2, color: Palette.outline),
                         ),
                       ),
                     ),

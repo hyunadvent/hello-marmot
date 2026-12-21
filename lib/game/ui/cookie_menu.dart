@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app/palette.dart';
-import '../../art/art_assets.dart';
+import 'game_art.dart';
 
 /// 길게 누른 칸 위쪽에 뜨는 쌀과자 메뉴(1 · 2 · 3 · 회수).
 /// [anchor]는 칸의 사각형(메뉴를 얹은 Stack 좌표).
@@ -23,7 +22,7 @@ class CookieMenu extends StatelessWidget {
 
   static const double itemSize = 56;
   static const double width = itemSize * 4 + 8 * 3 + 20;
-  static const double height = itemSize + 34;
+  static const double height = itemSize + 44;
 
   @override
   Widget build(BuildContext context) {
@@ -37,18 +36,11 @@ class CookieMenu extends StatelessWidget {
       children: [
         Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onClose)),
         Positioned(
-          left: anchor.left - 4,
-          top: anchor.top - 4,
-          width: anchor.width + 8,
-          height: anchor.height + 8,
-          child: IgnorePointer(
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Palette.riceCracker, width: 4),
-              ),
-            ),
-          ),
+          left: anchor.left - anchor.width * 0.1,
+          top: anchor.top - anchor.height * 0.1,
+          width: anchor.width * GameArt.glowRingScale,
+          height: anchor.height * GameArt.glowRingScale,
+          child: IgnorePointer(child: Image.asset(GameArt.glowRing, fit: BoxFit.fill)),
         ),
         Positioned(
           left: left,
@@ -65,12 +57,11 @@ class CookieMenu extends StatelessWidget {
                   child: child,
                 ),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-              decoration: BoxDecoration(
-                color: Palette.cream,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: Palette.outline, width: 3.5),
-                boxShadow: const [BoxShadow(color: Color(0x44000000), offset: Offset(0, 5))],
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              decoration: const BoxDecoration(
+                image: DecorationImage(image: AssetImage(GameArt.hudPill), centerSlice: GameArt.hudPillSlice),
+                boxShadow: [BoxShadow(color: Color(0x33000000), offset: Offset(0, 5), blurRadius: 6)],
+                borderRadius: BorderRadius.all(Radius.circular(22)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -98,22 +89,27 @@ class CookieMenu extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
+              SizedBox(
                 width: itemSize,
-                height: itemSize,
-                decoration: BoxDecoration(
-                  color: selected ? Palette.grassLight : Palette.creamDeep,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Palette.outline, width: 3),
+                height: itemSize / GameArt.roundBtnAspect,
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: Image.asset(selected ? GameArt.roundBtnOn : GameArt.roundBtn)),
+                    Positioned(
+                      left: itemSize * 0.17,
+                      top: itemSize * 0.17,
+                      width: itemSize * 0.66,
+                      height: itemSize * 0.66,
+                      child:
+                          n == 0
+                              ? Padding(padding: EdgeInsets.all(itemSize * 0.08), child: Image.asset(GameArt.iconUndo))
+                              : Image.asset(GameArt.rice(n), fit: BoxFit.contain),
+                    ),
+                  ],
                 ),
-                padding: const EdgeInsets.all(4),
-                child:
-                    n == 0
-                        ? const Icon(Icons.undo_rounded, color: Palette.outline, size: 30)
-                        : ClipOval(child: Image.asset(ArtAssets.rice(n), fit: BoxFit.cover)),
               ),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontFamily: 'Jua', fontSize: 15, color: Palette.outline, height: 1.1)),
+              Text(label, style: const TextStyle(fontFamily: 'Jua', fontSize: 15, color: Color(0xFF5E3E26), height: 1.1)),
             ],
           ),
         ),
