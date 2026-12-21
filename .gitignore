@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 원본 기획서·참고 그림(공개 저장소에 올리지 않음)
+/docs/reference/
