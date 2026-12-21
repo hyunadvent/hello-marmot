@@ -1,0 +1,526 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../../services/audio_service.dart';
+import '../../services/haptic_service.dart';
+import '../../services/save_service.dart';
+import '../engine/engine.dart';
+import '../game_contract.dart';
+import 'game_input.dart';
+
+/// 도망 연출 하나(판 위를 달려 나가는 마멋).
+class FleeFx {
+  const FleeFx(this.id, this.cell, this.weight);
+  final int id;
+  final int cell;
+  final int weight;
+}
+
+/// 연출 속도. 테스트에서 0으로 줄일 수 있다.
+class PlaybackTiming {
+  const PlaybackTiming({this.scale = 1.0});
+  final double scale;
+  Duration ms(int v) => Duration(milliseconds: (v * scale).round());
+  static const instant = PlaybackTiming(scale: 0);
+}
+
+/// 게임 화면의 두뇌. 엔진 [MarmotGame]을 감싸고, 엔진 이벤트를 차례로 재생하며
+/// 화면에 보이는 판(보기 상태)을 조금씩 바꾼다. 화면은 이 객체만 보고 그린다.
+class GameController extends ChangeNotifier {
+  GameController({required this.launch, this.gate, this.timing = const PlaybackTiming(), bool? riceMode})
+    : spec = boardSpecFor(launch),
+      riceMode = riceMode ?? SaveService.instance.settings.riceModeDefault {
+    if (!spec.needsGeneration) {
+      _game = createGame(launch);
+    }
+    _resetView();
+  }
+
+  final GameLaunch launch;
+  final BoardSpec spec;
+  final PlaybackTiming timing;
+
+  /// 입력 허락 여부(튜토리얼이 끼운다). null이면 모두 허락.
+  InputGate? gate;
+
+  /// 입력이 막혔을 때(튜토리얼 안내 흔들기용).
+  VoidCallback? onBlocked;
+
+  /// 연출이 다 끝나고 판이 멈췄을 때마다 부른다.
+  VoidCallback? onSettled;
+
+  /// 판이 끝났을 때(클리어·실패). 연출이 끝난 뒤 한 번.
+  void Function(GameStatus status)? onEnd;
+
+  MarmotGame? _game;
+  MarmotGame? get game => _game;
+
+  int get cols => spec.cols;
+  int get rows => spec.rows;
+  int get cellCount => cols * rows;
+  BoardLayout get layout => _game?.layout ?? _layout;
+  late final BoardLayout _layout = BoardLayout(cols, rows);
+
+  // ---- 보기 상태 (연출 중에는 엔진보다 조금 늦게 따라간다) ----
+  late List<CellState> _vState;
+  late Uint8List _vCookies;
+  final LinkedHashMap<int, int> _vTimers = LinkedHashMap();
+  int _vHearts = 3;
+
+  CellState stateAt(int cell) => _vState[cell];
+  int cookiesAt(int cell) => _vCookies[cell];
+  int? timerAt(int cell) => _vTimers[cell];
+  Map<int, int> get timers => Map.unmodifiable(_vTimers);
+  bool get timerRunning => _vTimers.isNotEmpty;
+  int get hearts => _vHearts;
+  int get maxHearts => _game?.maxHearts ?? 3;
+
+  /// 마멋 무게(드러난 칸에서만 의미가 있다).
+  int weightAt(int cell) => _game?.puzzle.weights[cell] ?? 0;
+
+  int? numberAt(int cell) => _vState[cell] == CellState.opened ? _game?.puzzle.sniff(cell) : null;
+
+  /// 남은 무게(숫자 − 주변 쌀과자 − 주변 드러난 마멋 무게).
+  int? remainingAt(int cell) {
+    final n = numberAt(cell);
+    if (n == null) return null;
+    var r = n;
+    for (final c in layout.neighbors[cell]) {
+      final s = _vState[c];
+      if (s == CellState.closed) {
+        r -= _vCookies[c];
+      } else if (s != CellState.opened) {
+        r -= weightAt(c);
+      }
+    }
+    return r;
+  }
+
+  /// 쌀과자 주머니(보기 상태 기준).
+  int get pouch {
+    final g = _game;
+    if (g == null) {
+      final c = spec.composition;
+      return c.totalWeight;
+    }
+    var hidden = 0, placed = 0;
+    for (var i = 0; i < cellCount; i++) {
+      if (_vState[i] == CellState.closed) {
+        hidden += g.puzzle.weights[i];
+        placed += _vCookies[i];
+      }
+    }
+    return hidden - placed;
+  }
+
+  bool get started => _game?.started ?? false;
+  int? get startCell => _game == null ? null : (_game!.started ? null : _game!.startCell);
+  GameStatus get status => _game?.status ?? GameStatus.playing;
+
+  /// 방금 연 칸들의 순서(물결처럼 열리는 연출용).
+  final Map<int, int> revealOrder = {};
+
+  /// 먹는 중(진정 직후 잠들기 전) 칸.
+  final Set<int> eating = {};
+
+  /// 도망 연출들.
+  final List<FleeFx> flees = [];
+  int _fxId = 0;
+
+  /// 하트를 잃은 순간(HUD 흔들기용) 번호.
+  int heartLostSerial = 0;
+
+  /// 연출 재생 중이면 입력을 받지 않는다.
+  bool busy = false;
+
+  /// 무한 모드 판을 고르는 중.
+  bool generating = false;
+
+  bool riceMode;
+
+  Hint? hint;
+
+  /// 짧은 안내 글(거절 이유 등). 번호가 바뀌면 화면이 다시 띄운다.
+  String? toast;
+  int toastSerial = 0;
+
+  // ---- 시간 ----
+  final Stopwatch _clock = Stopwatch();
+  Timer? _ticker;
+  bool _paused = false;
+  bool _disposed = false;
+
+  int get elapsedSeconds => _clock.elapsed.inSeconds;
+
+  /// 화면에 보이는 경과 초. 판 전체를 다시 그리지 않도록 따로 알린다.
+  final ValueNotifier<int> seconds = ValueNotifier(0);
+
+  void _resetView() {
+    final g = _game;
+    _vState = List.filled(cellCount, CellState.closed);
+    _vCookies = Uint8List(cellCount);
+    _vTimers.clear();
+    _vHearts = g?.hearts ?? 3;
+    if (g != null) _syncFromGame();
+  }
+
+  void _syncFromGame() {
+    final g = _game!;
+    for (var i = 0; i < cellCount; i++) {
+      _vState[i] = g.stateOf(i);
+      _vCookies[i] = g.cookiesAt(i);
+    }
+    _vTimers
+      ..clear()
+      ..addAll(g.activeTimers);
+    _vHearts = g.hearts;
+  }
+
+  // ---- 입력 ----
+
+  bool _allowed(GameInput input) {
+    final g = gate;
+    if (g == null || g(input)) return true;
+    onBlocked?.call();
+    return false;
+  }
+
+  bool get _canAct => !busy && !generating && !_disposed && status == GameStatus.playing && !_paused;
+
+  int? _lastTapCell;
+  DateTime _lastTapAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// 칸 탭.
+  void tapCell(int cell) {
+    if (!_canAct) return;
+    final now = DateTime.now();
+    final doubleTap = _lastTapCell == cell && now.difference(_lastTapAt) < const Duration(milliseconds: 380);
+    _lastTapCell = cell;
+    _lastTapAt = now;
+
+    if (_game == null) {
+      if (_allowed(OpenInput(cell))) _generateAndOpen(cell);
+      return;
+    }
+    final s = _vState[cell];
+    if (s == CellState.closed) {
+      final c = _vCookies[cell];
+      if (c > 0) {
+        setCookies(cell, (c + 1) % 4);
+      } else if (riceMode && started) {
+        setCookies(cell, 1);
+      } else {
+        if (!_allowed(OpenInput(cell))) return;
+        _run(_game!.open(cell));
+      }
+    } else if (s == CellState.opened) {
+      if ((numberAt(cell) ?? 0) == 0) return;
+      if (!doubleTap) return;
+      _lastTapCell = null;
+      if (!_allowed(ChordInput(cell))) return;
+      _run(_game!.chord(cell));
+    }
+  }
+
+  /// 길게 누르기: 쌀과자 메뉴를 열어도 되면 true.
+  bool canOpenMenu(int cell) {
+    if (!_canAct || _game == null) return false;
+    if (_vState[cell] != CellState.closed) return false;
+    if (!started) {
+      _toast(_rejectText(RejectReason.mustOpenStart));
+      return false;
+    }
+    return _allowed(MenuInput(cell));
+  }
+
+  void setCookies(int cell, int to) {
+    if (!_canAct || _game == null) return;
+    if (!_allowed(CookiesInput(cell, to))) return;
+    _run(_game!.setCookies(cell, to));
+  }
+
+  void pass() {
+    if (!_canAct || _game == null) return;
+    if (!_allowed(const PassInput())) return;
+    _run(_game!.pass());
+  }
+
+  bool get canUndo => !busy && (_game?.canUndo ?? false);
+  bool get undoUsed => _game?.undoUsed ?? false;
+  bool get canPass => !busy && (_game?.canPass ?? false);
+
+  void undo() {
+    if (!_canAct || _game == null) return;
+    if (!_allowed(const UndoInput())) return;
+    _run(_game!.undo());
+  }
+
+  void toggleRiceMode() {
+    if (_disposed) return;
+    if (!_allowed(const ToggleModeInput())) return;
+    riceMode = !riceMode;
+    AudioService.instance.playSfx(Sfx.button);
+    notifyListeners();
+    onSettled?.call();
+  }
+
+  void requestHint() {
+    if (!_canAct) return;
+    if (!_allowed(const HintInput())) return;
+    if (_game == null) {
+      _toast('아무 칸이나 눌러 시작해요. 그 칸 주변에는 마멋이 없어요.');
+      return;
+    }
+    final h = _game!.hint();
+    hint = h;
+    if (h == null) _toast('지금은 확실한 칸이 안 보여요.');
+    notifyListeners();
+  }
+
+  void clearHint() {
+    if (hint == null) return;
+    hint = null;
+    notifyListeners();
+  }
+
+  /// 광고를 본 뒤 이어 하기.
+  void revive() {
+    final g = _game;
+    if (g == null || !g.canRevive) return;
+    _run(g.revive());
+  }
+
+  /// 같은 판을 처음부터(튜토리얼 다시 하기).
+  void restart() {
+    _game = spec.needsGeneration ? null : createGame(launch);
+    busy = false;
+    hint = null;
+    eating.clear();
+    flees.clear();
+    revealOrder.clear();
+    _clock
+      ..stop()
+      ..reset();
+    seconds.value = 0;
+    _resetView();
+    AudioService.instance.setBgmFast(false);
+    notifyListeners();
+  }
+
+  void pauseClock() {
+    _paused = true;
+    _clock.stop();
+  }
+
+  void resumeClock() {
+    _paused = false;
+    _updateClock();
+  }
+
+  bool get paused => _paused;
+
+  void _updateClock() {
+    final run = started && status == GameStatus.playing && !_paused && !_disposed;
+    if (run && !_clock.isRunning) {
+      _clock.start();
+      _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
+        if (!_disposed) seconds.value = elapsedSeconds;
+      });
+    } else if (!run && _clock.isRunning) {
+      _clock.stop();
+    }
+  }
+
+  // ---- 무한 모드 판 만들기 ----
+
+  Future<void> _generateAndOpen(int cell) async {
+    final d = (launch as EndlessLaunch).difficulty;
+    generating = true;
+    notifyListeners();
+    // "판을 고르는 중"이 먼저 그려지게 한 박자 쉰다(웹에서는 compute가 같은 스레드에서 돈다).
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    final req = endlessRequest(d, startCol: cell % cols, startRow: cell ~/ cols, seed: Random().nextInt(1 << 30));
+    Puzzle puzzle;
+    try {
+      puzzle = await compute(generateEndlessPuzzle, req);
+    } catch (_) {
+      puzzle = generateEndlessPuzzle(req);
+    }
+    if (_disposed) return;
+    _game = MarmotGame(puzzle);
+    _resetView();
+    generating = false;
+    _run(_game!.open(cell));
+  }
+
+  // ---- 이벤트 재생 ----
+
+  void _run(List<GameEvent> events) {
+    if (events.length == 1 && events.first is ActionRejected) {
+      final r = (events.first as ActionRejected).reason;
+      final text = _rejectText(r);
+      if (text != null) _toast(text);
+      return;
+    }
+    hint = null;
+    _play(events);
+  }
+
+  void _toast(String? text) {
+    if (text == null) return;
+    toast = text;
+    toastSerial++;
+    notifyListeners();
+  }
+
+  Future<void> _wait(int ms) async {
+    final d = timing.ms(ms);
+    if (d > Duration.zero) await Future<void>.delayed(d);
+  }
+
+  Future<void> _play(List<GameEvent> events) async {
+    busy = true;
+    _updateClock();
+    notifyListeners();
+    final audio = AudioService.instance;
+    final haptic = HapticService.instance;
+    GameStatus? ended;
+    for (final e in events) {
+      if (_disposed) return;
+      switch (e) {
+        case CellsOpened(:final cells):
+          revealOrder.clear();
+          for (var i = 0; i < cells.length; i++) {
+            revealOrder[cells[i]] = i;
+            _vState[cells[i]] = CellState.opened;
+          }
+          audio.playSfx(Sfx.reveal);
+          notifyListeners();
+          await _wait(min(90 + cells.length * 14, 420));
+        case CookiesChanged(:final cell, :final from, :final to):
+          _vCookies[cell] = to;
+          audio.playSfx(to > from ? Sfx.place : Sfx.pickup);
+          notifyListeners();
+          await _wait(60);
+        case CookiesReturned(:final cells):
+          for (final c in cells) {
+            _vCookies[c] = 0;
+          }
+          audio.playSfx(Sfx.pickup);
+          notifyListeners();
+          await _wait(220);
+        case MarmotWoke(:final cell, :final turnsLeft):
+          _vCookies[cell] = 0;
+          _vState[cell] = CellState.awake;
+          _vTimers[cell] = turnsLeft;
+          audio.playSfx(Sfx.alarm);
+          haptic.light();
+          audio.setBgmFast(true);
+          notifyListeners();
+          await _wait(650);
+        case TimerTicked(:final cell, :final turnsLeft):
+          _vTimers[cell] = turnsLeft;
+          notifyListeners();
+          await _wait(280);
+        case MarmotCalmed(:final cell):
+          _vTimers.remove(cell);
+          _vState[cell] = CellState.calmed;
+          eating.add(cell);
+          audio.playSfx(Sfx.eat);
+          notifyListeners();
+          await _wait(900);
+          eating.remove(cell);
+          audio.playSfx(Sfx.calm);
+          notifyListeners();
+          await _wait(250);
+        case MarmotFled(:final cell, :final weight, :final heartsLeft):
+          _vTimers.remove(cell);
+          _vState[cell] = CellState.fled;
+          audio.playSfx(Sfx.flee);
+          haptic.heavy();
+          if (timing.scale > 0) {
+            final fx = FleeFx(_fxId++, cell, weight);
+            flees.add(fx);
+            Future<void>.delayed(timing.ms(1100), () {
+              flees.remove(fx);
+              if (!_disposed) notifyListeners();
+            });
+          }
+          notifyListeners();
+          await _wait(520);
+          _vHearts = heartsLeft;
+          heartLostSerial++;
+          audio.playSfx(Sfx.heartLose);
+          notifyListeners();
+          await _wait(380);
+        case GameCleared():
+          ended = GameStatus.cleared;
+        case GameFailed():
+          ended = GameStatus.failed;
+        case UndoApplied():
+          _syncFromGame();
+          audio.playSfx(Sfx.pickup);
+        case Revived():
+          _syncFromGame();
+          audio.playSfx(Sfx.star);
+        case ActionRejected():
+          break;
+      }
+    }
+    if (_disposed) return;
+    _syncFromGame();
+    busy = false;
+    audio.setBgmFast(_vTimers.isNotEmpty);
+    _updateClock();
+    notifyListeners();
+    onSettled?.call();
+    if (ended != null) {
+      audio.setBgmFast(false);
+      onEnd?.call(ended);
+    }
+  }
+
+  String? _rejectText(RejectReason r) => switch (r) {
+    RejectReason.mustOpenStart => spec.needsGeneration ? null : '반짝이는 시작 칸부터 열어요.',
+    RejectReason.hasCookies => '쌀과자가 놓인 칸은 열 수 없어요. 먼저 회수해요.',
+    RejectReason.chordMismatch => '주변 쌀과자 수가 숫자와 달라요.',
+    RejectReason.nothingToOpen => '더 열 칸이 없어요.',
+    RejectReason.undoUsed => '실행 취소는 판마다 한 번이에요.',
+    RejectReason.undoUnavailable => '되돌릴 수 있는 동작이 없어요.',
+    RejectReason.undoDuringTimer => '깜짝 타이머가 도는 동안에는 되돌릴 수 없어요.',
+    RejectReason.noTimer => null,
+    RejectReason.notPlaying ||
+    RejectReason.notClosed ||
+    RejectReason.sameCookies ||
+    RejectReason.badCookieCount ||
+    RejectReason.notNumber ||
+    RejectReason.reviveUnavailable => null,
+  };
+
+  /// 결과 화면에 넘길 값.
+  GameOutcome outcome(NextAction action) {
+    final g = _game;
+    final secs = elapsedSeconds;
+    return GameOutcome(
+      launch: launch,
+      cleared: g?.isCleared ?? false,
+      stars: g?.stars ?? 0,
+      score: g == null ? 0 : g.score(secs).total,
+      seconds: secs,
+      fedMarmots: g?.fedMarmots ?? const {1: 0, 2: 0, 3: 0},
+      nextAction: action,
+    );
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _ticker?.cancel();
+    _clock.stop();
+    seconds.dispose();
+    super.dispose();
+  }
+}

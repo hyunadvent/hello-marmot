@@ -1,42 +1,436 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../app/palette.dart';
+import '../../art/art_assets.dart';
+import '../../art/marmot_sprite.dart';
+import '../../screens/settings_screen.dart';
+import '../../services/ad_service.dart';
+import '../../services/audio_service.dart';
+import '../../tutorial/tutorial_director.dart';
+import '../../tutorial/tutorial_overlay.dart';
+import '../engine/engine.dart';
 import '../game_contract.dart';
+import 'board_view.dart';
+import 'cookie_menu.dart';
+import 'game_controller.dart';
+import 'game_popups.dart';
+import 'hud.dart';
 
 /// 게임 화면. 계약: 생성자 `GameScreen({required GameLaunch launch})`,
 /// 끝나면 `Navigator.pop(context, GameOutcome)`.
-/// 지금은 앱 껍데기 세션이 연결을 시험할 수 있도록 둔 임시 화면이고, 플레이 화면 세션이 다시 만든다.
-class GameScreen extends StatelessWidget {
-  const GameScreen({super.key, required this.launch});
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key, required this.launch, this.timing = const PlaybackTiming()});
 
   final GameLaunch launch;
 
+  /// 연출 속도(테스트에서 줄인다).
+  final PlaybackTiming timing;
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  late final GameController _c = GameController(launch: widget.launch, timing: widget.timing);
+  TutorialDirector? _tutorial;
+  final _board = BoardHandle();
+  final _hud = HudKeys();
+  final _stackKey = GlobalKey();
+  int? _menuCell;
+  bool _leaving = false;
+
+  GameLaunch get launch => widget.launch;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.onEnd = _onEnd;
+    final l = launch;
+    if (l is TutorialLaunch) {
+      _tutorial = TutorialDirector(step: l.step, controller: _c, onFinish: _finishTutorial);
+    }
+    AudioService.instance.playBgm();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _precache());
+  }
+
+  void _precache() {
+    if (!mounted) return;
+    for (final p in ArtAssets.all) {
+      if (p.contains('/tiles/') || p.contains('/peek_') || p.contains('_fleeing') || p.contains('_sleeping')) {
+        precacheImage(AssetImage(p), context).catchError((_) {});
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    AudioService.instance.setBgmFast(false);
+    _tutorial?.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  String get _title => switch (launch) {
+    TutorialLaunch(:final step) => '튜토리얼 $step - ${tutorialDef(step).title}',
+    StageLaunch(:final stage) => '스테이지 $stage',
+    EndlessLaunch(:final difficulty) => '무한 모드 - ${difficulty.label}',
+  };
+
+  // ---- 끝내기 ----
+
+  void _leave(NextAction action, {GameOutcome? outcome}) {
+    if (_leaving || !mounted) return;
+    _leaving = true;
+    Navigator.of(context).pop(outcome ?? _c.outcome(action));
+  }
+
+  void _finishTutorial() {
+    _leave(
+      NextAction.next,
+      outcome: GameOutcome(
+        launch: launch,
+        cleared: true,
+        stars: 3,
+        score: 0,
+        seconds: _c.elapsedSeconds,
+        fedMarmots: const {},
+        nextAction: NextAction.next,
+      ),
+    );
+  }
+
+  Future<void> _onEnd(GameStatus status) async {
+    if (!mounted) return;
+    setState(() => _menuCell = null);
+    if (_tutorial != null && status == GameStatus.cleared) return; // 튜토리얼은 대본이 마무리한다.
+    await Future<void>.delayed(widget.timing.ms(450));
+    if (!mounted) return;
+    final g = _c.game!;
+    if (status == GameStatus.cleared) {
+      AudioService.instance.playSfx(Sfx.win);
+      final l = launch;
+      final hasNext = l is EndlessLaunch || (l is StageLaunch && l.stage < stageCount);
+      final choice = await showResultPopup(
+        context,
+        stars: g.stars,
+        score: g.score(_c.elapsedSeconds),
+        seconds: _c.elapsedSeconds,
+        parSeconds: g.parSeconds,
+        hasNext: hasNext,
+        nextLabel: l is EndlessLaunch ? '새 판' : '다음 판',
+      );
+      _leave(switch (choice) {
+        ResultChoice.next => NextAction.next,
+        ResultChoice.retry => NextAction.retry,
+        ResultChoice.toMap => NextAction.toMap,
+      });
+    } else {
+      AudioService.instance.playSfx(Sfx.lose);
+      while (true) {
+        if (!mounted) return;
+        final choice = await showFailPopup(context, canRevive: g.canRevive);
+        if (!mounted) return;
+        if (choice == FailChoice.revive) {
+          final ok = await AdService.instance.showRewarded(context, reason: '하트 1개로 이어 하기');
+          if (!mounted) return;
+          if (ok) {
+            _c.revive();
+            return;
+          }
+          continue;
+        }
+        _leave(choice == FailChoice.retry ? NextAction.retry : NextAction.toMap);
+        return;
+      }
+    }
+  }
+
+  // ---- 일시정지 ----
+
+  Future<void> _pause() async {
+    if (_leaving) return;
+    setState(() => _menuCell = null);
+    _c.pauseClock();
+    while (true) {
+      if (!mounted) return;
+      final choice = await showPausePopup(context, tutorial: _tutorial != null);
+      if (!mounted) return;
+      switch (choice) {
+        case PauseChoice.resume:
+          _c.resumeClock();
+          setState(() {}); // 설정(남은 무게 옅게 보기)이 바뀌었을 수 있다.
+          return;
+        case PauseChoice.retry:
+          _leave(NextAction.retry);
+          return;
+        case PauseChoice.toMap:
+          _leave(NextAction.toMap);
+          return;
+        case PauseChoice.settings:
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+          continue;
+      }
+    }
+  }
+
+  // ---- 칸 조작 ----
+
+  void _onTap(int cell) {
+    if (_menuCell != null) {
+      setState(() => _menuCell = null);
+      return;
+    }
+    _c.tapCell(cell);
+  }
+
+  void _onLongPress(int cell) {
+    if (_c.canOpenMenu(cell)) setState(() => _menuCell = cell);
+  }
+
+  Rect? _localRectOf(int cell) {
+    final g = _board.globalRectOf(cell);
+    final box = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (g == null || box == null) return null;
+    return Rect.fromPoints(box.globalToLocal(g.topLeft), box.globalToLocal(g.bottomRight));
+  }
+
   @override
   Widget build(BuildContext context) {
-    GameOutcome outcome(bool cleared) => GameOutcome(
-          launch: launch,
-          cleared: cleared,
-          stars: cleared ? 3 : 0,
-          score: cleared ? 1500 : 0,
-          seconds: 60,
-          fedMarmots: const {1: 4, 2: 1},
-          nextAction: NextAction.toMap,
-        );
-    return Scaffold(
-      appBar: AppBar(title: Text('임시 게임 화면: $launch')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilledButton(
-              onPressed: () => Navigator.pop(context, outcome(true)),
-              child: const Text('깬 것으로 하기'),
+    final tutorial = _tutorial;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _pause();
+      },
+      child: Scaffold(
+        backgroundColor: Palette.grass,
+        body: DefaultTextStyle.merge(
+          style: const TextStyle(fontFamily: 'Jua', color: Palette.outline),
+          child: Stack(
+            key: _stackKey,
+            children: [
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    image: DecorationImage(image: AssetImage(ArtAssets.meadowTile), repeat: ImageRepeat.repeat),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: ListenableBuilder(
+                  listenable: _c,
+                  builder:
+                      (context, _) => Column(
+                        children: [
+                          TopHud(controller: _c, keys: _hud, title: _title, onPause: _pause),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              child: BoardView(
+                                controller: _c,
+                                handle: _board,
+                                onTap: _onTap,
+                                onLongPress: _onLongPress,
+                                onInteract: () {
+                                  if (_menuCell != null) setState(() => _menuCell = null);
+                                },
+                              ),
+                            ),
+                          ),
+                          if (tutorial != null)
+                            SizedBox(
+                              height: 128,
+                              child: ListenableBuilder(
+                                listenable: tutorial,
+                                // 글이 길거나 글자가 크면 칸 안에 맞게 줄인다.
+                                builder:
+                                    (context, _) => LayoutBuilder(
+                                      builder:
+                                          (context, box) => FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.bottomCenter,
+                                            child: SizedBox(
+                                              width: box.maxWidth,
+                                              child: TutorialBubble(director: tutorial),
+                                            ),
+                                          ),
+                                    ),
+                              ),
+                            )
+                          else
+                            SizedBox(height: 66, child: _MessageStrip(controller: _c)),
+                          BottomHud(controller: _c, keys: _hud),
+                        ],
+                      ),
+                ),
+              ),
+              if (_menuCell != null)
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final cell = _menuCell!;
+                      final r = _localRectOf(cell);
+                      if (r == null) return const SizedBox();
+                      return CookieMenu(
+                        anchor: r,
+                        area: box.biggest,
+                        current: _c.cookiesAt(cell),
+                        onClose: () => setState(() => _menuCell = null),
+                        onPick: (n) {
+                          setState(() => _menuCell = null);
+                          if (n != _c.cookiesAt(cell)) _c.setCookies(cell, n);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              if (tutorial != null)
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: tutorial,
+                    builder: (context, _) => TutorialPointer(director: tutorial, board: _board, hud: _hud),
+                  ),
+                ),
+              ListenableBuilder(
+                listenable: _c,
+                builder: (context, _) => _c.generating ? const _GeneratingCover() : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 판 아래 한 줄 안내: 힌트 말풍선, 거절 이유, 무한 모드 시작 안내.
+class _MessageStrip extends StatefulWidget {
+  const _MessageStrip({required this.controller});
+  final GameController controller;
+
+  @override
+  State<_MessageStrip> createState() => _MessageStripState();
+}
+
+class _MessageStripState extends State<_MessageStrip> {
+  int _seenToast = 0;
+  String? _toast;
+  Timer? _hide;
+
+  @override
+  void didUpdateWidget(covariant _MessageStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _checkToast();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _seenToast = widget.controller.toastSerial;
+  }
+
+  void _checkToast() {
+    final c = widget.controller;
+    if (c.toastSerial != _seenToast) {
+      _seenToast = c.toastSerial;
+      _toast = c.toast;
+      _hide?.cancel();
+      _hide = Timer(const Duration(milliseconds: 2400), () {
+        if (mounted) setState(() => _toast = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _checkToast();
+    final c = widget.controller;
+    String? text;
+    var pose = MarmotPose.idle;
+    if (c.hint != null) {
+      text = c.hint!.message;
+      pose = MarmotPose.wave;
+    } else if (_toast != null) {
+      text = _toast;
+    } else if (c.game == null && !c.generating) {
+      text = '아무 칸이나 눌러 시작해요.\n처음 누른 칸 둘레에는 마멋이 없어요.';
+      pose = MarmotPose.wave;
+    } else if (c.riceMode && c.started) {
+      text = '쌀과자 모드: 닫힌 칸을 누르면 쌀과자를 놓아요.';
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child:
+          text == null
+              ? const SizedBox.expand(key: ValueKey('empty'))
+              : Padding(
+                key: ValueKey(text),
+                padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    MarmotSprite(pose: pose, height: 56),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 10, 12),
+                        decoration: const BoxDecoration(
+                          image: DecorationImage(
+                            image: AssetImage(ArtAssets.bubble),
+                            centerSlice: ArtAssets.bubbleSlice,
+                          ),
+                        ),
+                        child: Text(
+                          text,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: 'Jua', fontSize: 13, height: 1.2, color: Palette.outline),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+    );
+  }
+}
+
+/// 무한 모드 "판을 고르는 중" 가림막.
+class _GeneratingCover extends StatelessWidget {
+  const _GeneratingCover();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: ColoredBox(
+        color: const Color(0x88000000),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+            decoration: BoxDecoration(
+              color: Palette.cream,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Palette.outline, width: 4),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, outcome(false)),
-              child: const Text('나가기'),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MarmotSprite(pose: MarmotPose.hiding, height: 70),
+                SizedBox(height: 8),
+                Text('판을 고르는 중...', style: TextStyle(fontFamily: 'Jua', fontSize: 20, color: Palette.outline)),
+                SizedBox(height: 4),
+                Text('찍지 않고 풀리는 판만 골라요', style: TextStyle(fontFamily: 'Jua', fontSize: 14, color: Palette.textSub)),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

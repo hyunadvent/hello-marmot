@@ -5,7 +5,7 @@ import '../app/app_assets.dart';
 import 'save_service.dart';
 
 /// 효과음 종류. 파일 경로는 `lib/app/app_assets.dart`에서 연결한다.
-enum Sfx { button, reveal, eat, alarm, flee, win, lose, star }
+enum Sfx { button, reveal, place, pickup, eat, alarm, calm, flee, heartLose, win, lose, star }
 
 /// 배경음·효과음. 어디서든 `AudioService.instance`.
 /// 파일이 없거나 재생에 실패해도 앱은 멈추지 않고 조용히 넘어간다.

@@ -1,8 +1,8 @@
+import '../art/sound_assets.dart';
 import '../services/audio_service.dart';
 
 /// 그림·소리 파일 경로를 한 곳에 모은다.
-/// 아트·사운드 세션이 `lib/art/art_assets.dart`, `lib/art/sound_assets.dart`를 만들면
-/// 이 파일의 값만 그쪽 상수로 바꿔 끼운다(다른 코드는 손대지 않는다).
+/// 소리는 아트·사운드 세션의 `lib/art/sound_assets.dart`(`SoundAssets`) 상수를 그대로 쓴다.
 class AppAssets {
   AppAssets._();
 
@@ -15,16 +15,20 @@ class AppAssets {
 
   /// 효과음 파일(assets/ 기준 상대 경로).
   static const sfxPaths = <Sfx, String>{
-    Sfx.button: 'audio/sfx_button.wav',
-    Sfx.reveal: 'audio/sfx_reveal.wav',
-    Sfx.eat: 'audio/sfx_eat.wav',
-    Sfx.alarm: 'audio/sfx_alarm.wav',
-    Sfx.flee: 'audio/sfx_flee.wav',
-    Sfx.win: 'audio/sfx_win.wav',
-    Sfx.lose: 'audio/sfx_lose.wav',
-    Sfx.star: 'audio/sfx_star.wav',
+    Sfx.button: SoundAssets.button,
+    Sfx.reveal: SoundAssets.reveal,
+    Sfx.place: SoundAssets.place,
+    Sfx.pickup: SoundAssets.pickup,
+    Sfx.eat: SoundAssets.eat,
+    Sfx.alarm: SoundAssets.alarm,
+    Sfx.calm: SoundAssets.calm,
+    Sfx.flee: SoundAssets.flee,
+    Sfx.heartLose: SoundAssets.heartLose,
+    Sfx.win: SoundAssets.win,
+    Sfx.lose: SoundAssets.lose,
+    Sfx.star: SoundAssets.star,
   };
 
-  static const bgmNormal = 'audio/bgm_normal.wav';
-  static const bgmFast = 'audio/bgm_fast.wav';
+  static const bgmNormal = SoundAssets.bgmNormal;
+  static const bgmFast = SoundAssets.bgmFast;
 }
