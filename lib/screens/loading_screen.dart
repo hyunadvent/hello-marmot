@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../app/app_constants.dart';
-import '../app/palette.dart';
-import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
 import '../services/loading_task.dart';
@@ -58,28 +55,57 @@ class _LoadingScreenState extends State<LoadingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GridBackdrop(
-        grassHeight: 90,
+      backgroundColor: Wood.meadowColor,
+      body: MeadowBackdrop(
         child: SafeArea(
           child: Column(
             children: [
               const Spacer(flex: 3),
-              const OutlinedText(AppConstants.appName, fontSize: 40, fill: Palette.riceCracker),
-              const SizedBox(height: 8),
-              const Text('풀밭으로 가는 중이에요', style: AppText.sub),
-              const Spacer(flex: 3),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: _target),
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.easeOut,
-                  builder: (_, v, __) => GrassProgressBar(progress: v),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 34),
+                child: Image.asset(Wood.logo, fit: BoxFit.contain),
               ),
               const SizedBox(height: 14),
-              Text(_label, style: AppText.body),
-              const SizedBox(height: 140),
+              const Text(
+                '풀밭으로 가는 중이에요',
+                style: TextStyle(color: Color(0xFFFFF8EA), fontSize: 18, shadows: Wood.outlineShadows),
+              ),
+              const Spacer(flex: 3),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 26),
+                child: WoodBox(
+                  radius: 26,
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: _target),
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.easeOut,
+                        builder: (_, v, __) => GrassProgressBar(progress: v),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(_label, style: const TextStyle(color: Wood.text, fontSize: 17)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 26),
+              SizedBox(
+                height: 60,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Image.asset(Wood.decoMushrooms, height: 40),
+                    Image.asset(Wood.decoClover, height: 26),
+                    Image.asset(Wood.decoSprout, height: 30),
+                    Image.asset(Wood.decoDandelion, height: 54),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 40),
             ],
           ),
         ),
@@ -88,7 +114,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
   }
 }
 
-/// 잔디 위를 마멋이 걸어가는 진행 막대.
+/// 모래 홈 위로 잔디가 차오르고 마멋이 그 위를 걸어가는 진행 막대.
 class GrassProgressBar extends StatelessWidget {
   const GrassProgressBar({super.key, required this.progress});
   final double progress;
@@ -96,47 +122,56 @@ class GrassProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const spriteH = 56.0;
-    return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth;
-      final x = (w - spriteH) * progress.clamp(0.0, 1.0);
-      return SizedBox(
-        height: spriteH + 24,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 22,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Palette.dirtLight,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: Palette.outline, width: 3.5),
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: progress.clamp(0.0, 1.0),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Palette.grass,
-                        borderRadius: BorderRadius.circular(8),
+    const barH = 24.0;
+    final p = progress.clamp(0.0, 1.0);
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final x = (w - spriteH) * p;
+        return SizedBox(
+          height: spriteH + barH - 6,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: barH,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE6CB98),
+                    borderRadius: BorderRadius.circular(barH / 2),
+                    border: Border.all(color: Wood.outline, width: 2),
+                    boxShadow: const [BoxShadow(color: Wood.rimShade, offset: Offset(0, 2))],
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: p,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(barH),
+                          border: Border.all(color: const Color(0xFF6E9A38), width: 1.2),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFFC6E284), Color(0xFF9CC75A), Color(0xFF86B348)],
+                            stops: [0, 0.5, 1],
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              left: x,
-              bottom: 8,
-              child: const MarmotSprite(pose: MarmotPose.idle, height: spriteH),
-            ),
-          ],
-        ),
-      );
-    });
+              Positioned(left: x, bottom: barH - 10, child: const MarmotSprite(pose: MarmotPose.idle, height: spriteH)),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

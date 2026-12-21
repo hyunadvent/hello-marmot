@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../app/app_assets.dart';
 import '../app/app_constants.dart';
-import '../app/palette.dart';
-import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
 import '../services/audio_service.dart';
@@ -20,8 +17,8 @@ class TitleScreen extends StatefulWidget {
 }
 
 class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _blink =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+  late final AnimationController _blink = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat(reverse: true);
   bool _going = false;
 
   @override
@@ -46,49 +43,75 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Wood.meadowColor,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _start,
-        child: GridBackdrop(
-          grassHeight: 110,
+        child: MeadowBackdrop(
           child: SafeArea(
             child: Column(
               children: [
+                const Spacer(flex: 3),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Image.asset(Wood.logo, fit: BoxFit.contain),
+                ),
                 const Spacer(flex: 2),
-                const Icon(Icons.local_florist_rounded, color: Palette.clover, size: 36),
-                const SizedBox(height: 4),
-                if (AppAssets.logoImage != null)
-                  Image.asset(AppAssets.logoImage!, width: 300)
-                else ...[
-                  const OutlinedText('헬로우', fontSize: 52, fill: Palette.riceCracker),
-                  const OutlinedText('마멋', fontSize: 72, fill: Palette.fur),
-                ],
-                const SizedBox(height: 12),
-                const MarmotSprite(pose: MarmotPose.wave, height: 190),
+                const _MarmotStage(),
                 const Spacer(flex: 2),
                 FadeTransition(
-                  opacity: Tween(begin: 0.25, end: 1.0).animate(_blink),
-                  child: const Text('화면을 터치하세요',
-                      style: TextStyle(color: Palette.outline, fontSize: 20, fontWeight: FontWeight.w900)),
+                  opacity: Tween(begin: 0.35, end: 1.0).animate(_blink),
+                  child: const WoodBox(
+                    radius: 26,
+                    depth: 4,
+                    padding: EdgeInsets.fromLTRB(26, 8, 26, 10),
+                    child: Text('화면을 터치하세요', style: TextStyle(color: Wood.text, fontSize: 21, height: 1.1)),
+                  ),
                 ),
-                const SizedBox(height: 120),
+                const Spacer(flex: 2),
+                Text(
+                  '${AppConstants.appName} 베타 0.1.0',
+                  style: const TextStyle(color: Color(0xFFFFF8EA), fontSize: 13, shadows: Wood.outlineShadows),
+                ),
+                const SizedBox(height: 10),
               ],
             ),
           ),
         ),
       ),
-      bottomNavigationBar: ColoredBox(
-        color: Palette.grass,
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 28,
-            child: Center(
-              child: Text('${AppConstants.appName} 베타 0.1.0',
-                  style: AppText.sub.copyWith(color: Palette.cream, fontSize: 12)),
+    );
+  }
+}
+
+/// 손 흔드는 마멋과 발밑 그림자, 둘레 풀밭 장식.
+class _MarmotStage extends StatelessWidget {
+  const _MarmotStage();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 330,
+      height: 236,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned(
+            bottom: 2,
+            left: 70,
+            child: Container(
+              width: 170,
+              height: 26,
+              decoration: BoxDecoration(color: const Color(0x335E7A2E), borderRadius: BorderRadius.circular(100)),
             ),
           ),
-        ),
+          const Positioned(bottom: 10, child: MarmotSprite(pose: MarmotPose.wave, height: 220)),
+          Positioned(left: 0, bottom: 0, child: Image.asset(Wood.decoMushrooms, height: 58)),
+          Positioned(left: 64, bottom: 0, child: Image.asset(Wood.decoGrass, height: 28)),
+          Positioned(right: 10, bottom: 4, child: Image.asset(Wood.decoDandelion, height: 72)),
+          Positioned(right: 64, bottom: 0, child: Image.asset(Wood.decoClover, height: 34)),
+          Positioned(left: 30, top: 40, child: Image.asset(Wood.decoSprout, height: 34)),
+        ],
       ),
     );
   }

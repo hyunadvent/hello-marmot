@@ -21,6 +21,7 @@ class Wood {
 
   // 그림
   static const meadow = 'assets/images/bg/game_meadow.png';
+  static const logo = 'assets/images/ui/logo.png'; // 잔디·나무 글자 로고(가로:세로 ≈ 1397:330)
   static const frame = 'assets/images/bg/board_frame.png';
   static const frameSlice = Rect.fromLTRB(23, 23, 127, 127);
   static const pill = 'assets/images/ui/hud_pill.png';
