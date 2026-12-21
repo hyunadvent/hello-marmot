@@ -199,10 +199,24 @@ class _GameScreenState extends State<GameScreen> {
       setState(() => _menuCell = null);
       return;
     }
+    // 튜토리얼 설명 줄(또는 실패 안내)이 떠 있으면 판의 칸을 눌러도 다음으로 넘긴다.
+    if (_tutorialTakesTap) {
+      _tutorial!.tapAnywhere();
+      return;
+    }
     _c.tapCell(cell);
   }
 
+  bool get _tutorialTakesTap {
+    final t = _tutorial;
+    return t != null && !t.finished && (t.failed || t.line.isExplain);
+  }
+
   void _onLongPress(int cell) {
+    if (_tutorialTakesTap) {
+      _tutorial!.tapAnywhere();
+      return;
+    }
     if (_c.canOpenMenu(cell)) setState(() => _menuCell = cell);
   }
 
