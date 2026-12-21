@@ -248,7 +248,7 @@ class _RecordsTab extends StatelessWidget {
               Icon(Icons.local_florist_rounded, color: Palette.clover),
               SizedBox(width: 8),
               Expanded(
-                child: Text('오늘도 마멋마멋한 하루가 시작됐어요!\n— 마멋들과 함께 풀밭을 지켜 주세요!', style: AppText.body),
+                child: Text('오늘도 마멋마멋한 하루가 시작됐어요!\n마멋들과 함께 풀밭을 지켜 주세요!', style: AppText.body),
               ),
             ],
           ),
@@ -349,7 +349,7 @@ class _DexTab extends StatelessWidget {
                     children: [
                       Text(name, style: AppText.heading),
                       const SizedBox(width: 6),
-                      Text('무게 ${size.weight} · $desc', style: AppText.sub),
+                      Text('무게 ${size.weight}, $desc', style: AppText.sub),
                       const Spacer(),
                       Text('먹인 수 $fed', style: AppText.heading),
                     ],

@@ -381,6 +381,9 @@ class _MessageStripState extends State<_MessageStrip> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Container(
+                        // 한 줄짜리 글에서도 말풍선 그림(9-조각)이 찌그러지지 않도록 최소 높이를 둔다.
+                        constraints: const BoxConstraints(minHeight: 56),
+                        alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.fromLTRB(12, 6, 10, 12),
                         decoration: const BoxDecoration(
                           image: DecorationImage(

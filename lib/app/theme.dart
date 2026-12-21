@@ -6,6 +6,7 @@ import 'palette.dart';
 ThemeData buildAppTheme() {
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Jua',
     colorScheme: ColorScheme.fromSeed(
       seedColor: Palette.grass,
       primary: Palette.grassDark,

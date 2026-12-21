@@ -85,7 +85,7 @@ class SaveService extends ChangeNotifier {
         }
       }
     } else if (launch is EndlessLaunch) {
-      title = '무한 모드 · ${launch.difficulty.label}';
+      title = '무한 모드 ${launch.difficulty.label}';
       if (o.cleared &&
           o.score > (data.endlessBest[launch.difficulty.name] ?? 0)) {
         data.endlessBest[launch.difficulty.name] = o.score;

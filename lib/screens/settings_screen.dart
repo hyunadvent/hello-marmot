@@ -22,7 +22,7 @@ class SettingsScreen extends StatelessWidget {
     final ok = await showConfirmPopup(
       context,
       title: '데이터 초기화',
-      message: '진행·별·기록·도감·설정이\n모두 지워져요.\n정말 처음부터 시작할까요?',
+      message: '진행, 별, 기록, 도감, 설정이\n모두 지워져요.\n정말 처음부터 시작할까요?',
       okLabel: '초기화',
     );
     if (!ok || !context.mounted) return;

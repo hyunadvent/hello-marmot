@@ -68,7 +68,7 @@ GenerateRequest endlessRequest(Difficulty d, {required int startCol, required in
       startRow: startRow,
       seed: seed,
       parSeconds: endlessParSeconds(d),
-      name: '무한 · ${d.label}',
+      name: '무한 ${d.label}',
     );
 
 /// 판으로 게임을 만든다. 무한 모드는 [startCell]과 [seed]로 그 자리에서 생성(동기, 큰 숲도 보통 1초 안).

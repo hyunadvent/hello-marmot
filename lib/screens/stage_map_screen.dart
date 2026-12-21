@@ -58,7 +58,7 @@ class _StageMapScreenState extends State<StageMapScreen> {
       actions: (ctx) => [
         for (final diff in Difficulty.values)
           PrimaryButton(
-            label: '${diff.label}  ${diff.cols}×${diff.rows}',
+            label: '${diff.label}  ${diff.cols}x${diff.rows}',
             height: 52,
             fontSize: 19,
             onPressed: () => Navigator.pop(ctx, diff),
