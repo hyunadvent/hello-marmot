@@ -490,8 +490,8 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   }
 }
 
-/// 먹은 마멋 한 동작: 숨쉬기(쉼) · 오물오물 · 멀리 쳐다보기 · 벌렁 눕기.
-enum _FedAct { rest, munch, look, lie }
+/// 먹은 마멋 한 동작: 숨쉬기(쉼) · 오물오물 · 멀리 쳐다보기.
+enum _FedAct { rest, munch, look }
 
 class _FedSeg {
   const _FedSeg(this.act, this.start, this.dur);
@@ -502,7 +502,7 @@ class _FedSeg {
 
 /// 쌀과자를 먹고 구멍 위에 나와 있는 마멋. 칸마다 다른 시간표(씨앗 = 칸 위치)로
 /// 몇 초씩 쉬다가 동작을 바꿔, 판 전체가 한꺼번에 똑같이 움직이지 않는다.
-/// 어느 동작에서도 배의 무게 숫자는 그림에 그대로 보인다(누운 그림은 숫자를 똑바로 다시 쓴 별도 그림).
+/// 어느 동작에서도 배의 무게 숫자는 그림에 그대로 보인다.
 class _FedMarmot extends StatefulWidget {
   const _FedMarmot({required this.size, required this.weight, required this.seed});
 
@@ -519,7 +519,7 @@ class _FedMarmotState extends State<_FedMarmot> with SingleTickerProviderStateMi
   late final double _total;
   late final AnimationController _c;
 
-  static const _dur = {_FedAct.munch: 1.8, _FedAct.look: 2.6, _FedAct.lie: 3.6};
+  static const _dur = {_FedAct.munch: 1.8, _FedAct.look: 2.6};
 
   @override
   void initState() {
@@ -538,8 +538,7 @@ class _FedMarmotState extends State<_FedMarmot> with SingleTickerProviderStateMi
     var last = _FedAct.munch;
     for (var i = 0; i < 7; i++) {
       add(_FedAct.rest, 1.8 + rnd.nextDouble() * 3.4);
-      final choices = [_FedAct.munch, _FedAct.look, _FedAct.lie]..remove(last);
-      last = choices[rnd.nextInt(choices.length)];
+      last = last == _FedAct.munch ? _FedAct.look : _FedAct.munch;
       add(last, _dur[last]! * (0.85 + rnd.nextDouble() * 0.3));
     }
     add(_FedAct.rest, 1.5 + rnd.nextDouble() * 2);
@@ -572,7 +571,6 @@ class _FedMarmotState extends State<_FedMarmot> with SingleTickerProviderStateMi
     final s = widget.size;
     final size = _sizeOf(widget.weight);
     final stand = _img(ArtAssets.fed(size));
-    final lie = _img(ArtAssets.fedLie(size));
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) {
@@ -585,7 +583,6 @@ class _FedMarmotState extends State<_FedMarmot> with SingleTickerProviderStateMi
         var sy = 1.0 + 0.015 * breathe;
         var dy = 0.0;
         var rot = 0.0;
-        var lieMix = 0.0;
         switch (seg.act) {
           case _FedAct.rest:
             break;
@@ -603,28 +600,14 @@ class _FedMarmotState extends State<_FedMarmot> with SingleTickerProviderStateMi
             sx *= 1 - 0.03 * k;
             dy = -s * 0.04 * k;
             rot = -0.13 * sin(p * 2 * pi) * k;
-          case _FedAct.lie:
-            // 벌렁 누워(그림을 바꿔 끼움) 좌우로 데굴데굴 흔든다
-            final k = _hold(p, 0.14);
-            lieMix = k;
-            rot = 0.07 * sin(p * seg.dur * 2 * pi * 0.9) * k;
         }
-        Widget pose(Widget child, double r) => Transform(
+        return Transform(
           alignment: Alignment.bottomCenter,
           transform: Matrix4.identity()
             ..translate(0.0, dy)
-            ..rotateZ(r)
+            ..rotateZ(rot)
             ..scale(sx, sy),
-          child: child,
-        );
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (lieMix < 1)
-              Opacity(opacity: 1 - lieMix, child: pose(stand, rot + lieMix * 0.9)),
-            if (lieMix > 0)
-              Opacity(opacity: lieMix, child: pose(lie, rot - (1 - lieMix) * 0.9)),
-          ],
+          child: stand,
         );
       },
     );

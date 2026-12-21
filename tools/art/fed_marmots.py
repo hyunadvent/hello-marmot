@@ -145,30 +145,9 @@ def fed(size: str, n: int) -> Image.Image:
     return _square(out)
 
 
-def fed_lie(size: str, n: int) -> Image.Image:
-    """옆으로 벌렁 누운 마멋(머리가 왼쪽). 몸만 돌리고 배 숫자는 똑바로 다시 써서 덩치가 읽히게 한다."""
-    out, (bx, by, bry) = _body(size, n)
-    px = _num_px(out)
-    w, h = out.size
-    rot = out.rotate(90, resample=Image.BICUBIC, expand=True)
-    # 시계 반대 90°: (x, y) → (y, w - x)
-    nx, ny = by - bry * 0.1, w - bx
-    # 투명 여백 잘라내고 숫자 좌표도 같이 옮긴다
-    l, t, r, b = rot.getbbox()
-    rot = rot.crop((l, t, r, b))
-    nx, ny = nx - l, ny - t
-    _number(rot, n, nx, ny, px)
-    # 원래 그림과 같은 정사각 한 변에 바닥 가운데로(축척 유지)
-    side = max(w, h)
-    sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    sq.alpha_composite(rot, ((side - rot.width) // 2, side - rot.height - int(side * 0.04)))
-    return sq
-
-
 def main() -> None:
     for i, s in enumerate(SIZES):
         save_multi(fed(s, i + 1), f"marmot/fed_{s}", FED_H)
-        save_multi(fed_lie(s, i + 1), f"marmot/fed_lie_{s}", FED_H)
     print("fed 완료")
 
 
