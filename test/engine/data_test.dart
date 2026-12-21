@@ -34,12 +34,28 @@ void main() {
     });
   });
 
+  group('덩치 등장 시점', () {
+    test('1~3단계는 작은 마멋만, 4단계에 중간, 9단계에 큰 마멋이 처음 나온다', () {
+      for (final s in stageSpecs) {
+        if (s.stage <= 3) expect([s.medium, s.large], [0, 0], reason: '스테이지 ${s.stage}');
+        if (s.stage < 9) expect(s.large, 0, reason: '스테이지 ${s.stage}');
+        if (s.stage >= 4) expect(s.medium, greaterThan(0), reason: '스테이지 ${s.stage}');
+        if (s.stage >= 9) expect(s.large, greaterThan(0), reason: '스테이지 ${s.stage}');
+      }
+      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [null, null, null, 2, null, null, null, null, 3, null, null, null]);
+      for (final t in tutorialDefs) {
+        final c = t.toPuzzle().composition;
+        expect([c.medium, c.large], [0, 0], reason: '튜토리얼 ${t.step}');
+      }
+    });
+  });
+
   group('튜토리얼 판', () {
     test('구성이 계획서 5장과 같고 모두 찍기 없이 풀린다', () {
       final want = {
         1: [5, 5, 2, 0, 0],
-        2: [6, 6, 2, 1, 0],
-        3: [6, 6, 2, 2, 0],
+        2: [6, 6, 3, 0, 0],
+        3: [6, 6, 4, 0, 0],
       };
       for (final t in tutorialDefs) {
         final p = t.toPuzzle();
@@ -65,7 +81,7 @@ void main() {
       expect(e.last, isA<GameCleared>());
     });
 
-    test('튜토리얼 2: 숫자 2가 작은 둘인 곳과 중간 하나인 곳이 있다', () {
+    test('튜토리얼 2: 작은 마멋만, 숫자 2가 있고 힌트대로 끝까지 풀린다', () {
       final g = MarmotGame(tutorialDef(2).toPuzzle());
       g.open(g.startCell);
       final twos = [
@@ -85,32 +101,17 @@ void main() {
       expect(g.isCleared, isTrue);
     });
 
-    test('튜토리얼 3: 일부러 연 중간 마멋을 1턴 안에 이웃 하나를 먹여 진정시킨다', () {
+    test('튜토리얼 3: 일부러 연 작은 마멋은 바로 도망가고 하트가 하나 준다', () {
       final t = tutorialDef(3);
       final g = MarmotGame(t.toPuzzle());
       g.open(g.startCell);
       final w = t.wakeCell!;
-      expect(g.puzzle.weights[w], 2);
+      expect(g.puzzle.weights[w], 1);
       expect(g.stateOf(w), CellState.closed);
       final e = g.open(w);
-      expect(e.whereType<MarmotWoke>().single.turnsLeft, 1);
-      // 이웃 숨은 마멋은 하나뿐.
-      final hidden = [
-        for (final n in g.layout.neighbors[w])
-          if (g.puzzle.weights[n] > 0) n,
-      ];
-      expect(hidden.length, 1);
-      final last = g.setCookies(hidden.single, g.puzzle.weights[hidden.single]);
-      expect(last.whereType<MarmotCalmed>().single.cell, w);
-      expect(g.hearts, 3);
-
-      // 실패 연습: 다시 만들어 아무것도 안 먹이면 도망.
-      final g2 = MarmotGame(t.toPuzzle())..open(t.toPuzzle().start);
-      g2.open(w);
-      final fail = g2.pass();
-      expect(fail.whereType<MarmotFled>(), hasLength(1));
-      expect(fail.whereType<MarmotWoke>().map((x) => x.cause), everyElement(WakeCause.chain));
-      expect(g2.hearts, 2);
+      expect(e.whereType<MarmotFled>().single.cell, w);
+      expect(g.hearts, 2);
+      expect(g.isPlaying, isTrue);
     });
   });
 
@@ -121,7 +122,7 @@ void main() {
       expect(t.cols, 6);
       final s = boardSpecFor(const StageLaunch(12));
       expect([s.cols, s.rows, s.parSeconds], [12, 16, 500]);
-      expect(s.composition.count, 32);
+      expect(s.composition.count, 29);
       final g = createGame(const StageLaunch(1));
       expect(g.puzzle.cols, 7);
     });

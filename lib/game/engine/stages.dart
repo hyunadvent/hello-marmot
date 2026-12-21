@@ -33,21 +33,32 @@ class StageSpec {
 
 /// 베타 풀밭 지역 12판 (계획서 4장 표).
 const List<StageSpec> stageSpecs = [
+  // 1~3: 작은 마멋만. 4: 중간 마멋 처음 등장. 9: 큰 마멋 처음 등장.
   StageSpec(1, 7, 7, 5, 0, 0, 90),
-  StageSpec(2, 7, 7, 5, 1, 0, 100),
-  StageSpec(3, 8, 8, 5, 2, 0, 120),
-  StageSpec(4, 8, 8, 6, 2, 0, 140, '새싹'),
+  StageSpec(2, 7, 7, 6, 0, 0, 100),
+  StageSpec(3, 8, 8, 7, 0, 0, 120),
+  StageSpec(4, 8, 8, 5, 2, 0, 140, '새싹'),
   StageSpec(5, 8, 9, 6, 3, 0, 160),
-  StageSpec(6, 9, 10, 6, 4, 1, 200),
-  StageSpec(7, 9, 11, 6, 5, 2, 240),
-  StageSpec(8, 10, 12, 7, 5, 3, 280),
-  StageSpec(9, 10, 12, 8, 6, 4, 320, '들판'),
-  StageSpec(10, 11, 14, 8, 8, 6, 380),
-  StageSpec(11, 12, 15, 9, 10, 8, 440),
-  StageSpec(12, 12, 16, 10, 12, 10, 500, '큰 숲'),
+  StageSpec(6, 9, 10, 6, 4, 0, 200),
+  StageSpec(7, 9, 11, 7, 5, 0, 240),
+  StageSpec(8, 10, 12, 7, 6, 0, 280),
+  StageSpec(9, 10, 12, 7, 5, 2, 320, '들판'),
+  StageSpec(10, 11, 14, 8, 7, 4, 380),
+  StageSpec(11, 12, 15, 9, 9, 6, 440),
+  StageSpec(12, 12, 16, 10, 11, 8, 500, '큰 숲'),
 ];
 
 int get stageCount => stageSpecs.length;
+
+/// 그 스테이지에서 처음 나오는 덩치(1 작은 · 2 중간 · 3 큰의 무게로). 없으면 null.
+int? newWeightAt(int stage) {
+  if (stage < 1 || stage > stageSpecs.length) return null;
+  final s = stageSpecs[stage - 1];
+  final prev = stage == 1 ? null : stageSpecs[stage - 2];
+  if (s.large > 0 && (prev == null || prev.large == 0)) return 3;
+  if (s.medium > 0 && (prev == null || prev.medium == 0)) return 2;
+  return null;
+}
 
 /// 미리 생성해 저장한 판 한 개(생성 파일 `stage_data.dart`가 이 모양으로 담는다).
 class StoredBoard {
@@ -101,21 +112,21 @@ const List<TutorialDef> tutorialDefs = [
   // 1 킁킁 숫자: 5×5, 작은 마멋 2. 시작 칸을 열면 0 연쇄로 거의 다 열리고,
   // 모서리 두 칸만 남는다. 옆 숫자 1을 보고 쌀과자 1개씩 놓으면 끝.
   TutorialDef(step: 1, title: '킁킁 숫자', rows: ['10000', '00000', '00000', '00000', '00001'], startCol: 2, startRow: 2),
-  // 2 덩치 조합: 6×6, 작은 2 · 중간 1. 왼쪽 아래 숫자 2 = 작은 둘,
-  // 오른쪽 아래 숫자 2 = 중간 하나. 주머니 4로 맞춰 본다.
+  // 2 숫자 이어 보기: 6×6, 작은 마멋 3(튜토리얼·1~3단계는 작은 마멋만).
+  // 왼쪽 아래 숫자 2 = 작은 둘(위의 1과 이어 보면 확실), 오른쪽 숫자 1 = 작은 하나.
   TutorialDef(
     step: 2,
-    title: '덩치 조합',
-    rows: ['000000', '000000', '000000', '000000', '100020', '100000'],
+    title: '숫자 이어 보기',
+    rows: ['000000', '000000', '000000', '000000', '100010', '100000'],
     startCol: 2,
     startRow: 1,
   ),
-  // 3 깜짝 타이머: 6×6, 작은 2 · 중간 2. 오른쪽 아래 중간 마멋(4,4)을 일부러 열게 한다.
-  // 그 둘레 숨은 마멋은 (3,5) 중간 하나뿐이라, 타이머 1턴 안에 쌀과자 2개를 한 번 놓으면 진정된다.
+  // 3 조심!: 6×6, 작은 마멋 4. 오른쪽 아래 마멋(4,4)을 일부러 열게 해,
+  // 마멋 칸을 열면 바로 도망가고 하트가 준다는 것을 보여 준다.
   TutorialDef(
     step: 3,
-    title: '깜짝 타이머',
-    rows: ['000000', '000000', '000000', '000000', '100020', '100200'],
+    title: '조심!',
+    rows: ['000000', '000000', '000000', '000000', '100010', '100100'],
     startCol: 2,
     startRow: 1,
     wakeCol: 4,

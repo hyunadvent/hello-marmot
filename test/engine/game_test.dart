@@ -443,27 +443,45 @@ void main() {
     }
   });
 
-  group('기본 규칙(1턴 타이머 · 확정되면 나와 먹기)', () {
+  group('기본 규칙(틀리면 바로 도망 · 확정되면 나와 먹기)', () {
     MarmotGame real(List<String> rows, {int sc = 1, int sr = 0}) =>
         MarmotGame(Puzzle.fromRows(rows, startCol: sc, startRow: sr, parSeconds: 100));
 
-    test('기본 타이머는 1턴: 깨운 다음 동작 하나 뒤 바로 판정', () {
-      final g = real(['0000', '0000', '1001']);
-      g.open(g.startCell);
-      final woke = g.open(ix(g, 0, 2));
-      expect(only<MarmotWoke>(woke).turnsLeft, 1);
-      final e = g.pass();
-      expect(only<MarmotCalmed>(e).cell, ix(g, 0, 2));
-    });
-
-    test('1턴 안에 둘레를 못 먹이면 도망하고 이웃이 연쇄로 깬다', () {
+    test('마멋 칸을 열면 봐주는 턴 없이 그 마멋만 바로 도망(하트 −1, 연쇄 없음)', () {
       final g = real(['0000', '0000', '1100'], sc: 3);
       g.open(g.startCell);
-      g.open(ix(g, 0, 2));
-      final e = g.pass();
+      final e = g.open(ix(g, 0, 2));
+      expect(only<MarmotWoke>(e).turnsLeft, 0);
       expect(only<MarmotFled>(e).cell, ix(g, 0, 2));
-      expect(only<MarmotWoke>(e).cause, WakeCause.chain);
+      expect(g.stateOf(ix(g, 0, 2)), CellState.fled);
+      expect(g.stateOf(ix(g, 1, 2)), CellState.closed, reason: '이웃은 연쇄로 깨지 않는다');
+      expect(g.activeTimers, isEmpty);
+      expect(g.canPass, isFalse);
       expect(g.hearts, 2);
+    });
+
+    test('하트 3개를 모두 잃으면 바로 실패', () {
+      final g = real(['0000', '0000', '1111'], sc: 1);
+      g.open(g.startCell);
+      g.open(ix(g, 0, 2));
+      g.open(ix(g, 1, 2));
+      final e = g.open(ix(g, 2, 2));
+      expect(e.last, isA<GameFailed>());
+      expect(g.isFailed, isTrue);
+    });
+
+    test('다 놓았을 때 쌀과자 수가 틀린 마멋은 바로 도망하고, 나머지가 맞으면 클리어', () {
+      final g = real(['0000', '0000', '2001']);
+      g.open(g.startCell);
+      g.open(ix(g, 1, 2));
+      g.open(ix(g, 2, 2));
+      expect(g.allEmptyOpened, isTrue);
+      g.setCookies(ix(g, 0, 2), 1); // 틀림(무게 2)
+      final e = g.setCookies(ix(g, 3, 2), 2); // 틀림(무게 1), 주머니 0 → 제출
+      expect(e.whereType<MarmotFled>(), hasLength(2));
+      expect(g.hearts, 1);
+      expect(e.last, isA<GameCleared>());
+      expect(g.stars, 1);
     });
 
     test('숫자로 확정된 칸에 무게만큼 놓으면 마멋이 나와 먹고, 그 칸은 더 못 바꾼다', () {

@@ -95,8 +95,9 @@ class MarmotGame {
        _cookies = Uint8List(puzzle.layout.length),
        _hearts = maxHearts;
 
-  /// 깜짝 타이머 기본 턴 수(깨운 다음 동작 하나가 끝나면 판정).
-  static const int defaultTimerTurns = 1;
+  /// 깜짝 타이머 기본 턴 수. 0 = 타이머 없음: 마멋을 깨우면(잘못 열거나 쌀과자 수가 틀리면) 바로 도망간다.
+  /// 1 이상이면 그만큼 턴을 준 뒤 둘레를 판정한다(테스트·이전 규칙용).
+  static const int defaultTimerTurns = 0;
   static const int pointsPerWeight = 100;
   static const int calmPoints = -50;
   static const int fleePoints = -200;
@@ -455,10 +456,18 @@ class MarmotGame {
       _cookies[cell] = 0;
       ev.add(CookiesReturned([cell]));
     }
-    _state[cell] = CellState.awake;
-    _timers[cell] = timerTurns;
     woken.add(cell);
     ev.add(MarmotWoke(cell, puzzle.weights[cell], cause, timerTurns));
+    if (timerTurns <= 0) {
+      // 봐주는 턴 없음: 그 마멋만 바로 도망(연쇄 없음).
+      _state[cell] = CellState.fled;
+      _flees++;
+      if (_hearts > 0) _hearts--;
+      ev.add(MarmotFled(cell, puzzle.weights[cell], _hearts));
+      return;
+    }
+    _state[cell] = CellState.awake;
+    _timers[cell] = timerTurns;
   }
 
   void _tickTimers(List<GameEvent> ev, Set<int> woken) {
@@ -540,6 +549,11 @@ class MarmotGame {
         if (w > 0 && _state[i] == CellState.closed && c > 0 && c != w) {
           _wake(i, WakeCause.wrongAtEnd, ev, woken);
         }
+      }
+      if (_hearts <= 0) {
+        _status = GameStatus.failed;
+        ev.add(GameFailed(canRevive));
+        return;
       }
     }
     var allCorrect = true;

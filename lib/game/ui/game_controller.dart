@@ -103,6 +103,28 @@ class GameController extends ChangeNotifier {
     return r;
   }
 
+  /// 판에 나오는 그 무게(1 작은 · 2 중간 · 3 큰) 마멋 수.
+  int totalOf(int weight) {
+    final c = spec.composition;
+    return switch (weight) {
+      1 => c.small,
+      2 => c.medium,
+      3 => c.large,
+      _ => 0,
+    };
+  }
+
+  /// 아직 찾지 못한(닫힌 채 먹지 않은) 그 무게 마멋 수(보기 상태 기준).
+  int remainingOf(int weight) {
+    final g = _game;
+    if (g == null) return totalOf(weight);
+    var n = 0;
+    for (var i = 0; i < cellCount; i++) {
+      if (g.puzzle.weights[i] == weight && _vState[i] == CellState.closed && !_vFed.contains(i)) n++;
+    }
+    return n;
+  }
+
   /// 쌀과자 주머니(보기 상태 기준).
   int get pouch {
     final g = _game;

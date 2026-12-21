@@ -116,7 +116,7 @@ List<TutorialLine> tutorialScript(int step) {
       final a = at(0, 4), b = at(0, 5), mid = at(4, 4), one = at(0, 3), two = at(1, 4), two2 = at(3, 3);
       final empties = {at(5, 4), at(4, 5), at(5, 5)};
       return [
-        const TutorialLine('이번엔 덩치가 다른 마멋이 섞여 있어.\n작은 마멋은 1, 중간은 2, 큰 마멋은 3이야.'),
+        const TutorialLine('이번엔 마멋이 여러 마리야.\n숫자 여러 개를 이어 보면 자리를 찾을 수 있어.'),
         TutorialLine(
           '먼저 반짝이는 시작 칸을 열어 줘.',
           pose: MarmotPose.idle,
@@ -124,10 +124,10 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _openOnly(start),
           done: _started,
         ),
-        TutorialLine('위의 쌀과자 주머니는 숨은 마멋에게\n아직 줄 쌀과자 수야. 지금은 4개!', target: _hud(HudSpot.pouch)),
-        TutorialLine('이 2를 봐. 닫힌 이웃이 두 칸이야.\n2 = 작은 둘이거나, 한 칸에 중간 하나.', pose: MarmotPose.idle, target: _cell(two)),
+        TutorialLine('위의 쌀과자 주머니는 숨은 마멋에게\n아직 줄 쌀과자 수야. 지금은 3개!', target: _hud(HudSpot.pouch)),
+        TutorialLine('이 2를 봐. 닫힌 이웃이 두 칸이야.\n둘 다 마멋일까, 한 칸만 마멋일까?', pose: MarmotPose.idle, target: _cell(two)),
         TutorialLine(
-          '그럼 위의 1을 보자. 닫힌 이웃은 바로 아래 한 칸뿐.\n그 칸은 작은 마멋(1)이니, 남은 칸도 1이야!',
+          '그럼 위의 1을 보자. 닫힌 이웃은 바로 아래 한 칸뿐.\n그 칸에 1, 그럼 2를 채우려면 남은 칸도 1이야!',
           pose: MarmotPose.idle,
           target: _cell(one),
         ),
@@ -138,13 +138,13 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _cookiesOn({a, b}),
           done: (c) => c.cookiesAt(a) == 1 && c.cookiesAt(b) == 1,
         ),
-        TutorialLine('이번엔 오른쪽. 이 2의 닫힌 이웃은 한 칸뿐이야.\n한 칸에 무게 2면 중간 마멋!', target: _cell(two2)),
+        TutorialLine('이번엔 오른쪽. 이 1의 닫힌 이웃은 한 칸뿐이야.\n그 칸에 작은 마멋이 있어!', target: _cell(two2)),
         TutorialLine(
-          '그 칸에 쌀과자 2개를 놓아 줘.\n꾹 눌러 2를 고르거나, 놓인 칸을 한 번 더 눌러.',
+          '그 칸에도 쌀과자 1개를 놓아 줘.',
           pose: MarmotPose.idle,
           target: _cell(mid),
           allow: _cookiesOn({mid}),
-          done: (c) => c.cookiesAt(mid) == 2,
+          done: (c) => c.cookiesAt(mid) == 1,
         ),
         TutorialLine(
           '주머니가 0이 됐지? 숨은 마멋을 다 먹였다는 뜻이야.\n그럼 남은 닫힌 칸은 모두 비어 있어!',
@@ -164,14 +164,12 @@ List<TutorialLine> tutorialScript(int step) {
           allow: (input, c) => input is ToggleModeInput || (input is OpenInput && empties.contains(input.cell)),
           done: (c) => c.game?.isCleared ?? false,
         ),
-        const TutorialLine('잘했어! 숫자와 주머니를 함께 보면\n덩치를 알아낼 수 있어. 2단계 끝!', pose: MarmotPose.victory, finish: true),
+        const TutorialLine('잘했어! 숫자를 이어 보고 주머니까지 보면\n마멋 자리를 다 찾을 수 있어. 2단계 끝!', pose: MarmotPose.victory, finish: true),
       ];
     case 3:
       final wake = def.wakeCell!;
-      final med = at(3, 5);
-      bool resolved(GameController c) => c.stateAt(wake) != CellState.awake;
       return [
-        const TutorialLine('마지막은 깜짝 타이머야!\n마멋 칸을 열면 마멋이 깜짝 놀라 깨어나.', pose: MarmotPose.alarmed),
+        const TutorialLine('마지막은 조심할 점이야!\n마멋이 자는 칸을 열면 깜짝 놀라 도망가.', pose: MarmotPose.alarmed),
         TutorialLine(
           '먼저 반짝이는 시작 칸을 열어 줘.',
           pose: MarmotPose.idle,
@@ -180,27 +178,13 @@ List<TutorialLine> tutorialScript(int step) {
           done: _started,
         ),
         TutorialLine(
-          '오늘은 연습이니까 일부러 깨워 보자.\n이 칸에 중간 마멋이 있어. 눌러서 열어 봐!',
+          '오늘은 연습이니까 일부러 열어 보자.\n이 칸에 마멋이 자고 있어. 눌러 봐!',
           target: _cell(wake),
           allow: _openOnly(wake),
           done: (c) => c.stateAt(wake) != CellState.closed,
-          watchFlee: true,
         ),
-        TutorialLine(
-          '깜짝! 딱 한 번 더 움직이면 판정해.\n그때 둘레 숨은 마멋이 다 먹었으면 진정해.',
-          pose: MarmotPose.alarmed,
-          target: _cell(wake),
-          watchFlee: true,
-        ),
-        TutorialLine(
-          '왼쪽 아래는 중간 마멋이야. 기회는 한 번!\n꾹 눌러 쌀과자 2개를 골라 줘.',
-          pose: MarmotPose.alarmed,
-          target: _cell(med),
-          allow: _cookiesOn({med}),
-          done: (c) => c.cookiesAt(med) == 2 || resolved(c),
-          watchFlee: true,
-        ),
-        const TutorialLine('진정 성공! 쌀과자를 먹고 다시 잠들었어.\n틀리면 도망가고 하트를 하나 잃어.', pose: MarmotPose.sleeping),
+        TutorialLine('앗, 도망갔어! 하트가 하나 줄었지?\n하트를 모두 잃으면 판을 다시 해야 해.', pose: MarmotPose.fleeing, target: _hud(HudSpot.hearts)),
+        const TutorialLine('쌀과자 수가 틀려도 마멋은 바로 도망가.\n숫자를 잘 보고 확실할 때만 놓자!', pose: MarmotPose.idle),
         const TutorialLine('이제 진짜 모험을 떠나자!\n징검다리 1번 돌부터 출발이야.', pose: MarmotPose.victory, finish: true),
       ];
   }

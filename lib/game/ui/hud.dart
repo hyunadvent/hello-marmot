@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
+import '../../art/marmot_sprite.dart';
 import 'game_art.dart';
 import 'game_controller.dart';
 
@@ -175,6 +176,8 @@ class TopHud extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _TitleRibbon(title: title),
+          const SizedBox(height: 4),
+          _RemainingRow(controller: c),
         ],
       ),
     );
@@ -321,6 +324,51 @@ const _outlineShadows = [
 ];
 
 /// 나무 리본 위 제목(오른쪽 위에 잎 장식).
+/// 판 위: 덩치별 남은 마멋 수(그 판에 나오는 덩치만).
+class _RemainingRow extends StatelessWidget {
+  const _RemainingRow({required this.controller});
+  final GameController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final weights = [for (final w in const [1, 2, 3]) if (c.totalOf(w) > 0) w];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (final w in weights)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: _Pill(
+              padding: const EdgeInsets.fromLTRB(5, 1, 11, 5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    'x${c.remainingOf(w)}',
+                    style: TextStyle(
+                      fontFamily: _jua,
+                      fontSize: 19,
+                      height: 1.1,
+                      color: c.remainingOf(w) == 0 ? Palette.grassDark : Palette.outline,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _TitleRibbon extends StatelessWidget {
   const _TitleRibbon({required this.title});
   final String title;

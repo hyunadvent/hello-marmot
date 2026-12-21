@@ -146,7 +146,7 @@ def board_frame() -> Image.Image:
             c.line([(x + rnd.uniform(-1, 1), y0), (x + rnd.uniform(-1, 1), y0 + rnd.uniform(12, 30))], WOOD_GRAIN, 0.9)
     # 안쪽 홈(칸이 놓이는 자리)
     c.poly(rrect_pts(14, 14, 186, 182, 12), (196, 148, 98), (150, 106, 66), 1.6)
-    c.poly(rrect_pts(15.5, 17, 184.5, 180.5, 11), (220, 172, 120), None)
+    c.poly(rrect_pts(15.5, 17, 184.5, 180.5, 11), (205, 159, 110), None)
     return c.result()
 
 
@@ -173,33 +173,37 @@ def _field_layer(field: np.ndarray, msk: np.ndarray, col, blur: float, alpha=1.0
 
 
 def tile_sand(seed=3, alt=False) -> Image.Image:
-    """열린 칸(칸 디자인 목표.png): 둥근 모서리 모래 판. 얇은 갈색 테, 아래쪽 살짝 진한 턱,
-    왼쪽 위 옅은 빛, 짧은 가로 알갱이 몇 개."""
+    """열린 칸(칸 디자인 목표.png): 판에 살짝 파묻힌 모래 판.
+    얇은 짙은 갈색 테, 위쪽 안에 진한 그늘 띠(옆은 옅게), 아래쪽은 살짝 밝게, 짧은 알갱이.
+    칸 밖(홈)은 비워 두고 판 틀 안쪽 홈 색(205,159,110)이 보이게 한다."""
     rnd = random.Random(seed)
     c = Canvas(100, 100, 4.0, 4)
     k = c.k
-    base = (236, 203, 156) if alt else (234, 200, 152)
+    base = (235, 202, 154) if alt else (234, 200, 152)
     mask = Canvas(100, 100, 4.0, 4)
-    mask.poly(rrect_pts(3.5, 3.5, 96.5, 96.5, 13), (0, 0, 0), None)
+    mask.poly(rrect_pts(4.5, 4.5, 95.5, 95.5, 11), (0, 0, 0), None)
     m = np.array(mask.img.getchannel("A")) > 128
-    outer = ndimage.binary_dilation(m, iterations=int(1.8 * k))
-    c.img.alpha_composite(_mask_layer(outer, (178, 128, 86)))
-    c.img.alpha_composite(_mask_layer(m, base))
+    outer = ndimage.binary_dilation(m, iterations=int(1.7 * k))
+    c.img.alpha_composite(_mask_layer(outer, (160, 112, 72), 0.5))
+    c.img.alpha_composite(_mask_layer(m, base, 0.5))
     hh, ww = m.shape
     yy = np.linspace(0, 1, hh)[:, None] * np.ones((1, ww))
     xx = np.ones((hh, 1)) * np.linspace(0, 1, ww)[None, :]
-    # 아래쪽 턱: 안쪽 가장자리를 따라 아래로 갈수록 진하게
-    edge = m & ~ndimage.binary_erosion(m, iterations=int(5 * k))
-    lower = np.clip((yy - 0.55) / 0.35, 0, 1)
-    c.img.alpha_composite(_field_layer(edge * lower, m, (212, 164, 114), 1.6 * k, 0.9))
-    c.img.alpha_composite(_field_layer(np.clip((yy - 0.86) / 0.1, 0, 1), m, (206, 156, 106), 1.2 * k, 0.8))
-    # 왼쪽 위 빛
-    lit = m * np.clip(1 - (xx * 0.8 + yy) / 0.9, 0, 1)
-    c.img.alpha_composite(_field_layer(lit, m, (246, 220, 180), 4 * k, 0.55))
+    # 위쪽 안 그늘 띠(파묻힌 느낌): 진한 띠가 잠깐 이어지다 빠르게 사라짐
+    top = np.clip(1 - (yy - 0.10) / 0.04, 0, 1)
+    c.img.alpha_composite(_field_layer(top, m, (214, 170, 122), 0.5 * k, 1.0))
+    # 양옆 안쪽 옅은 그늘
+    side = np.clip(1 - np.minimum(xx - 0.045, 0.955 - xx) / 0.045, 0, 1) * np.clip((yy - 0.08) / 0.1, 0, 1)
+    c.img.alpha_composite(_field_layer(side, m, (222, 184, 136), 0.8 * k, 0.8))
+    # 아래쪽 밝은 가장자리
+    bot = np.clip((yy - 0.9) / 0.05, 0, 1)
+    c.img.alpha_composite(_field_layer(bot, m, (240, 210, 162), 0.8 * k, 0.9))
     # 짧은 가로 알갱이
     for _ in range(7):
-        x, y = rnd.uniform(16, 84), rnd.uniform(16, 84)
-        c.ellipse(x, y, rnd.uniform(1.6, 2.6), rnd.uniform(0.6, 0.9), (214, 166, 116), None, angle=rnd.uniform(-8, 8))
+        x, y = rnd.uniform(16, 84), rnd.uniform(20, 84)
+        c.ellipse(x, y, rnd.uniform(2.2, 3.2), rnd.uniform(1.0, 1.3), (212, 166, 118), None, angle=rnd.uniform(-6, 6))
+    for _ in range(3):
+        c.dot(rnd.uniform(16, 84), rnd.uniform(20, 84), rnd.uniform(0.6, 0.9), (220, 178, 130))
     return c.result()
 
 

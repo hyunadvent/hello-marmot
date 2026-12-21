@@ -55,7 +55,21 @@ class _GameScreenState extends State<GameScreen> {
       _tutorial = TutorialDirector(step: l.step, controller: _c, onFinish: _finishTutorial);
     }
     AudioService.instance.playBgm();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _precache());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _precache();
+      _introduceNewMarmot();
+    });
+  }
+
+  /// 새 덩치가 처음 나오는 판(스테이지 4 중간, 9 큰)이면 소개 팝업을 띄운다.
+  Future<void> _introduceNewMarmot() async {
+    final l = launch;
+    if (l is! StageLaunch || !mounted) return;
+    final w = newWeightAt(l.stage);
+    if (w == null) return;
+    _c.pauseClock();
+    await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
+    if (mounted) _c.resumeClock();
   }
 
   void _precache() {

@@ -92,6 +92,7 @@ def art() -> str:
         [f"marmot/{s}_{po}" for s in SIZES for po in POSES]
         + [f"marmot/peek_{s}_{m}" for s in SIZES for m in MOODS]
         + [f"marmot/walk_{s}_{i}" for s in SIZES for i in range(4)]
+        + [f"marmot/fed_{s}" for s in SIZES]
         + [f"tiles/closed_{i}" for i in range(3)]
         + [f"tiles/rice_{n}" for n in (1, 2, 3)]
         + [v[0] for v in tiles.values()]
@@ -139,6 +140,9 @@ class ArtAssets {{
   /// 칸 안에 넣는 얼굴(흙구멍에서 내민 상반신, 정사각 1x 64). 칸 크기 그대로 겹쳐 그린다.
   static String peek(MarmotSize size, PeekMood mood) =>
       'assets/images/marmot/peek_${{size.name}}_${{mood.name}}.png';
+
+  /// 쌀과자를 받고 나온 마멋(정사각 1x 64, 잔디 없이 마멋만). 쥔 쌀과자 수 = 무게.
+  static String fed(MarmotSize size) => 'assets/images/marmot/fed_${{size.name}}.png';
 
   /// 로딩 화면 걷기 프레임(옆모습, 오른쪽을 봄). 0~3을 0.15초 간격으로 돌린다.
   static String walk(MarmotSize size, int frame) =>

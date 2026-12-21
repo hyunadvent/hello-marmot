@@ -66,29 +66,23 @@ void main() {
     c.dispose();
   });
 
-  test('마멋 칸을 열면 깨어나고, 아무것도 안 하면 도망, 하트 0이면 실패 → 이어 하기', () async {
+  test('마멋 칸을 열면 바로 도망, 하트 0이면 실패 → 이어 하기', () async {
     final c = _controller(const StageLaunch(1));
     final ends = <GameStatus>[];
     c.onEnd = ends.add;
     c.tapCell(c.game!.startCell);
     await _settle();
     final g = c.game!;
-    // 숨은 마멋 칸을 차례로 열고 기다려서 도망시키기.
     final marmots = [
       for (var i = 0; i < c.cellCount; i++)
         if (g.puzzle.weights[i] > 0) i,
     ];
     for (final m in marmots) {
       if (c.status != GameStatus.playing) break;
-      if (c.stateAt(m) != CellState.closed) continue;
       c.tapCell(m);
       await _settle();
-      expect(c.stateAt(m), CellState.awake);
-      expect(c.timerAt(m), MarmotGame.defaultTimerTurns);
-      while (c.timerRunning && c.status == GameStatus.playing) {
-        c.pass();
-        await _settle();
-      }
+      expect(c.stateAt(m), CellState.fled);
+      expect(c.timerRunning, isFalse);
     }
     expect(c.status, GameStatus.failed);
     expect(c.hearts, 0);
@@ -126,6 +120,7 @@ void main() {
     c.setCookies(_cell(1, 0, 0), 1);
     await _settle();
     expect(c.isFedAt(_cell(1, 0, 0)), isTrue); // 숫자 1로 확정된 칸이라 마멋이 나와 먹는다.
+    expect([c.totalOf(1), c.remainingOf(1), c.totalOf(2)], [2, 1, 0]); // 판 위 남은 마멋 수가 준다.
     d.next(); // 냠냠 설명
     c.toggleRiceMode();
     await _settle();
@@ -139,7 +134,7 @@ void main() {
     c.dispose();
   });
 
-  test('튜토리얼 2: 덩치 조합과 주머니로 판을 깬다', () async {
+  test('튜토리얼 2: 숫자를 이어 보고 주머니로 판을 깬다', () async {
     final c = _controller(const TutorialLaunch(2));
     var finished = false;
     final d = TutorialDirector(step: 2, controller: c, onFinish: () => finished = true);
@@ -153,11 +148,11 @@ void main() {
     await _settle();
     c.setCookies(_cell(2, 0, 5), 1);
     await _settle();
-    d.next(); // 오른쪽 2
+    d.next(); // 오른쪽 1
     c.tapCell(_cell(2, 4, 4)); // 쌀과자 모드가 꺼져 있으면 여는 동작이라 막힌다
     await _settle();
     expect(c.stateAt(_cell(2, 4, 4)), CellState.closed);
-    c.setCookies(_cell(2, 4, 4), 2);
+    c.setCookies(_cell(2, 4, 4), 1);
     await _settle();
     expect(c.pouch, 0);
     d.next(); // 주머니 0
@@ -172,44 +167,22 @@ void main() {
     c.dispose();
   });
 
-  Future<(GameController, TutorialDirector)> wakeInTutorial3() async {
+  test('튜토리얼 3: 일부러 연 마멋은 바로 도망가고, 설명을 거쳐 끝난다', () async {
     final c = _controller(const TutorialLaunch(3));
     final d = TutorialDirector(step: 3, controller: c);
     d.next();
     c.tapCell(c.game!.startCell);
     await _settle();
-    c.tapCell(tutorialDef(3).wakeCell!);
-    await _settle();
-    expect(c.timerAt(tutorialDef(3).wakeCell!), 1);
-    d.next(); // 깜짝 설명
-    return (c, d);
-  }
-
-  test('튜토리얼 3: 1턴 안에 둘레 중간 마멋을 먹이면 진정하고 끝난다', () async {
-    final (c, d) = await wakeInTutorial3();
     final wake = tutorialDef(3).wakeCell!;
-    expect(c.timerAt(wake), 1);
-    c.setCookies(_cell(3, 3, 5), 2);
+    c.tapCell(wake);
     await _settle();
-    expect(c.stateAt(wake), CellState.calmed);
+    expect(c.stateAt(wake), CellState.fled);
+    expect(c.hearts, 2);
     expect(d.failed, isFalse);
     expect(d.line.isExplain, isTrue);
     d.next();
+    d.next();
     expect(d.line.finish, isTrue);
-    d.dispose();
-    c.dispose();
-  });
-
-  test('튜토리얼 3: 쌀과자 수를 틀려 도망가면 다시 해 보기로 처음부터', () async {
-    final (c, d) = await wakeInTutorial3();
-    c.setCookies(_cell(3, 3, 5), 1);
-    await _settle();
-    expect(c.stateAt(tutorialDef(3).wakeCell!), CellState.fled);
-    expect(d.failed, isTrue);
-    d.retry();
-    expect(d.failed, isFalse);
-    expect(c.started, isFalse);
-    expect(c.hearts, 3);
     d.dispose();
     c.dispose();
   });

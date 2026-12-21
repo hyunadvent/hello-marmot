@@ -381,20 +381,18 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            _img(GameArt.awake),
+            // 잔디 뚜껑 없이 흙구멍만 두고, 쌀과자를 쥔 마멋(쥔 개수 = 무게)이 솟아오른다.
+            _img(GameArt.hole),
             AnimatedBuilder(
               animation: _wake,
               builder: (context, child) {
                 final w = Curves.easeOutBack.transform(_wake.value.clamp(0.0, 1.0));
-                return Transform.translate(offset: Offset(0, (1 - w) * s * 0.5), child: child);
+                return Transform.translate(
+                  offset: Offset(0, (1 - w) * s * 0.5),
+                  child: Transform.scale(scale: widget.eating ? 1.08 : 1.0, alignment: Alignment.bottomCenter, child: child),
+                );
               },
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: KeyedSubtree(
-                  key: ValueKey(widget.eating),
-                  child: _img(ArtAssets.peek(_sizeOf(widget.weight), widget.eating ? PeekMood.eating : PeekMood.happy)),
-                ),
-              ),
+              child: _img(ArtAssets.fed(_sizeOf(widget.weight))),
             ),
           ],
         );

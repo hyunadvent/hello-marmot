@@ -320,3 +320,46 @@ Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}
   );
   return r ?? FailChoice.toMap;
 }
+
+/// 새 덩치 마멋이 처음 나오는 판에서 띄우는 소개 팝업(스테이지 4 중간, 9 큰).
+Future<void> showNewMarmotPopup(BuildContext context, MarmotSize size) async {
+  final text = switch (size) {
+    MarmotSize.small => '작은 마멋은 무게 1이에요.\n쌀과자 1개를 줘요.',
+    MarmotSize.medium =>
+      '이번 판부터 중간 마멋이 나와요.\n중간 마멋은 무게 2, 쌀과자도 2개!\n'
+          '숫자 2는 작은 마멋 둘일 수도,\n중간 마멋 하나일 수도 있어요.',
+    MarmotSize.large =>
+      '이번 판부터 큰 마멋이 나와요.\n큰 마멋은 무게 3, 쌀과자도 3개!\n'
+          '숫자 3은 작은·중간이 섞인 것일 수도,\n큰 마멋 하나일 수도 있어요.',
+  };
+  await showMarmotPopup<void>(
+    context,
+    title: '새 친구 등장!',
+    child: _juaWrap(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const MarmotSprite(pose: MarmotPose.idle, size: MarmotSize.small, height: 70),
+              const SizedBox(width: 10),
+              MarmotSprite(pose: MarmotPose.wave, size: size, height: 104),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _Inset(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: _jua.copyWith(fontSize: 16, color: Wood.text, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions:
+        (ctx) => [_juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx)))],
+  );
+}
