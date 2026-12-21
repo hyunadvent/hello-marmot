@@ -12,6 +12,7 @@ class CookieMenu extends StatelessWidget {
     required this.current,
     required this.onPick,
     required this.onClose,
+    this.enabled = const {1, 2, 3},
   });
 
   final Rect anchor;
@@ -19,6 +20,9 @@ class CookieMenu extends StatelessWidget {
   final int current;
   final ValueChanged<int> onPick;
   final VoidCallback onClose;
+
+  /// 고를 수 있는 쌀과자 수(그 판에 있는 덩치의 무게). 나머지는 흐리게, 누를 수 없다.
+  final Set<int> enabled;
 
   static const double itemSize = 56;
   static const double width = itemSize * 4 + 8 * 3 + 20;
@@ -66,7 +70,7 @@ class CookieMenu extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  for (final n in [1, 2, 3]) _item(n, '$n개', current == n),
+                  for (final n in [1, 2, 3]) _item(n, '$n개', current == n, disabled: !enabled.contains(n)),
                   _item(0, '회수', false, disabled: current == 0),
                 ],
               ),
@@ -109,7 +113,10 @@ class CookieMenu extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontFamily: 'Jua', fontSize: 15, color: Color(0xFF5E3E26), height: 1.1)),
+              Text(
+                label,
+                style: const TextStyle(fontFamily: 'Jua', fontSize: 15, color: Color(0xFF5E3E26), height: 1.1),
+              ),
             ],
           ),
         ),

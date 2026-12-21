@@ -134,6 +134,22 @@ void main() {
     c.dispose();
   });
 
+  test('작은 마멋만 나오는 판은 쌀과자 1개만 고를 수 있고, 다시 누르면 바로 회수', () {
+    final c = _controller(const StageLaunch(1));
+    expect([for (var n = 1; n <= 3; n++) c.canPlaceCount(n)], [true, false, false]);
+    expect(c.nextCookieCount(0), 1);
+    expect(c.nextCookieCount(1), 0);
+    c.dispose();
+    final big = _controller(const StageLaunch(9));
+    expect([for (var n = 1; n <= 3; n++) big.canPlaceCount(n)], [true, true, true]);
+    expect([big.nextCookieCount(1), big.nextCookieCount(2), big.nextCookieCount(3)], [2, 3, 0]);
+    final mid = _controller(const StageLaunch(4));
+    expect([for (var n = 1; n <= 3; n++) mid.canPlaceCount(n)], [true, true, false]);
+    expect(mid.nextCookieCount(2), 0);
+    big.dispose();
+    mid.dispose();
+  });
+
   test('튜토리얼 2: 숫자를 이어 보고 주머니로 판을 깬다', () async {
     final c = _controller(const TutorialLaunch(2));
     var finished = false;

@@ -114,6 +114,18 @@ class GameController extends ChangeNotifier {
     };
   }
 
+  /// 이 판에서 놓을 수 있는 쌀과자 수인가(그 무게 마멋이 판에 있을 때만).
+  /// 예: 작은 마멋만 나오는 판에서는 1개만 고를 수 있다.
+  bool canPlaceCount(int n) => n >= 1 && n <= 3 && totalOf(n) > 0;
+
+  /// 쌀과자 칸을 다시 눌렀을 때 다음 수: 고를 수 있는 다음 개수, 없으면 0(회수).
+  int nextCookieCount(int current) {
+    for (var n = current + 1; n <= 3; n++) {
+      if (canPlaceCount(n)) return n;
+    }
+    return 0;
+  }
+
   /// 아직 찾지 못한(닫힌 채 먹지 않은) 그 무게 마멋 수(보기 상태 기준).
   int remainingOf(int weight) {
     final g = _game;
@@ -239,7 +251,7 @@ class GameController extends ChangeNotifier {
     if (s == CellState.closed) {
       final c = _vCookies[cell];
       if (c > 0) {
-        setCookies(cell, (c + 1) % 4);
+        setCookies(cell, nextCookieCount(c));
       } else if (riceMode && started) {
         setCookies(cell, 1);
       } else {

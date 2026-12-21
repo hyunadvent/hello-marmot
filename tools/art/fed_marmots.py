@@ -4,15 +4,16 @@
 - 작은(1): 한 손에 1개
 - 중간(2): 양손에 1개씩
 - 큰(3): 양손 + 입에 1개
+배에는 무게 숫자(1·2·3)를 크게 써서 한눈에 알아보게 한다.
 실행: python tools/art/fed_marmots.py (assemble_marmots.py 다음. 색 바꾸기를 여기서 직접 한다)
 """
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 
-from common import HIRES, save_multi
+from common import ASSETS, HIRES, save_multi
 from extra_poses import find_face
 from tint_sizes import TINT, tint
 from vec import OUTLINE, Canvas, rice_cracker
@@ -63,12 +64,37 @@ def _mouth(img: Image.Image) -> tuple[float, float]:
     return nx, ny + d * 0.55
 
 
+FONT = ASSETS / "fonts" / "Jua-Regular.ttf"
+
+
+def _belly(img: Image.Image) -> tuple[float, float, float]:
+    """배(밝은 크림색 덩어리)의 가운데와 세로 반지름."""
+    arr = np.array(img).astype(int)
+    r, g, b, al = arr[..., 0], arr[..., 1], arr[..., 2], arr[..., 3]
+    h = arr.shape[0]
+    m = (r > 225) & (g > 195) & (b > 140) & (al > 200)
+    m[: int(h * 0.45)] = False  # 얼굴(입 주변 크림색) 빼고 아래쪽만
+    lab, k = ndimage.label(m)
+    sizes = ndimage.sum(m, lab, range(1, k + 1))
+    ys, xs = np.nonzero(lab == int(np.argmax(sizes)) + 1)
+    return float(xs.mean()), float(ys.mean()), float(ys.max() - ys.min()) / 2
+
+
+def _number(img: Image.Image, n: int, cx: float, cy: float, size: int) -> None:
+    """배에 무게 숫자: 진한 갈색 글자 + 크림 테두리."""
+    f = ImageFont.truetype(str(FONT), size)
+    d = ImageDraw.Draw(img)
+    d.text((cx, cy), str(n), font=f, anchor="mm", fill=OUTLINE + (255,),
+           stroke_width=max(3, size // 8), stroke_fill=(255, 248, 232, 255))
+
+
 def fed(size: str, n: int) -> Image.Image:
     base = _load(size)
     with Image.open(HIRES / "marmot" / f"{size}_victory.png") as im:
         raw = im.convert("RGBA")
     paws = _paws(raw)
     mouth = _mouth(raw)
+    belly = _belly(raw)
     W, H = base.size
     c = Canvas(W, H, 1.0, 2)
     c.img.alpha_composite(base.resize(c.img.size, Image.LANCZOS))
@@ -95,6 +121,9 @@ def fed(size: str, n: int) -> Image.Image:
         keep |= (d < 1) & (yy / s > py - r * 0.05)
     ba[..., 3] *= keep
     out.alpha_composite(Image.fromarray(ba.astype(np.uint8)))
+    bx, by, bry = belly
+    # 덩치와 상관없이 같은 크기(작은 칸에서도 읽히게)
+    _number(out, n, bx * s, by * s - bry * s * 0.1, int(max(out.size) * 0.27))
     # 정사각 캔버스(바닥 가운데)
     side = max(out.width, out.height)
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))

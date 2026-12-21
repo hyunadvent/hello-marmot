@@ -297,6 +297,7 @@ class _GameScreenState extends State<GameScreen> {
                         anchor: r,
                         area: box.biggest,
                         current: _c.cookiesAt(cell),
+                        enabled: {for (var n = 1; n <= 3; n++) if (_c.canPlaceCount(n)) n},
                         onClose: () => setState(() => _menuCell = null),
                         onPick: (n) {
                           setState(() => _menuCell = null);
