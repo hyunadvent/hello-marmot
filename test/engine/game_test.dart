@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
+import 'package:hello_marmot/game/game_contract.dart';
 
 /// 판 문자열로 게임을 만든다. 타이머 흐름(연쇄·여러 타이머)을 넉넉히 보려고
 /// 여기서는 기본값과 달리 3턴 타이머, 마멋이 나와 먹는 규칙 끔. 실제 기본값은 "기본 규칙" 묶음에서 따로 본다.
@@ -439,6 +440,23 @@ void main() {
         expect(g.isCleared, isTrue);
         expect(g.stars, 3);
         expect(g.fedMarmots.values.fold(0, (a, b) => a + b), stagePuzzle(stage).composition.count);
+      });
+    }
+  });
+
+  group('이어진 구역이 커도 힌트가 끊기지 않는다(무한 들판)', () {
+    // 예전에 마멋이 남았는데도 힌트가 없던 판들.
+    for (final seed in [1290, 2160, 2196]) {
+      test('씨앗 $seed', () {
+        const d = Difficulty.field;
+        final g = createGame(const EndlessLaunch(d), startCell: (seed * 7) % (d.cols * d.rows), seed: seed);
+        while (g.isPlaying) {
+          final h = g.hint();
+          expect(h, isNotNull, reason: '힌트가 없어 막힘 (턴 ${g.turns})');
+          expect(g.puzzle.weights[h!.cell], h.weight);
+          h.weight == 0 ? g.open(h.cell) : g.setCookies(h.cell, h.weight);
+        }
+        expect(g.stars, 3);
       });
     }
   });

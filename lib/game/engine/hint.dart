@@ -181,7 +181,16 @@ Hint? findHint(MarmotGame game) {
   } on StateError {
     return null;
   }
-  return null;
+
+  // 6단계: 처음부터 차근차근 다시 풀기. 위 단계는 지금 보이는 숫자를 한꺼번에 놓고 보므로, 이어진 구역이
+  // 전수 조사 한도보다 커지면 판을 검증할 때는 풀렸던 곳도 못 찾는다. 검증 때와 같은 순서로 풀면서
+  // 아직 하지 않은 첫 일을 찾는다. 그 전까지 쓴 칸은 모두 이미 연 칸이라 지금 보이는 정보만 쓴다.
+  Hint? replay;
+  solvePuzzle(
+    game.puzzle,
+    stopWhen: (d) => (replay = pickFrom(d.dom, DeductionTier.exhaustive, adjacentNumbers)) != null,
+  );
+  return replay;
 }
 
 String _message(DeductionTier tier, HintAction action, int weight, int? number) {

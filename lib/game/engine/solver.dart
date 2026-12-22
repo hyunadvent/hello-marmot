@@ -535,7 +535,8 @@ class SolveReport {
 /// 플레이어가 아는 것: 판 크기, 열린 칸의 킁킁 숫자, 쌀과자 주머니(판 전체 무게 합).
 /// 마멋 수·덩치 비율은 모른다고 보고 모든 미정 칸은 0~3 중 하나로 둔다.
 /// [useExhaustive]를 끄면 소구역 전수 조사 없이 검사한다.
-SolveReport solvePuzzle(Puzzle puzzle, {bool useExhaustive = true}) {
+/// [stopWhen]은 새로 알아낸 칸을 열기 전마다 불리고, 참을 돌려주면 거기서 멈춘다(힌트용).
+SolveReport solvePuzzle(Puzzle puzzle, {bool useExhaustive = true, bool Function(Deducer d)? stopWhen}) {
   final layout = puzzle.layout;
   final d = Deducer(layout, puzzle.totalWeight);
   final revealed = <int>{};
@@ -568,6 +569,7 @@ SolveReport solvePuzzle(Puzzle puzzle, {bool useExhaustive = true}) {
 
   while (true) {
     if (!d.propagate()) throw StateError('검사기 오류: 전파 모순');
+    if (stopWhen != null && stopWhen(d)) break;
     var toOpen = _safeUnrevealed(d, revealed);
     if (toOpen.isEmpty && !d.allKnown) {
       if (d.probeAll(stopWhenZero: true, zeroIgnore: revealed)) {
@@ -579,6 +581,7 @@ SolveReport solvePuzzle(Puzzle puzzle, {bool useExhaustive = true}) {
       }
       toOpen = _safeUnrevealed(d, revealed);
       if (toOpen.isEmpty) continue;
+      if (stopWhen != null && stopWhen(d)) break;
     }
     if (toOpen.isEmpty) break;
     for (final c in toOpen) {
