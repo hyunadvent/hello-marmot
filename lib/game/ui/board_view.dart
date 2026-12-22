@@ -79,7 +79,8 @@ class _BoardViewState extends State<BoardView> {
         final l = c.layout;
         final double fit;
         if (l.isHex) {
-          fit = min(box.maxWidth / GameArt.hexBoardSize.width, box.maxHeight / GameArt.hexBoardSize.height);
+          final frame = GameArt.hexBoardSize(l.width, l.height);
+          fit = min(box.maxWidth / frame.width, box.maxHeight / frame.height);
         } else {
           final availW = box.maxWidth - kSlabPadding.horizontal;
           final availH = box.maxHeight - kSlabPadding.vertical;
@@ -126,11 +127,14 @@ class _Board extends StatelessWidget {
     final start = c.startCell;
     final l = c.layout;
     // 틀 전체 크기와, 그 안에서 칸들이 놓이는 자리.
-    final frame = l.isHex ? GameArt.hexBoardSize * cs : kSlabPadding.inflateSize(Size(l.width, l.height) * cs);
     final grid = Size(l.width, l.height) * cs;
+    final frame = l.isHex ? GameArt.hexBoardSize(l.width, l.height) * cs : kSlabPadding.inflateSize(grid);
     final origin =
         l.isHex
-            ? GameArt.hexBoardCenter * cs - Offset(grid.width / 2, grid.height / 2)
+            ? Offset(
+              (frame.width - grid.width) / 2,
+              (frame.height - grid.height) / 2 - GameArt.hexBoardLift * cs,
+            )
             : Offset(kSlabPadding.left, kSlabPadding.top);
     Rect rectOf(int cell) => _cellRect(l, cell, cs);
     bool leftHalf(int cell) => l.leftOf(cell) + 0.5 < l.width / 2 + 0.01;
@@ -144,7 +148,7 @@ class _Board extends StatelessWidget {
             child:
                 l.isHex
                     ? Image.asset(
-                      GameArt.hexBoard,
+                      GameArt.hexBoard(l.hexSize),
                       fit: BoxFit.fill,
                       gaplessPlayback: true,
                       filterQuality: FilterQuality.medium,

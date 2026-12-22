@@ -440,7 +440,7 @@ class _HexExample extends StatelessWidget {
   const _HexExample({required this.cell});
   final double cell;
 
-  static final _layout = BoardLayout.hex(1);
+  static final _layout = BoardLayout.hex(3);
   static const _marmots = {1, 5};
 
   @override

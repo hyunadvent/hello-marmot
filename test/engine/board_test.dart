@@ -33,7 +33,7 @@ void main() {
   });
 
   group('육각형 판', () {
-    final l = BoardLayout.hex(2);
+    final l = BoardLayout.hex(5);
 
     test('칸 번호와 자리가 서로 맞는다', () {
       expect(l.length, 19);
@@ -60,6 +60,37 @@ void main() {
       // 큰 육각형의 꼭짓점 여섯 칸은 가운데에서 모두 같은 거리다.
       for (final corner in [0, 2, 7, 11, 16, 18]) {
         expect(l.distance(9, corner), closeTo(2, 1e-9));
+      }
+    });
+
+    test('크기 6은 27칸이고, 세 방향 모두 가장 긴 줄이 6칸이다', () {
+      final l = BoardLayout.hex(6);
+      expect([for (var r = 0; r < l.rows; r++) l.rowLength(r)], [3, 4, 5, 6, 5, 4]);
+      expect(l.length, 27);
+      for (var a = 0; a < l.length; a++) {
+        expect(l.index(l.colOf(a), l.rowOf(a)), a);
+        expect(l.neighbors[a].toSet(), {
+          for (var b = 0; b < l.length; b++)
+            if (a != b && (l.distance(a, b) - 1).abs() < 1e-9) b,
+        }, reason: '칸 $a');
+      }
+      // 한 방향으로 맞닿아 이어지는 가장 긴 줄의 칸 수.
+      const h = 0.8660254037844386;
+      for (final (dx, dy) in const [(1.0, 0.0), (0.5, h), (-0.5, h)]) {
+        var longest = 0;
+        for (var a = 0; a < l.length; a++) {
+          var n = 1;
+          for (var c = a; ; n++) {
+            final next = l.neighbors[c].where(
+              (b) =>
+                  (l.leftOf(b) - l.leftOf(c) - dx).abs() < 1e-6 && (l.topOf(b) - l.topOf(c) - dy).abs() < 1e-6,
+            );
+            if (next.isEmpty) break;
+            c = next.first;
+          }
+          if (n > longest) longest = n;
+        }
+        expect(longest, 6, reason: '방향 $dx,$dy');
       }
     });
 

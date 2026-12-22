@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_marmot/app/app_constants.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
 import 'package:hello_marmot/game/game_contract.dart';
 import 'package:hello_marmot/game/ui/game_controller.dart';
@@ -6,7 +9,7 @@ import 'package:hello_marmot/services/audio_service.dart';
 import 'package:hello_marmot/services/save_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 플레이 테스트 세션: 스테이지 1~21과 무한 모드 3난이도를 힌트만 따라 끝까지 깨고,
+/// 플레이 테스트 세션: 스테이지 1~40과 무한 모드 3난이도를 힌트만 따라 끝까지 깨고,
 /// 결과를 저장에 반영해 징검다리가 차례로 열리는지 확인한다.
 GameController _controller(GameLaunch l) => GameController(launch: l, timing: PlaybackTiming.instant);
 
@@ -35,7 +38,7 @@ void main() {
     await SaveService.instance.reset();
   });
 
-  test('스테이지 1~21을 차례로 깨면 별이 저장되고 기록이 쌓인다', () async {
+  test('스테이지 1~40을 차례로 깨면 별이 저장되고 기록이 쌓인다', () async {
     for (var n = 1; n <= stageCount; n++) {
       final c = _controller(StageLaunch(n));
       await _solveByHints(c);
@@ -48,7 +51,7 @@ void main() {
     }
     final d = SaveService.instance.data;
     expect(d.stageStars.length, stageCount);
-    expect(d.records.length, stageCount);
+    expect(d.records.length, math.min(stageCount, AppConstants.maxRecords)); // 최근 기록만 남긴다
   });
 
   for (final diff in Difficulty.values) {

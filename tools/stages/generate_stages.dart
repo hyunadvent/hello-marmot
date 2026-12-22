@@ -1,4 +1,4 @@
-// 스테이지 판(1~20 네모, 21 육각형)을 미리 생성해 lib/game/engine/stage_data.dart 로 저장한다.
+// 스테이지 판(1~20 네모, 21~40 육각형)을 미리 생성해 lib/game/engine/stage_data.dart 로 저장한다.
 //
 // 실행: dart run tools/stages/generate_stages.dart
 // 판마다 시드를 바꿔 후보 여러 개를 만들고(모두 풀이 검사기 통과), 그 판에 정한
@@ -6,27 +6,38 @@
 // - 숫자 이어 보기(chain)까지만: 1~8판, 그리고 중간 마멋이 처음 나오는 11~12판
 // - 가정 검사(contradiction)도 되는 판: 9·13·15판
 // - 가정 검사가 꼭 필요한 판: 10·14·16~20판
-// - 육각형 판(21~)은 한가운데가 시작 칸이고, 숫자 이어 보기(chain)까지만
+// - 육각형 판(21~40)은 묶음(21·26·31·36부터 다섯 판씩)마다 앞의 두세 판은 숫자 이어 보기(chain)까지만,
+//   뒤 판은 가정 검사가 꼭 필요하다. 21판만 한가운데에서 시작한다.
 // - 소구역 전수 조사(exhaustive)가 필요한 판은 사람이 풀기 너무 어려워 쓰지 않는다.
 import 'dart:io';
 import 'dart:math';
 
+import 'package:hello_marmot/game/engine/board.dart';
 import 'package:hello_marmot/game/engine/generator.dart';
 import 'package:hello_marmot/game/engine/solver.dart';
 import 'package:hello_marmot/game/engine/stages.dart';
 
 const candidatesPerStage = 60;
 
+/// 육각형 판은 작아서 금방 만들어지니 후보를 넉넉히 본다.
+const candidatesPerHexStage = 1200;
+
 enum _Rule { chainOnly, either, needContradiction }
 
 _Rule _tierRule(int stage) {
-  if (stageSpecs[stage - 1].isHex || stage <= 8 || stage == 11 || stage == 12) return _Rule.chainOnly;
+  if (stageSpecs[stage - 1].isHex) return (stage - 21) % 5 < 3 ? _Rule.chainOnly : _Rule.needContradiction;
+  if (stage <= 8 || stage == 11 || stage == 12) return _Rule.chainOnly;
   if (stage == 9 || stage == 13 || stage == 15) return _Rule.either;
   return _Rule.needContradiction;
 }
 
 /// 판마다 목표 추리 단계 수(한 번에 여는 묶음 수). 같은 판 크기 안에서 차근차근 는다.
-const _targetSteps = <int>[0, 2, 3, 4, 5, 4, 5, 6, 5, 6, 7, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 5];
+const _targetSteps = <int>[0, 2, 3, 4, 5, 4, 5, 6, 5, 6, 7, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11,
+  5, 5, 6, 5, 6, // 21~25
+  5, 6, 7, 7, 8, // 26~30
+  5, 6, 7, 7, 8, // 31~35
+  6, 7, 7, 7, 8, // 36~40
+];
 
 bool _fits(_Rule rule, DeductionTier tier) => switch (rule) {
       _Rule.chainOnly => tier.index <= DeductionTier.chain.index,
@@ -46,14 +57,24 @@ void main() {
     GenerateResult? best;
     var bestScore = double.negativeInfinity;
     final rnd = Random(1000 + s.stage);
-    for (var k = 0; k < candidatesPerStage; k++) {
+    final shape = s.isHex ? BoardLayout.hex(s.hexSize) : null;
+    final many = s.isHex && s.stage > 21;
+    for (var k = 0; k < (many ? candidatesPerHexStage : candidatesPerStage); k++) {
       // 시작 칸: 가장자리에서 한 칸 이상 안쪽, 가운데 쪽으로.
-      final sc = s.isHex ? s.hexRadius : 1 + rnd.nextInt(s.cols - 2);
-      final sr = s.isHex ? s.hexRadius : 1 + rnd.nextInt(s.rows - 2);
+      final int sc, sr;
+      if (shape != null) {
+        // 큰 육각형의 꼭짓점(이웃 3칸)만 빼고 어디서나 시작한다.
+        final able = [for (var i = 0; i < shape.length; i++) if (shape.neighbors[i].length > 3) i];
+        final at = many ? able[rnd.nextInt(able.length)] : shape.length ~/ 2;
+        (sc, sr) = (shape.colOf(at), shape.rowOf(at));
+      } else {
+        sc = 1 + rnd.nextInt(s.cols - 2);
+        sr = 1 + rnd.nextInt(s.rows - 2);
+      }
       final r = generatePuzzle(GenerateRequest(
         cols: s.cols, rows: s.rows, small: s.small, medium: s.medium, large: s.large,
         startCol: sc, startRow: sr, seed: s.stage * 1000 + k, parSeconds: s.parSeconds,
-        hexRadius: s.hexRadius,
+        hexSize: s.hexSize,
       ));
       final tier = r.report.hardestTier;
       if (!_fits(_tierRule(s.stage), tier)) continue;
@@ -62,6 +83,7 @@ void main() {
       if (score > bestScore) {
         bestScore = score;
         best = r;
+        if (score == 0) break; // 목표에 꼭 맞으면 더 볼 필요가 없다(먼저 나온 판을 고르므로 결과는 같다).
       }
     }
     if (best == null) throw StateError('스테이지 ${s.stage}: 조건에 맞는 판이 없습니다');
@@ -73,8 +95,8 @@ void main() {
     if (c.small != s.small || c.medium != s.medium || c.large != s.large) throw StateError('구성 불일치');
     stdout.writeln('스테이지 ${s.stage}: ${s.cols}×${s.rows} $c 시작(${p.startCol},${p.startRow}) '
         '단계 ${check.steps} 추리 ${check.hardestTier.name} ${sw.elapsedMilliseconds}ms');
-    final shape = s.isHex ? '육각형 ${p.layout.length}칸' : '${s.cols}×${s.rows}';
-    out.writeln('  // 스테이지 ${s.stage}: $shape, 작은:중간:큰 = $c, 기준 ${s.parSeconds}초, '
+    final size = s.isHex ? '육각형 크기 ${s.hexSize}(${p.layout.length}칸)' : '${s.cols}×${s.rows}';
+    out.writeln('  // 스테이지 ${s.stage}: $size, 작은:중간:큰 = $c, 기준 ${s.parSeconds}초, '
         '추리 단계 ${check.steps}, 가장 어려운 추리 ${check.hardestTier.name}');
     out.writeln('  StoredBoard(${s.stage}, [');
     for (final row in p.toRows()) {

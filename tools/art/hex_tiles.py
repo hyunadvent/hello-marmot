@@ -24,8 +24,8 @@ W, H = 100.0, 200 / R3  # 칸 하나
 CX, CY = W / 2, H / 2
 TILE_H = 74  # 1배 그림 높이(너비 64)
 
-# 판 틀: 단위는 칸 너비 = 100. lib/game/ui/game_art.dart의 hexBoardSize와 같아야 한다.
-FRAME_W, FRAME_H = 560.0, 512.0
+# 판 크기(가장 긴 줄의 칸 수). 틀 크기 식은 lib/game/ui/game_art.dart의 hexBoardSize와 같아야 한다.
+BOARD_SIZES = (5, 6)
 
 
 def round_poly(pts, r: float, n=8):
@@ -214,30 +214,40 @@ def glow() -> Image.Image:
     return c.result()
 
 
-def board() -> Image.Image:
-    """큰 육각형 나무 쟁반. 칸 19개(3·4·5·4·3)가 놓이는 자리에 꼭 맞춘 한 장."""
-    c = Canvas(FRAME_W, FRAME_H, 2.4, 3)
-    cx, cy = FRAME_W / 2, 250.0
+def board(size: int) -> Image.Image:
+    """큰 육각형 나무 쟁반. 크기 5면 3·4·5·4·3칸, 6이면 3·4·5·6·5·4칸이 놓이는 자리에 꼭 맞춘 한 장."""
+    row = 50 * R3
+    fw, fh = size * 100 + 60, (size - 1) * row + 165.6
+    c = Canvas(fw, fh, 2.4, 3)
+    longest = size - (size + 1) // 2
+    top, bottom = size - longest, longest + 1  # 맨 위·맨 아래 행의 칸 수
+    y0 = fh / 2 - 6 - (size - 1) * row / 2
+    cx, cy = fw / 2, y0 + longest * row
+    # 바깥 칸 중심을 이은 육각형(오른쪽 꼭짓점부터 시계 방향)
+    core = [(size - 1, longest), (bottom - 1, size - 1), (1 - bottom, size - 1), (1 - size, longest), (1 - top, 0), (top - 1, 0)]
+    core = [(fw / 2 + x * 50, y0 + r * row) for x, r in core]
 
-    def big(apothem: float, r: float, dy=0.0):
-        rad = apothem * 2 / R3
-        return round_poly([(cx + rad * math.cos(math.radians(60 * i)), cy + dy + rad * math.sin(math.radians(60 * i))) for i in range(6)], r, 14)
+    def big(out: float, r: float, dy=0.0):
+        """그 육각형을 변마다 [out]만큼 바깥으로 넓힌 윤곽."""
+        d = out * 2 / R3
+        return round_poly([(x + d * math.cos(math.radians(60 * i)), y + dy + d * math.sin(math.radians(60 * i))) for i, (x, y) in enumerate(core)], r, 14)
 
-    c.poly(big(246, 44, 9), WOOD_D, OL, 3.6)  # 아래 두께
-    c.poly(big(246, 44, 0), WOOD, OL, 3.6)
+    c.poly(big(72.8, 44, 9), WOOD_D, OL, 3.6)  # 아래 두께
+    c.poly(big(72.8, 44), WOOD, OL, 3.6)
     # 나뭇결: 여섯 변을 따라
     rnd = random.Random(5)
     for i in range(6):
         a = math.radians(30 + 60 * i)
         nx, ny, tx, ty = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
-        for _ in range(9):
-            d, s, ln = 238.5 + rnd.uniform(-3.4, 3.4), rnd.uniform(-118, 96), rnd.uniform(14, 34)
-            c.line([(cx + nx * d + tx * s, cy + ny * d + ty * s), (cx + nx * d + tx * (s + ln), cy + ny * d + ty * (s + ln))], WOOD_GRAIN, 1.2)
-    top = big(242, 42)
-    c.line([p for p in top if p[1] < cy - 150][:], WOOD_L, 2.6)
+        (x0, y1), (x2, y2) = core[i], core[(i + 1) % 6]
+        mx, my, half = (x0 + x2) / 2, (y1 + y2) / 2, math.hypot(x2 - x0, y2 - y1) / 2
+        for _ in range(round(half * 0.09)):
+            d, s, ln = 65.3 + rnd.uniform(-3.4, 3.4), rnd.uniform(-half - 18, half - 4), rnd.uniform(14, 34)
+            c.line([(mx + nx * d + tx * s, my + ny * d + ty * s), (mx + nx * d + tx * (s + ln), my + ny * d + ty * (s + ln))], WOOD_GRAIN, 1.2)
+    c.line([p for p in big(68.8, 42) if p[1] < core[4][1] + 23], WOOD_L, 2.6)
     # 안쪽 홈(칸이 놓이는 자리)
-    c.poly(big(232, 34), (196, 148, 98), (150, 106, 66), 2.2)
-    c.poly(big(229.5, 32, 1.5), (205, 159, 110), None)
+    c.poly(big(58.8, 34), (196, 148, 98), (150, 106, 66), 2.2)
+    c.poly(big(56.3, 32, 1.5), (205, 159, 110), None)
     return c.result()
 
 
@@ -250,7 +260,7 @@ JOBS = {
     "hole": lambda: save_multi(hole(), "tiles/hex_hole", TILE_H),
     "awake": lambda: save_multi(awake(), "tiles/hex_awake", TILE_H),
     "glow": lambda: save_multi(glow(), "tiles/hex_glow", 89),
-    "board": lambda: save_multi(board(), "bg/hex_board", 348),
+    **{f"board_{n}": lambda n=n: save_multi(board(n), f"bg/hex_board_{n}", round(((n - 1) * R3 / 2 + 1.656) * 68)) for n in BOARD_SIZES},
 }
 
 

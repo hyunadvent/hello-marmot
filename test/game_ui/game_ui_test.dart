@@ -358,32 +358,34 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('육각형 판: 칸이 서로 겹치는 귀퉁이에서도 보이는 육각형의 칸이 눌린다', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final c = _controller(const StageLaunch(21));
-    final handle = BoardHandle();
-    final taps = <int>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: BoardView(controller: c, handle: handle, onTap: taps.add, onLongPress: (_) {})),
-      ),
-    );
-    final board = tester.getRect(find.byType(BoardView));
-    for (var i = 0; i < c.cellCount; i++) {
-      final r = handle.globalRectOf(i)!;
-      expect(board.contains(r.topLeft) && board.contains(r.bottomRight), isTrue, reason: '칸 $i 잘림');
-      // 가운데, 그리고 이웃 칸의 사각형과 겹치는 위·아래 꼭짓점 바로 안쪽.
-      for (final p in [r.center, r.topCenter + const Offset(0, 6), r.bottomCenter - const Offset(0, 6)]) {
-        taps.clear();
-        await tester.tapAt(p);
-        await tester.pump();
-        expect(taps, [i], reason: '칸 $i 자리 $p');
+  for (final stage in [21, 40]) {
+    testWidgets('육각형 판(스테이지 $stage): 칸이 서로 겹치는 귀퉁이에서도 보이는 육각형의 칸이 눌린다', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final c = _controller(StageLaunch(stage));
+      final handle = BoardHandle();
+      final taps = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: BoardView(controller: c, handle: handle, onTap: taps.add, onLongPress: (_) {})),
+        ),
+      );
+      final board = tester.getRect(find.byType(BoardView));
+      for (var i = 0; i < c.cellCount; i++) {
+        final r = handle.globalRectOf(i)!;
+        expect(board.contains(r.topLeft) && board.contains(r.bottomRight), isTrue, reason: '칸 $i 잘림');
+        // 가운데, 그리고 이웃 칸의 사각형과 겹치는 위·아래 꼭짓점 바로 안쪽.
+        for (final p in [r.center, r.topCenter + const Offset(0, 6), r.bottomCenter - const Offset(0, 6)]) {
+          taps.clear();
+          await tester.tapAt(p);
+          await tester.pump();
+          expect(taps, [i], reason: '칸 $i 자리 $p');
+        }
       }
-    }
-    await tester.pumpWidget(const SizedBox());
-    c.dispose();
-  });
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    });
+  }
 
   testWidgets('육각형 판이 처음 나오는 스테이지는 소개 팝업을 띄운다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));

@@ -10,30 +10,31 @@ enum CellKind { grass, stone }
 /// 판의 모양. 칸 번호는 위 행부터, 행 안에서는 왼쪽부터 차례로 붙는다.
 ///
 /// - 네모 판 `BoardLayout(cols, rows)`: 칸 번호는 `row * cols + col`, 이웃 8칸.
-/// - 육각형 판 `BoardLayout.hex(radius)`: 꼭짓점이 위로 선 육각형 칸이 가운데 칸에서 [radius]칸씩 뻗어
-///   다시 큰 육각형을 이룬다(2면 행마다 3·4·5·4·3칸, 모두 19칸, 대각선 5칸). 이웃 6칸.
+/// - 육각형 판 `BoardLayout.hex(size)`: 꼭짓점이 위로 선 육각형 칸이 모여 다시 큰 육각형을 이룬다.
+///   [size]는 가장 긴 줄의 칸 수이고, 행 수와 세 방향 대각선의 칸 수도 이와 같다. 이웃 6칸.
+///   5면 행마다 3·4·5·4·3칸(19칸), 6이면 3·4·5·6·5·4칸(27칸).
 class BoardLayout {
   BoardLayout(this.cols, this.rows)
     : assert(cols > 0 && rows > 0),
-      hexRadius = 0,
+      hexSize = 0,
       _rowStart = [for (var r = 0; r <= rows; r++) r * cols],
       neighbors = _buildNeighbors(cols, rows);
 
-  BoardLayout.hex(int radius)
-    : assert(radius > 0),
-      hexRadius = radius,
-      cols = radius * 2 + 1,
-      rows = radius * 2 + 1,
-      _rowStart = _hexRowStart(radius),
-      neighbors = _buildHexNeighbors(radius);
+  BoardLayout.hex(int size)
+    : assert(size > 2),
+      hexSize = size,
+      cols = size,
+      rows = size,
+      _rowStart = _hexRowStart(size),
+      neighbors = _buildHexNeighbors(size);
 
   /// 가장 긴 행의 칸 수.
   final int cols;
   final int rows;
 
-  /// 육각형 판의 반지름(가운데 칸 빼고 한쪽으로 뻗은 칸 수). 네모 판은 0.
-  final int hexRadius;
-  bool get isHex => hexRadius > 0;
+  /// 육각형 판의 크기(가장 긴 줄의 칸 수). 네모 판은 0.
+  final int hexSize;
+  bool get isHex => hexSize > 0;
 
   /// 행마다 첫 칸 번호(끝에 전체 칸 수가 하나 더 있다).
   final List<int> _rowStart;
@@ -88,28 +89,31 @@ class BoardLayout {
   /// 칸과 주변 칸(시작 칸 안전 구역).
   Set<int> zoneAround(int cell) => {cell, ...neighbors[cell]};
 
-  static List<int> _hexRowStart(int radius) {
+  static List<int> _hexRowStart(int size) {
+    final longest = size - (size + 1) ~/ 2; // 가장 긴 행
     final out = [0];
-    for (var r = -radius; r <= radius; r++) {
-      out.add(out.last + radius * 2 + 1 - r.abs());
+    for (var r = 0; r < size; r++) {
+      out.add(out.last + size - (r - longest).abs());
     }
     return out;
   }
 
-  static List<List<int>> _buildHexNeighbors(int radius) {
-    // 축 좌표 (q, r): r은 가운데 행이 0, q는 오른쪽으로 1씩. 여섯 방향이 이웃이다.
+  static List<List<int>> _buildHexNeighbors(int size) {
+    // 칸 중심의 자리 (가로 반 칸 단위, 행). 같은 행이면 2, 위아래 행이면 1만큼 떨어진 칸이 이웃이다.
+    final start = _hexRowStart(size);
     final index = <(int, int), int>{};
-    for (var r = -radius; r <= radius; r++) {
-      for (var q = max(-radius, -radius - r); q <= min(radius, radius - r); q++) {
-        index[(q, r)] = index.length;
+    for (var r = 0; r < size; r++) {
+      final n = start[r + 1] - start[r];
+      for (var c = 0; c < n; c++) {
+        index[(size - n + c * 2, r)] = index.length;
       }
     }
-    const dirs = [(0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1)];
+    const dirs = [(-1, -1), (1, -1), (-2, 0), (2, 0), (-1, 1), (1, 1)];
     return List.unmodifiable([
-      for (final (q, r) in index.keys)
+      for (final (x, r) in index.keys)
         List<int>.unmodifiable([
-          for (final (dq, dr) in dirs)
-            if (index[(q + dq, r + dr)] case final n?) n,
+          for (final (dx, dr) in dirs)
+            if (index[(x + dx, r + dr)] case final n?) n,
         ]),
     ]);
   }
@@ -178,7 +182,7 @@ class Puzzle {
     String name = '',
     bool hex = false,
   }) {
-    final layout = hex ? BoardLayout.hex(rows.length ~/ 2) : BoardLayout(rows.first.length, rows.length);
+    final layout = hex ? BoardLayout.hex(rows.length) : BoardLayout(rows.first.length, rows.length);
     if (rows.length != layout.rows) throw ArgumentError('행 수가 맞지 않습니다: ${rows.length}');
     final weights = <int>[];
     for (final (r, row) in rows.indexed) {

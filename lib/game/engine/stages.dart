@@ -15,27 +15,27 @@ class StageSpec {
     this.large,
     this.parSeconds, [
     this.label = '',
-  ]) : hexRadius = 0;
+  ]) : hexSize = 0;
 
-  /// 육각형 판. 가운데 칸에서 [hexRadius]칸씩 뻗는다(2면 19칸, 대각선 5칸).
+  /// 육각형 판. [hexSize]는 가장 긴 줄의 칸 수(5면 19칸, 6이면 27칸).
   const StageSpec.hex(
     this.stage,
-    this.hexRadius,
+    this.hexSize,
     this.small,
     this.medium,
     this.large,
     this.parSeconds, [
     this.label = '',
-  ]) : cols = hexRadius * 2 + 1,
-       rows = hexRadius * 2 + 1;
+  ]) : cols = hexSize,
+       rows = hexSize;
 
   final int stage;
   final int cols;
   final int rows;
 
-  /// 육각형 판의 반지름. 네모 판은 0.
-  final int hexRadius;
-  bool get isHex => hexRadius > 0;
+  /// 육각형 판의 크기. 네모 판은 0.
+  final int hexSize;
+  bool get isHex => hexSize > 0;
   final int small;
   final int medium;
   final int large;
@@ -48,13 +48,15 @@ class StageSpec {
   int get marmots => small + medium + large;
 }
 
-/// 풀밭 지역 네모 판 20개와 첫 육각형 판. 난이도는 차근차근 오른다.
+/// 풀밭 지역 네모 판 20개와 육각형 판 20개. 난이도는 차근차근 오른다.
 /// - 1~10: 작은 마멋(무게 1)만. 판은 1~4 6×6, 5~7 7×7, 8~10 8×8.
 /// - 11~20: 8×8에 중간 마멋(무게 2)이 딱 한 마리, 나머지는 작은 마멋. 큰 마멋은 스테이지에 안 나온다.
 /// - 같은 크기 안에서는 마멋을 한 마리씩 늘리고, 생성 스크립트가 뒤 판일수록 더 깊은 추리가 필요한 판을 고른다.
-/// - 21: 처음 나오는 육각형 판(19칸). 새 모양에 익숙해지도록 작은 마멋만 나온다.
+/// - 21~40: 육각형 판. 21~25는 크기 5(19칸), 26~40은 크기 6(27칸).
+///   21~30은 작은 마멋만, 31~35는 중간 마멋 한 마리, 36~40은 중간 마멋 두 마리가 섞인다.
+///   새 조건이 시작되는 판(21·26·31·36)은 조금 쉽게 시작해 다섯 판에 걸쳐 어려워진다.
 const List<StageSpec> stageSpecs = [
-  // 단계, 가로, 세로, 작은, 중간, 큰, 기준 시간(초), 이름
+  // 네모: 단계, 가로, 세로, 작은, 중간, 큰, 기준 시간(초), 이름
   StageSpec(1, 6, 6, 3, 0, 0, 60),
   StageSpec(2, 6, 6, 4, 0, 0, 70),
   StageSpec(3, 6, 6, 5, 0, 0, 80),
@@ -75,7 +77,27 @@ const List<StageSpec> stageSpecs = [
   StageSpec(18, 8, 8, 11, 1, 0, 195),
   StageSpec(19, 8, 8, 12, 1, 0, 200),
   StageSpec(20, 8, 8, 12, 1, 0, 210, '큰 숲'),
-  StageSpec.hex(21, 2, 5, 0, 0, 90),
+  // 육각형: 단계, 크기, 작은, 중간, 큰, 기준 시간(초), 이름
+  StageSpec.hex(21, 5, 5, 0, 0, 90, '꿀벌 언덕'),
+  StageSpec.hex(22, 5, 5, 0, 0, 95),
+  StageSpec.hex(23, 5, 6, 0, 0, 100),
+  StageSpec.hex(24, 5, 6, 0, 0, 110),
+  StageSpec.hex(25, 5, 7, 0, 0, 120),
+  StageSpec.hex(26, 6, 6, 0, 0, 125),
+  StageSpec.hex(27, 6, 6, 0, 0, 130),
+  StageSpec.hex(28, 6, 7, 0, 0, 135),
+  StageSpec.hex(29, 6, 7, 0, 0, 145),
+  StageSpec.hex(30, 6, 8, 0, 0, 155),
+  StageSpec.hex(31, 6, 6, 1, 0, 160, '별빛 언덕'),
+  StageSpec.hex(32, 6, 6, 1, 0, 165),
+  StageSpec.hex(33, 6, 7, 1, 0, 170),
+  StageSpec.hex(34, 6, 7, 1, 0, 180),
+  StageSpec.hex(35, 6, 8, 1, 0, 190),
+  StageSpec.hex(36, 6, 6, 2, 0, 195),
+  StageSpec.hex(37, 6, 6, 2, 0, 200),
+  StageSpec.hex(38, 6, 7, 2, 0, 210),
+  StageSpec.hex(39, 6, 7, 2, 0, 220),
+  StageSpec.hex(40, 6, 8, 2, 0, 230),
 ];
 
 int get stageCount => stageSpecs.length;
@@ -87,9 +109,9 @@ bool isFirstHexStage(int stage) => stageSpecs.indexWhere((s) => s.isHex) == stag
 int? newWeightAt(int stage) {
   if (stage < 1 || stage > stageSpecs.length) return null;
   final s = stageSpecs[stage - 1];
-  final prev = stage == 1 ? null : stageSpecs[stage - 2];
-  if (s.large > 0 && (prev == null || prev.large == 0)) return 3;
-  if (s.medium > 0 && (prev == null || prev.medium == 0)) return 2;
+  final before = stageSpecs.take(stage - 1);
+  if (s.large > 0 && before.every((p) => p.large == 0)) return 3;
+  if (s.medium > 0 && before.every((p) => p.medium == 0)) return 2;
   return null;
 }
 

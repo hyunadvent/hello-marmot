@@ -5,15 +5,16 @@ import 'package:hello_marmot/game/engine/stage_data.dart';
 import 'package:hello_marmot/game/game_contract.dart';
 
 void main() {
-  group('스테이지 1~21 데이터', () {
-    test('21판이 계획서 표와 같다', () {
-      expect(storedStages.length, 21);
-      expect(stageCount, 21);
+  group('스테이지 1~40 데이터', () {
+    test('40판이 계획서 표와 같다', () {
+      expect(storedStages.length, 40);
+      expect(stageCount, 40);
       expect(AppConstants.stageCount, stageCount);
       for (final s in stageSpecs) {
         final p = stagePuzzle(s.stage);
         expect(p.cols, s.cols, reason: '스테이지 ${s.stage}');
         expect(p.rows, s.rows);
+        expect(p.layout.hexSize, s.hexSize);
         final c = p.composition;
         expect([c.small, c.medium, c.large], [s.small, s.medium, s.large], reason: '스테이지 ${s.stage}');
         expect(p.parSeconds, s.parSeconds);
@@ -21,7 +22,7 @@ void main() {
       }
     });
 
-    for (var stage = 1; stage <= 21; stage++) {
+    for (var stage = 1; stage <= 40; stage++) {
       test('스테이지 $stage는 찍기 없이 풀린다', () {
         final r = solvePuzzle(stagePuzzle(stage));
         expect(r.solved, isTrue);
@@ -32,7 +33,7 @@ void main() {
 
     test('없는 스테이지는 RangeError', () {
       expect(() => stagePuzzle(0), throwsRangeError);
-      expect(() => stagePuzzle(22), throwsRangeError);
+      expect(() => stagePuzzle(41), throwsRangeError);
     });
 
     test('난이도가 차근차근 오른다: 판 크기·총무게·추리 단계가 줄지 않는다', () {
@@ -75,7 +76,7 @@ void main() {
     });
   });
 
-  group('육각형 판(스테이지 21)', () {
+  group('육각형 판(스테이지 21~40)', () {
     test('19칸이 3·4·5·4·3으로 놓이고, 가운데가 시작 칸이고, 작은 마멋만 나온다', () {
       final p = stagePuzzle(21), l = p.layout;
       expect(l.isHex, isTrue);
@@ -84,7 +85,28 @@ void main() {
       expect([p.composition.medium, p.composition.large], [0, 0]);
       expect(solvePuzzle(p).hardestTier.index, lessThanOrEqualTo(DeductionTier.chain.index));
       expect(isFirstHexStage(21), isTrue);
-      expect([for (var i = 1; i <= 20; i++) isFirstHexStage(i)], everyElement(isFalse));
+      expect([for (var i = 1; i <= stageCount; i++) if (isFirstHexStage(i)) i], [21]);
+    });
+
+    test('21~25는 크기 5, 26~40은 크기 6이고 중간 마멋은 31부터 한 마리, 36부터 두 마리', () {
+      for (final s in stageSpecs.skip(20)) {
+        final why = '스테이지 ${s.stage}', l = stagePuzzle(s.stage).layout;
+        expect([l.hexSize, l.length], s.stage <= 25 ? [5, 19] : [6, 27], reason: why);
+        expect(s.medium, s.stage <= 30 ? 0 : s.stage <= 35 ? 1 : 2, reason: why);
+        expect(s.large, 0, reason: why);
+      }
+    });
+
+    test('다섯 판씩 차근차근 어려워진다: 마멋 수·추리 단계·기준 시간이 줄지 않는다', () {
+      for (var n = 22; n <= stageCount; n++) {
+        final a = stageSpecs[n - 2], b = stageSpecs[n - 1], why = '스테이지 ${n - 1} → $n';
+        expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
+        if (n % 5 == 1) continue; // 새 조건이 시작되는 판은 조금 쉽게 시작한다.
+        final ra = solvePuzzle(stagePuzzle(n - 1)), rb = solvePuzzle(stagePuzzle(n));
+        expect(b.marmots, greaterThanOrEqualTo(a.marmots), reason: why);
+        expect(rb.hardestTier.index, greaterThanOrEqualTo(ra.hardestTier.index), reason: why);
+        if (rb.hardestTier == ra.hardestTier) expect(rb.steps, greaterThanOrEqualTo(ra.steps), reason: why);
+      }
     });
   });
 

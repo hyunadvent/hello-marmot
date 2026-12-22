@@ -89,7 +89,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _precache() {
     if (!mounted) return;
     if (_c.layout.isHex) {
-      for (final p in GameArt.hexAll) {
+      for (final p in [GameArt.hexBoard(_c.layout.hexSize), ...GameArt.hexAll]) {
         precacheImage(AssetImage(p), context).catchError((_) {});
       }
     }

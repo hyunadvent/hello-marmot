@@ -11,7 +11,9 @@ enum MapZone {
   sprout('새싹', 5, 380, Color(0xFFD6EB9A)),
   field('들판', 8, 380, Color(0xFFF0D184)),
   woods('숲 입구', 11, 1050, Color(0xFF8FB46B)),
-  forest('큰 숲', 20, 442, Color(0xFF568068));
+  forest('큰 숲', 20, 220, Color(0xFF568068)),
+  honey('꿀벌 언덕', 21, 1190, Color(0xFFEBC67E)),
+  starry('별빛 언덕', 31, 1240, Color(0xFF6474A6));
 
   const MapZone(this.label, this.first, this.groundHeight, this.tint);
 
@@ -34,7 +36,7 @@ enum MapZone {
   static MapZone of(int stage) => values.lastWhere((z) => z.first <= stage);
 
   static const _dir = 'assets/images/map';
-  static const canopy = '$_dir/canopy.webp';
+  static const sky = '$_dir/sky.webp';
   static String prop(String name) => '$_dir/prop_$name.webp';
 
   /// 지도를 열기 전에 읽어 둘 그림.
@@ -44,7 +46,7 @@ enum MapZone {
       z.pebble,
       for (final s in const ['open', 'cleared', 'locked']) z.stone(s),
     ],
-    canopy,
+    sky,
     for (final p in {for (final (_, _, p, _, _) in _props) p}) prop(p),
   ];
 }
@@ -52,13 +54,41 @@ enum MapZone {
 /// 소품: (스테이지 높이, 오른쪽인지, 그림, 높이, 가장자리에서 거리). 거리가 음수면 화면 밖으로 조금 잘린다.
 /// 자리는 돌이 치우친 반대쪽(넓은 쪽)에 맞춰 골랐다. 위(먼 곳)부터 그려야 앞의 것이 덮는다.
 const List<(double, bool, String, double, double)> _props = [
+  // 별빛 언덕(돌이 치우친 반대쪽을 번갈아 쓴다)
+  (40.75, true, 'nightpine', 104, -14),
+  (40.35, false, 'nightpine', 116, -20),
+  (39.55, false, 'crystal', 58, 8),
+  (39.05, false, 'starflower', 44, 40),
+  (38.35, true, 'starflower', 42, 10),
+  (37.55, true, 'nightpine', 112, -22),
+  (36.95, true, 'crystal', 54, 24),
+  (36.25, true, 'lantern', 92, 8),
+  (35.55, false, 'starflower', 42, 8),
+  (34.65, false, 'nightpine', 114, -20),
+  (34.05, false, 'starflower', 46, 44),
+  (33.45, false, 'crystal', 52, 6),
+  (32.55, true, 'starflower', 42, 14),
+  (31.95, true, 'nightpine', 108, -24),
+  (31.55, true, 'crystal', 48, 52),
+  (30.75, false, 'lantern', 84, -10),
+  // 꿀벌 언덕
+  (30.05, true, 'sunflower', 76, -4),
+  (29.45, false, 'lavender', 46, 12),
+  (28.85, false, 'beehive', 80, 8),
+  (28.20, false, 'sunflower', 78, -8),
+  (27.35, true, 'lavender', 44, 6),
+  (26.65, true, 'honeypot', 46, 22),
+  (26.10, true, 'sunflower', 80, 4),
+  (25.45, true, 'lavender', 46, -6),
+  (24.55, false, 'sunflower', 74, -6),
+  (23.90, false, 'beehive', 78, 12),
+  (23.15, false, 'honeypot', 44, 16),
+  (22.55, false, 'lavender', 46, 2),
+  (21.75, true, 'sunflower', 78, 0),
+  (20.72, false, 'lavender', 38, -8),
   // 큰 숲
-  (21.95, false, 'bigtree', 200, -72),
-  (21.80, true, 'bigtree', 214, -66),
-  (21.72, true, 'glowshroom', 42, 62),
-  (21.05, true, 'fern', 36, 22),
-  (20.95, true, 'glowshroom', 36, 92),
-  (20.62, true, 'bigtree', 176, -84),
+  (20.36, true, 'bigtree', 176, -84),
+  (20.02, true, 'glowshroom', 38, 62),
   (19.62, true, 'fern', 36, 10),
   (19.55, false, 'glowshroom', 34, 14),
   // 숲 입구(위로 갈수록 나무가 커지고 많아진다)
@@ -114,6 +144,9 @@ class MapScenery extends StatelessWidget {
   /// 땅 그림 위쪽에서 풀잎 가장자리까지의 높이(윗구역과 겹친다).
   static const _edge = 34.0;
 
+  /// 마지막 구역의 땅이 시작하는 높이. 그 위는 밤하늘이다.
+  static const _skyLine = 84.0;
+
   static Widget _img(String path, {double? height, BoxFit? fit, Alignment align = Alignment.center}) => Image.asset(
     path,
     height: height,
@@ -130,12 +163,19 @@ class MapScenery extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 150,
+            child: _img(MapZone.sky, fit: BoxFit.none, align: Alignment.topCenter),
+          ),
           // 먼 구역(위)부터 그리고, 가까운 구역의 풀잎 가장자리가 그 위에 겹친다.
           for (final z in MapZone.values.reversed)
             Positioned(
               left: 0,
               right: 0,
-              top: z == MapZone.forest ? 0 : yOf(MapZone.values[z.index + 1].first - 0.5) - _edge,
+              top: z == MapZone.values.last ? _skyLine - _edge : yOf(MapZone.values[z.index + 1].first - 0.5) - _edge,
               height: z.groundHeight,
               child: _img(z.ground, fit: BoxFit.none, align: Alignment.topCenter),
             ),
@@ -146,13 +186,6 @@ class MapScenery extends StatelessWidget {
               top: yOf(at) - h,
               child: _img(MapZone.prop(name), height: h, fit: BoxFit.fitHeight),
             ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 104,
-            child: _img(MapZone.canopy, fit: BoxFit.none, align: Alignment.topCenter),
-          ),
         ],
       ),
     );
@@ -191,7 +224,7 @@ class MapPebbles extends StatelessWidget {
   }
 }
 
-/// 큰 숲에 떠다니는 반딧불. 움직임 줄이기 설정이면 멈춰 있다.
+/// 별빛 언덕에 떠다니는 반딧불. 움직임 줄이기 설정이면 멈춰 있다.
 class Fireflies extends StatefulWidget {
   const Fireflies({super.key});
 
@@ -231,8 +264,8 @@ class _FireflyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rnd = math.Random(5);
     final v = t.value * 2 * math.pi;
-    for (var i = 0; i < 13; i++) {
-      final x = rnd.nextDouble() * size.width, y = (0.12 + rnd.nextDouble() * 0.85) * size.height;
+    for (var i = 0; i < size.height ~/ 44; i++) {
+      final x = rnd.nextDouble() * size.width, y = rnd.nextDouble() * size.height;
       final p = rnd.nextDouble() * 6.28, k = 1 + rnd.nextInt(2);
       final c = Offset(x + 14 * math.sin(v * k + p), y + 9 * math.cos(v * (3 - k) + p));
       final glow = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(v * (k + 2) + p * 3));

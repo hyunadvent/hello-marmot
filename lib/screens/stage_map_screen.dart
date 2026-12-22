@@ -10,7 +10,7 @@ import '../services/save_service.dart';
 import 'game_flow.dart';
 import 'map_scenery.dart';
 
-/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~21을 세로로 이어 올라가는 길.
+/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~40을 세로로 이어 올라가는 길.
 class StageMapScreen extends StatefulWidget {
   const StageMapScreen({super.key});
 
@@ -21,7 +21,7 @@ class StageMapScreen extends StatefulWidget {
 class _StageMapScreenState extends State<StageMapScreen> {
   static const double _rowH = 112;
   static const double _pad = 70;
-  static const double _topPad = 210; // 맨 위 큰 숲이 넉넉히 보이게
+  static const double _topPad = 210; // 맨 위 밤하늘이 넉넉히 보이게
   late final ScrollController _scroll;
   int _cur = 0;
   late final ValueNotifier<MapZone> _zone;
@@ -207,12 +207,21 @@ class _StageMapScreenState extends State<StageMapScreen> {
                                         points: [for (var i = 1; i <= AppConstants.stageCount; i++) center(i)],
                                       ),
                                     ),
-                                    const Positioned(
+                                    // 별빛 언덕이 멀리 있을 때는 반딧불 움직임을 멈춰 둔다.
+                                    Positioned(
                                       left: 0,
                                       right: 0,
                                       top: 60,
-                                      height: 260,
-                                      child: IgnorePointer(child: Fireflies()),
+                                      height: yOf(MapZone.starry.first - 0.5) - 60,
+                                      child: IgnorePointer(
+                                        child: ValueListenableBuilder(
+                                          valueListenable: _zone,
+                                          builder:
+                                              (_, z, child) =>
+                                                  TickerMode(enabled: z.index >= MapZone.honey.index, child: child!),
+                                          child: const Fireflies(),
+                                        ),
+                                      ),
                                     ),
                                     for (var i = 1; i <= AppConstants.stageCount; i++)
                                       Positioned(
@@ -400,6 +409,8 @@ class _StoneState2 extends State<_Stone> {
     MapZone.field => const Color(0xFF7C4E20),
     MapZone.woods => const Color(0xFF6A3F20),
     MapZone.forest => const Color(0xFF34564A),
+    MapZone.honey => const Color(0xFF7A4716),
+    MapZone.starry => const Color(0xFF454A80),
     _ => const Color(0xFF6A5038),
   };
 

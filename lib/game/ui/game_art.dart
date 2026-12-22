@@ -18,12 +18,12 @@ class GameArt {
   static const boardPadding = EdgeInsets.fromLTRB(12, 12, 12, 15);
 
   // 육각형 판(tools/art/hex_tiles.py). 칸 그림은 너비 64 · 높이 74.
-  /// 큰 육각형 나무 쟁반 한 장. 크기 단위는 칸 너비.
-  static const hexBoard = '$_bg/hex_board.png';
-  static const hexBoardSize = Size(5.6, 5.12);
+  /// 큰 육각형 나무 쟁반 한 장([size]는 가장 긴 줄의 칸 수: 5 · 6).
+  static String hexBoard(int size) => '$_bg/hex_board_$size.png';
 
-  /// 쟁반 그림 안에서 칸들의 한가운데.
-  static const hexBoardCenter = Offset(2.8, 2.5);
+  /// 쟁반이 칸들([width]×[height])보다 큰 만큼. 단위는 칸 너비. 아래쪽 두께 때문에 칸들은 조금 위에 놓인다.
+  static Size hexBoardSize(double width, double height) => Size(width + 0.6, height + 0.5013);
+  static const hexBoardLift = 0.06;
   static const hexSand = '$_t/hex_sand.png';
   static const hexSandAlt = '$_t/hex_sand_alt.png';
   static const hexAwake = '$_t/hex_awake.png';
@@ -31,9 +31,8 @@ class GameArt {
   static const hexGlow = '$_t/hex_glow.png';
   static String hexBushAt(int row, int col) => '$_t/hex_bush_${(row * 2 + col) % 3}.png';
 
-  /// 육각형 판에서만 쓰는 그림(그 판에 들어갈 때 미리 읽는다).
+  /// 육각형 판에서만 쓰는 칸 그림(그 판에 들어갈 때 미리 읽는다).
   static const hexAll = [
-    hexBoard,
     '$_t/hex_bush_0.png',
     '$_t/hex_bush_1.png',
     '$_t/hex_bush_2.png',
