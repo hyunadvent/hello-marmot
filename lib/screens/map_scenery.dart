@@ -11,7 +11,7 @@ enum MapZone {
   sprout('새싹', 5, 380, Color(0xFFD6EB9A)),
   field('들판', 8, 380, Color(0xFFF0D184)),
   woods('숲 입구', 11, 1050, Color(0xFF8FB46B)),
-  forest('큰 숲', 20, 330, Color(0xFF568068));
+  forest('큰 숲', 20, 442, Color(0xFF568068));
 
   const MapZone(this.label, this.first, this.groundHeight, this.tint);
 
@@ -53,9 +53,12 @@ enum MapZone {
 /// 자리는 돌이 치우친 반대쪽(넓은 쪽)에 맞춰 골랐다. 위(먼 곳)부터 그려야 앞의 것이 덮는다.
 const List<(double, bool, String, double, double)> _props = [
   // 큰 숲
-  (20.95, false, 'bigtree', 200, -72),
-  (20.80, true, 'bigtree', 214, -66),
-  (20.72, true, 'glowshroom', 42, 62),
+  (21.95, false, 'bigtree', 200, -72),
+  (21.80, true, 'bigtree', 214, -66),
+  (21.72, true, 'glowshroom', 42, 62),
+  (21.05, true, 'fern', 36, 22),
+  (20.95, true, 'glowshroom', 36, 92),
+  (20.62, true, 'bigtree', 176, -84),
   (19.62, true, 'fern', 36, 10),
   (19.55, false, 'glowshroom', 34, 14),
   // 숲 입구(위로 갈수록 나무가 커지고 많아진다)

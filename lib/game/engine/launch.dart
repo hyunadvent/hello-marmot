@@ -31,6 +31,9 @@ class BoardSpec {
   /// 스테이지·튜토리얼은 미리 정해진 판. 무한 모드는 첫 탭 뒤에 만들므로 null.
   final Puzzle? puzzle;
 
+  /// 판의 모양. 무한 모드는 늘 네모 판이다.
+  BoardLayout get layout => puzzle?.layout ?? BoardLayout(cols, rows);
+
   bool get needsGeneration => puzzle == null;
 }
 

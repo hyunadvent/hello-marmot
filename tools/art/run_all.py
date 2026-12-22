@@ -9,6 +9,7 @@ import extra_poses
 import fed_frames
 import fed_marmots
 import game_v2
+import hex_tiles
 import gen_dart
 import hello_frames
 import logo
@@ -20,6 +21,6 @@ import tiles_ui
 import tint_sizes
 
 if __name__ == "__main__":
-    for m in (cut_sheet, marmots_sheet, extra_poses, assemble_marmots, tint_sizes, fed_marmots, fed_frames, hello_frames, tiles_ui, game_v2, map_art, logo, sound, gen_dart, preview):
+    for m in (cut_sheet, marmots_sheet, extra_poses, assemble_marmots, tint_sizes, fed_marmots, fed_frames, hello_frames, tiles_ui, game_v2, hex_tiles, map_art, logo, sound, gen_dart, preview):
         print("==", m.__name__)
         m.main()

@@ -10,7 +10,7 @@ import '../services/save_service.dart';
 import 'game_flow.dart';
 import 'map_scenery.dart';
 
-/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~20을 세로로 이어 올라가는 길.
+/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~21을 세로로 이어 올라가는 길.
 class StageMapScreen extends StatefulWidget {
   const StageMapScreen({super.key});
 

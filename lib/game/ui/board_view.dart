@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
@@ -30,18 +31,20 @@ const EdgeInsets kSlabPadding = GameArt.boardPadding;
 class BoardHandle {
   final GlobalKey gridKey = GlobalKey();
   double cellSize = kMinCellSize;
-  int cols = 1;
+  BoardLayout layout = BoardLayout(1, 1);
 
   /// 칸의 화면(전역) 좌표 사각형. 아직 안 그려졌으면 null.
   Rect? globalRectOf(int cell) {
     final box = gridKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached) return null;
-    final col = cell % cols, row = cell ~/ cols;
-    final a = box.localToGlobal(Offset(col * cellSize, row * cellSize));
-    final b = box.localToGlobal(Offset((col + 1) * cellSize, (row + 1) * cellSize));
-    return Rect.fromPoints(a, b);
+    final r = _cellRect(layout, cell, cellSize);
+    return Rect.fromPoints(box.localToGlobal(r.topLeft), box.localToGlobal(r.bottomRight));
   }
 }
+
+/// 칸을 감싼 사각형(칸들이 놓이는 자리의 왼쪽 위 기준). [cs]는 칸 너비.
+Rect _cellRect(BoardLayout l, int cell, double cs) =>
+    Rect.fromLTWH(l.leftOf(cell) * cs, l.topOf(cell) * cs, cs, l.cellHeight * cs);
 
 /// 잔디밭 판. 칸 그리기 + 깨어난 마멋 남은 턴·힌트·도망 연출 겹.
 class BoardView extends StatefulWidget {
@@ -73,13 +76,19 @@ class _BoardViewState extends State<BoardView> {
     return LayoutBuilder(
       builder: (context, box) {
         // 판은 잘리지 않게 항상 주어진 칸에 통째로 맞춘다(큰 판은 칸이 작아진다).
-        final availW = box.maxWidth - kSlabPadding.horizontal;
-        final availH = box.maxHeight - kSlabPadding.vertical;
-        final fit = min(availW / c.cols, availH / c.rows);
+        final l = c.layout;
+        final double fit;
+        if (l.isHex) {
+          fit = min(box.maxWidth / GameArt.hexBoardSize.width, box.maxHeight / GameArt.hexBoardSize.height);
+        } else {
+          final availW = box.maxWidth - kSlabPadding.horizontal;
+          final availH = box.maxHeight - kSlabPadding.vertical;
+          fit = min(availW / l.width, availH / l.height);
+        }
         final cs = max(1.0, min(fit, kMaxCellSize).floorToDouble());
         widget.handle
           ..cellSize = cs
-          ..cols = c.cols;
+          ..layout = l;
         return Center(
           child: _Board(
             controller: c,
@@ -115,45 +124,62 @@ class _Board extends StatelessWidget {
     final dim = SaveService.instance.settings.dimRemaining;
     final hint = c.hint;
     final start = c.startCell;
+    final l = c.layout;
+    // 틀 전체 크기와, 그 안에서 칸들이 놓이는 자리.
+    final frame = l.isHex ? GameArt.hexBoardSize * cs : kSlabPadding.inflateSize(Size(l.width, l.height) * cs);
+    final grid = Size(l.width, l.height) * cs;
+    final origin =
+        l.isHex
+            ? GameArt.hexBoardCenter * cs - Offset(grid.width / 2, grid.height / 2)
+            : Offset(kSlabPadding.left, kSlabPadding.top);
+    Rect rectOf(int cell) => _cellRect(l, cell, cs);
+    bool leftHalf(int cell) => l.leftOf(cell) + 0.5 < l.width / 2 + 0.01;
     return SizedBox(
-      width: c.cols * cs + kSlabPadding.horizontal,
-      height: c.rows * cs + kSlabPadding.vertical,
+      width: frame.width,
+      height: frame.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: Image.asset(
-              GameArt.boardFrame,
-              centerSlice: GameArt.boardFrameSlice,
-              fit: BoxFit.fill,
-              gaplessPlayback: true,
-            ),
+            child:
+                l.isHex
+                    ? Image.asset(
+                      GameArt.hexBoard,
+                      fit: BoxFit.fill,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.medium,
+                    )
+                    : Image.asset(
+                      GameArt.boardFrame,
+                      centerSlice: GameArt.boardFrameSlice,
+                      fit: BoxFit.fill,
+                      gaplessPlayback: true,
+                    ),
           ),
-          ..._decorations(c.cols * cs + kSlabPadding.horizontal, c.rows * cs + kSlabPadding.vertical),
+          ...(l.isHex ? _hexDecorations(frame.width, frame.height) : _decorations(frame.width, frame.height)),
           Positioned(
-            left: kSlabPadding.left,
-            top: kSlabPadding.top,
-            width: c.cols * cs,
-            height: c.rows * cs,
+            left: origin.dx,
+            top: origin.dy,
+            width: grid.width,
+            height: grid.height,
             child: Stack(
               key: handle.gridKey,
               clipBehavior: Clip.none,
               children: [
                 for (var i = 0; i < c.cellCount; i++)
-                  Positioned(
-                    left: (i % c.cols) * cs,
-                    top: (i ~/ c.cols) * cs,
-                    width: cs,
-                    height: cs,
+                  Positioned.fromRect(
+                    rect: rectOf(i),
                     child: _CellPress(
+                      hex: l.isHex,
                       pressable: c.stateAt(i) == CellState.closed && !c.isFedAt(i),
                       onTap: () => onTap(i),
                       onLongPress: () => onLongPress(i),
                       child: CellTile(
                         key: ValueKey(i),
-                        row: i ~/ c.cols,
-                        col: i % c.cols,
+                        row: l.rowOf(i),
+                        col: l.colOf(i),
                         size: cs,
+                        hex: l.isHex,
                         state: c.stateAt(i),
                         cookies: c.cookiesAt(i),
                         number: c.numberAt(i),
@@ -165,37 +191,42 @@ class _Board extends StatelessWidget {
                         fed: c.isFedAt(i),
                         revealDelay: c.revealOrder[i] ?? 0,
                         sweep: c.sweeping.contains(i),
-                        stepDir: (i % c.cols) < c.cols / 2 ? -1 : 1,
+                        stepDir: leftHalf(i) ? -1 : 1,
                       ),
                     ),
                   ),
                 // 깨어난 마멋 머리 위 남은 턴.
                 for (final e in c.timers.entries)
                   Positioned(
-                    left: (e.key % c.cols) * cs + cs * 0.42,
-                    top: (e.key ~/ c.cols) * cs - cs * 0.42,
+                    left: rectOf(e.key).left + cs * 0.42,
+                    top: rectOf(e.key).top - cs * 0.42,
                     width: cs * 0.7,
                     height: cs * 0.7,
                     child: IgnorePointer(child: _TimerNumber(value: e.value, size: cs)),
                   ),
                 if (hint != null)
-                  Positioned(
-                    left: (hint.cell % c.cols) * cs - cs * 0.1,
-                    top: (hint.cell ~/ c.cols) * cs - cs * 0.1,
-                    width: cs * GameArt.glowRingScale,
-                    height: cs * GameArt.glowRingScale,
-                    child: const IgnorePointer(child: PulseRing()),
+                  Positioned.fromRect(
+                    rect: Rect.fromCenter(
+                      center: rectOf(hint.cell).center,
+                      width: cs * GameArt.glowRingScale,
+                      height: cs * l.cellHeight * GameArt.glowRingScale,
+                    ),
+                    child: IgnorePointer(child: PulseRing(image: l.isHex ? GameArt.hexGlow : GameArt.glowRing)),
                   ),
                 if (c.heartLostCell case final lost?)
-                  Positioned(
+                  Positioned.fromRect(
                     key: ValueKey('heart${c.heartLostSerial}'),
-                    left: (lost % c.cols) * cs,
-                    top: (lost ~/ c.cols) * cs,
-                    width: cs,
-                    height: cs,
+                    rect: rectOf(lost),
                     child: LostHeart(size: cs),
                   ),
-                for (final f in c.flees) _FleeRunner(key: ValueKey('flee${f.id}'), fx: f, cs: cs, cols: c.cols),
+                for (final f in c.flees)
+                  _FleeRunner(
+                    key: ValueKey('flee${f.id}'),
+                    weight: f.weight,
+                    cell: rectOf(f.cell),
+                    right: !leftHalf(f.cell),
+                    boardWidth: grid.width,
+                  ),
               ],
             ),
           ),
@@ -219,6 +250,22 @@ List<Widget> _decorations(double w, double h) {
     Positioned(left: 4, bottom: -48, child: deco(GameArt.decoDandelion, 34)),
     Positioned(left: 34, bottom: -40, child: deco(GameArt.decoDandelion, 24)),
     Positioned(left: w * 0.62, bottom: -46, child: deco(GameArt.decoDandelion, 28)),
+  ];
+}
+
+/// 육각형 판 장식: 비스듬한 네 모서리의 빈 풀밭에 놓는다.
+List<Widget> _hexDecorations(double w, double h) {
+  Widget deco(String a, double height) => IgnorePointer(child: Image.asset(a, height: height, gaplessPlayback: true));
+  return [
+    Positioned(left: w * 0.05, top: h * 0.10, child: deco(GameArt.decoSprout, 38)),
+    Positioned(left: w * 0.14, top: h * 0.03, child: deco(GameArt.decoSprout, 24)),
+    Positioned(right: w * 0.03, top: h * 0.07, child: deco(GameArt.decoMushrooms, 44)),
+    Positioned(left: w * 0.02, bottom: h * 0.16, child: deco(GameArt.decoMushrooms, 26)),
+    Positioned(left: w * 0.08, bottom: h * 0.02, child: deco(GameArt.decoDandelion, 40)),
+    Positioned(left: w * 0.17, bottom: -h * 0.03, child: deco(GameArt.decoDandelion, 28)),
+    Positioned(right: w * 0.04, bottom: h * 0.10, child: deco(GameArt.decoClover, 34)),
+    Positioned(right: w * 0.13, bottom: -h * 0.01, child: deco(GameArt.decoDandelion, 32)),
+    Positioned(left: w * 0.46, bottom: -8, child: deco(GameArt.decoGrass, 16)),
   ];
 }
 
@@ -257,7 +304,11 @@ class CellTile extends StatefulWidget {
     required this.revealDelay,
     this.sweep = false,
     required this.stepDir,
+    this.hex = false,
   });
+
+  /// 육각형 칸(너비 [size], 높이는 그 1.155배). 마멋·쌀과자 그림은 네모 칸과 같은 크기로 가운데에 놓는다.
+  final bool hex;
 
   final int row;
   final int col;
@@ -347,6 +398,18 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  double get _h => widget.hex ? widget.size * BoardLayout.hexAspect : widget.size;
+
+  /// 칸을 꽉 채우는 바닥 그림.
+  Widget _ground(String square, String hex) => Image.asset(
+    widget.hex ? hex : square,
+    width: widget.size,
+    height: _h,
+    fit: BoxFit.fill,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+  );
+
   Widget _img(String path) => Image.asset(
     path,
     width: widget.size,
@@ -356,12 +419,19 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     filterQuality: FilterQuality.medium,
   );
 
+  Widget get _glow => Image.asset(
+    widget.hex ? GameArt.hexGlow : GameArt.glowRing,
+    fit: BoxFit.fill,
+    gaplessPlayback: true,
+  );
+
   /// 촤르르 열리는 한 칸: 덤불이 살짝 돌며 튀어 오르고, 바닥이 통통, 반짝이 하나.
   Widget _sweepPop(double t, Widget floor, Widget bush) {
     final s = widget.size;
     final out = Curves.easeOutCubic.transform((t / 0.75).clamp(0.0, 1.0));
     final side = (widget.row * 3 + widget.col).isEven ? 1.0 : -1.0;
     return Stack(
+      alignment: Alignment.center,
       clipBehavior: Clip.none,
       children: [
         Transform.scale(scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t), child: floor),
@@ -390,14 +460,18 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final closedTile = _img(GameArt.bushAt(widget.row, widget.col));
+    final closedTile = _ground(
+      GameArt.bushAt(widget.row, widget.col),
+      GameArt.hexBushAt(widget.row, widget.col),
+    );
     switch (widget.state) {
       case CellState.closed when widget.fed:
         return Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
             // 잔디 뚜껑 없이 흙구멍만 두고, 쌀과자를 먹은 마멋(배 숫자 = 무게)이 솟아오른다.
-            _img(GameArt.hole),
+            _ground(GameArt.hole, GameArt.hexHole),
             AnimatedBuilder(
               animation: _wake,
               builder: (context, child) {
@@ -442,6 +516,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         );
       case CellState.closed:
         return Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
             closedTile,
@@ -453,13 +528,13 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
             if (_pulse != null)
               Positioned(
                 left: -s * 0.1,
-                top: -s * 0.1,
+                top: -_h * 0.1,
                 width: s * GameArt.glowRingScale,
-                height: s * GameArt.glowRingScale,
+                height: _h * GameArt.glowRingScale,
                 child: IgnorePointer(
                   child: FadeTransition(
                     opacity: Tween(begin: 0.45, end: 1.0).animate(_pulse!),
-                    child: Image.asset(GameArt.glowRing, gaplessPlayback: true),
+                    child: _glow,
                   ),
                 ),
               ),
@@ -474,6 +549,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
             if (widget.sweep && _reveal.value < 1) return _sweepPop(_reveal.value, child!, closedTile);
             final v = Curves.easeOut.transform(_reveal.value);
             return Stack(
+              alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
                 child!,
@@ -483,7 +559,9 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           },
           child: Stack(
             children: [
-              _img(alt ? GameArt.sandAt(1, 0) : GameArt.sand),
+              alt
+                  ? _ground(GameArt.sandAt(1, 0), GameArt.hexSandAlt)
+                  : _ground(GameArt.sand, GameArt.hexSand),
               if (n > 0)
                 Positioned.fill(
                   child: Center(
@@ -509,9 +587,10 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
       case CellState.awake:
         final turnsGone = (MarmotGame.defaultTimerTurns - (widget.timer ?? MarmotGame.defaultTimerTurns)).clamp(0, 3);
         return Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            _img(GameArt.awake),
+            _ground(GameArt.awake, GameArt.hexAwake),
             AnimatedBuilder(
               animation: Listenable.merge([_wake, _hop]),
               builder: (context, child) {
@@ -532,9 +611,10 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         );
       case CellState.calmed:
         return Stack(
+          alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            _img(GameArt.sand),
+            _ground(GameArt.sand, GameArt.hexSand),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 260),
               child:
@@ -559,7 +639,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           ],
         );
       case CellState.fled:
-        return _img(GameArt.hole);
+        return _ground(GameArt.hole, GameArt.hexHole);
     }
   }
 }
@@ -812,8 +892,11 @@ class _TimerNumber extends StatelessWidget {
 
 /// 깜빡이는 노란 테(힌트·튜토리얼 칸 강조).
 class PulseRing extends StatefulWidget {
-  const PulseRing({super.key, this.color = Palette.riceCracker});
+  const PulseRing({super.key, this.color = Palette.riceCracker, this.image = GameArt.glowRing});
   final Color color;
+
+  /// 칸 모양에 맞는 빛 테 그림.
+  final String image;
 
   @override
   State<PulseRing> createState() => _PulseRingState();
@@ -834,7 +917,7 @@ class _PulseRingState extends State<PulseRing> with SingleTickerProviderStateMix
       opacity: Tween(begin: 0.55, end: 1.0).animate(_c),
       child: ScaleTransition(
         scale: Tween(begin: 0.97, end: 1.03).animate(_c),
-        child: Image.asset(GameArt.glowRing, fit: BoxFit.fill, gaplessPlayback: true),
+        child: Image.asset(widget.image, fit: BoxFit.fill, gaplessPlayback: true),
       ),
     );
   }
@@ -842,10 +925,21 @@ class _PulseRingState extends State<PulseRing> with SingleTickerProviderStateMix
 
 /// 도망: 마멋이 가까운 판 가장자리 쪽으로 달려 나간다.
 class _FleeRunner extends StatefulWidget {
-  const _FleeRunner({super.key, required this.fx, required this.cs, required this.cols});
-  final FleeFx fx;
-  final double cs;
-  final int cols;
+  const _FleeRunner({
+    super.key,
+    required this.weight,
+    required this.cell,
+    required this.right,
+    required this.boardWidth,
+  });
+  final int weight;
+
+  /// 떠나는 칸의 자리.
+  final Rect cell;
+
+  /// 오른쪽으로 달리는지.
+  final bool right;
+  final double boardWidth;
 
   @override
   State<_FleeRunner> createState() => _FleeRunnerState();
@@ -862,16 +956,14 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
-    final cs = widget.cs;
-    final col = widget.fx.cell % widget.cols;
-    final row = widget.fx.cell ~/ widget.cols;
-    final right = col >= widget.cols / 2;
-    final distance = (right ? (widget.cols - col) : (col + 1)) * cs + cs;
+    final cell = widget.cell, right = widget.right;
+    final cs = cell.width;
+    final distance = (right ? widget.boardWidth - cell.left : cell.right) + cs;
     final h = cs * 0.95;
     final w = h * ArtAssets.marmotAspect(MarmotPose.fleeing);
     return Positioned(
-      left: col * cs + (cs - w) / 2,
-      top: row * cs + cs - h,
+      left: cell.left + (cs - w) / 2,
+      top: cell.center.dy + cs / 2 - h,
       width: w,
       height: h,
       child: IgnorePointer(
@@ -890,7 +982,7 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
           },
           child: Transform.flip(
             flipX: !right,
-            child: MarmotSprite(size: _sizeOf(widget.fx.weight), pose: MarmotPose.fleeing, height: h),
+            child: MarmotSprite(size: _sizeOf(widget.weight), pose: MarmotPose.fleeing, height: h),
           ),
         ),
       ),
@@ -901,7 +993,16 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
 /// 칸 하나의 누르기: 짧게 톡 → [onTap], [kCellLongPress] 이상 → [onLongPress].
 /// 그 사이(길게 누르려다 일찍 뗀 경우)는 아무것도 하지 않는다.
 class _CellPress extends StatefulWidget {
-  const _CellPress({required this.onTap, required this.onLongPress, required this.child, this.pressable = true});
+  const _CellPress({
+    required this.onTap,
+    required this.onLongPress,
+    required this.child,
+    this.pressable = true,
+    this.hex = false,
+  });
+
+  /// 육각형 칸이면 육각형 안쪽만 누를 수 있다(감싼 사각형의 귀퉁이는 이웃 칸 자리와 겹친다).
+  final bool hex;
 
   /// 누르는 동안 칸이 살짝 눌려 보일지(닫힌 칸만).
   final bool pressable;
@@ -932,7 +1033,7 @@ class _CellPressState extends State<_CellPress> {
 
   @override
   Widget build(BuildContext context) {
-    return RawGestureDetector(
+    final press = RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: {
         TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
@@ -964,5 +1065,24 @@ class _CellPressState extends State<_CellPress> {
         ),
       ),
     );
+    return widget.hex ? _HexHitArea(child: press) : press;
+  }
+}
+
+/// 감싼 사각형 안에서 꼭짓점이 위로 선 육각형 부분만 눌리게 한다.
+class _HexHitArea extends SingleChildRenderObjectWidget {
+  const _HexHitArea({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHexHitArea();
+}
+
+class _RenderHexHitArea extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    // 가운데에서 벗어난 정도(0~1). 옆변은 dx = 1, 비스듬한 변은 dy = 1 − dx / 2.
+    final dx = (position.dx / size.width * 2 - 1).abs(), dy = (position.dy / size.height * 2 - 1).abs();
+    if (dx > 1 || dy > 1 - dx / 2) return false;
+    return super.hitTest(result, position: position);
   }
 }

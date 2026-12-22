@@ -1,30 +1,118 @@
 /// 판의 모양(열·행·이웃)과 정답 판(마멋 무게 배치) 모델. 순수 Dart.
 library;
 
+import 'dart:math';
+
 /// 칸 하나의 종류. 지금은 풀 칸만 쓰고, 이야기 모드의 돌 칸 등은 나중에 추가한다.
 /// 돌 칸은 열리지 않고 마멋도 없으며 숫자 계산에서 빠진다(확장용 자리).
 enum CellKind { grass, stone }
 
-/// 열×행 판의 모양. 칸 번호는 `row * cols + col`.
+/// 판의 모양. 칸 번호는 위 행부터, 행 안에서는 왼쪽부터 차례로 붙는다.
+///
+/// - 네모 판 `BoardLayout(cols, rows)`: 칸 번호는 `row * cols + col`, 이웃 8칸.
+/// - 육각형 판 `BoardLayout.hex(radius)`: 꼭짓점이 위로 선 육각형 칸이 가운데 칸에서 [radius]칸씩 뻗어
+///   다시 큰 육각형을 이룬다(2면 행마다 3·4·5·4·3칸, 모두 19칸, 대각선 5칸). 이웃 6칸.
 class BoardLayout {
   BoardLayout(this.cols, this.rows)
-      : assert(cols > 0 && rows > 0),
-        neighbors = _buildNeighbors(cols, rows);
+    : assert(cols > 0 && rows > 0),
+      hexRadius = 0,
+      _rowStart = [for (var r = 0; r <= rows; r++) r * cols],
+      neighbors = _buildNeighbors(cols, rows);
 
+  BoardLayout.hex(int radius)
+    : assert(radius > 0),
+      hexRadius = radius,
+      cols = radius * 2 + 1,
+      rows = radius * 2 + 1,
+      _rowStart = _hexRowStart(radius),
+      neighbors = _buildHexNeighbors(radius);
+
+  /// 가장 긴 행의 칸 수.
   final int cols;
   final int rows;
 
-  /// 칸마다 주변 8칸(판 밖 제외) 번호 목록.
+  /// 육각형 판의 반지름(가운데 칸 빼고 한쪽으로 뻗은 칸 수). 네모 판은 0.
+  final int hexRadius;
+  bool get isHex => hexRadius > 0;
+
+  /// 행마다 첫 칸 번호(끝에 전체 칸 수가 하나 더 있다).
+  final List<int> _rowStart;
+
+  /// 칸마다 주변 칸(네모 8 · 육각형 6, 판 밖 제외) 번호 목록.
   final List<List<int>> neighbors;
 
-  int get length => cols * rows;
-  int index(int col, int row) => row * cols + col;
-  int colOf(int cell) => cell % cols;
-  int rowOf(int cell) => cell ~/ cols;
-  bool contains(int col, int row) => col >= 0 && row >= 0 && col < cols && row < rows;
+  int get length => _rowStart.last;
+  int rowLength(int row) => _rowStart[row + 1] - _rowStart[row];
 
-  /// 칸과 주변 8칸(시작 칸 안전 구역).
+  /// [col]은 그 행의 왼쪽부터 센 순서(육각형 판은 행마다 길이가 다르다).
+  int index(int col, int row) => _rowStart[row] + col;
+  int colOf(int cell) => cell - _rowStart[rowOf(cell)];
+  int rowOf(int cell) {
+    if (!isHex) return cell ~/ cols;
+    var r = 0;
+    while (_rowStart[r + 1] <= cell) {
+      r++;
+    }
+    return r;
+  }
+
+  bool contains(int col, int row) => col >= 0 && row >= 0 && row < rows && col < rowLength(row);
+
+  // ---- 화면 자리(칸 너비 = 1) ----
+
+  /// 꼭짓점이 위로 선 육각형의 높이 ÷ 너비.
+  static final double hexAspect = 2 / sqrt(3);
+  static final double _hexRowStep = sqrt(3) / 2;
+
+  /// 칸 하나의 높이.
+  double get cellHeight => isHex ? hexAspect : 1;
+
+  /// 판 전체의 너비와 높이.
+  double get width => cols.toDouble();
+  double get height => isHex ? (rows - 1) * _hexRowStep + hexAspect : rows.toDouble();
+
+  /// 칸을 감싼 사각형의 왼쪽 위.
+  double leftOf(int cell) {
+    final row = rowOf(cell);
+    return colOf(cell) + (cols - rowLength(row)) / 2;
+  }
+
+  double topOf(int cell) => rowOf(cell) * (isHex ? _hexRowStep : 1);
+
+  /// 두 칸 중심 사이의 거리.
+  double distance(int a, int b) {
+    final dx = leftOf(a) - leftOf(b), dy = topOf(a) - topOf(b);
+    return sqrt(dx * dx + dy * dy);
+  }
+
+  /// 칸과 주변 칸(시작 칸 안전 구역).
   Set<int> zoneAround(int cell) => {cell, ...neighbors[cell]};
+
+  static List<int> _hexRowStart(int radius) {
+    final out = [0];
+    for (var r = -radius; r <= radius; r++) {
+      out.add(out.last + radius * 2 + 1 - r.abs());
+    }
+    return out;
+  }
+
+  static List<List<int>> _buildHexNeighbors(int radius) {
+    // 축 좌표 (q, r): r은 가운데 행이 0, q는 오른쪽으로 1씩. 여섯 방향이 이웃이다.
+    final index = <(int, int), int>{};
+    for (var r = -radius; r <= radius; r++) {
+      for (var q = max(-radius, -radius - r); q <= min(radius, radius - r); q++) {
+        index[(q, r)] = index.length;
+      }
+    }
+    const dirs = [(0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1)];
+    return List.unmodifiable([
+      for (final (q, r) in index.keys)
+        List<int>.unmodifiable([
+          for (final (dq, dr) in dirs)
+            if (index[(q + dq, r + dr)] case final n?) n,
+        ]),
+    ]);
+  }
 
   static List<List<int>> _buildNeighbors(int cols, int rows) {
     final out = <List<int>>[];
@@ -81,17 +169,20 @@ class Puzzle {
   }
 
   /// 행 문자열 목록으로 만든다. 예: `['0010', '0200']`. 열 수는 첫 행 길이.
+  /// [hex]면 육각형 판: 예 `['001', '0000', '01000', '0000', '100']`.
   factory Puzzle.fromRows(
     List<String> rows, {
     required int startCol,
     required int startRow,
     int parSeconds = 0,
     String name = '',
+    bool hex = false,
   }) {
-    final layout = BoardLayout(rows.first.length, rows.length);
+    final layout = hex ? BoardLayout.hex(rows.length ~/ 2) : BoardLayout(rows.first.length, rows.length);
+    if (rows.length != layout.rows) throw ArgumentError('행 수가 맞지 않습니다: ${rows.length}');
     final weights = <int>[];
-    for (final row in rows) {
-      if (row.length != layout.cols) throw ArgumentError('행 길이가 서로 다릅니다: $row');
+    for (final (r, row) in rows.indexed) {
+      if (row.length != layout.rowLength(r)) throw ArgumentError('행 길이가 맞지 않습니다: $row');
       for (final ch in row.split('')) {
         weights.add(int.parse(ch));
       }
@@ -121,7 +212,7 @@ class Puzzle {
 
   bool isMarmot(int cell) => weights[cell] > 0;
 
-  /// 칸 주변 8칸 마멋 무게 합(킁킁 숫자).
+  /// 칸 주변(네모 8칸 · 육각형 6칸) 마멋 무게 합(킁킁 숫자).
   int sniff(int cell) {
     var s = 0;
     for (final n in layout.neighbors[cell]) {
@@ -142,14 +233,13 @@ class Puzzle {
     return Composition(s, m, l);
   }
 
-  /// 시작 칸과 주변 8칸에 마멋이 없는지.
+  /// 시작 칸과 주변 칸에 마멋이 없는지.
   bool get startZoneSafe => layout.zoneAround(start).every((c) => weights[c] == 0);
 
   /// 행 문자열 목록(데이터 저장·디버그용).
   List<String> toRows() => [
-        for (var r = 0; r < rows; r++)
-          weights.sublist(r * cols, (r + 1) * cols).join(),
-      ];
+    for (var r = 0; r < rows; r++) weights.sublist(layout.index(0, r), layout.index(0, r) + layout.rowLength(r)).join(),
+  ];
 
   @override
   String toString() => toRows().join('\n');

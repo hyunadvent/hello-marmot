@@ -15,10 +15,27 @@ class StageSpec {
     this.large,
     this.parSeconds, [
     this.label = '',
-  ]);
+  ]) : hexRadius = 0;
+
+  /// 육각형 판. 가운데 칸에서 [hexRadius]칸씩 뻗는다(2면 19칸, 대각선 5칸).
+  const StageSpec.hex(
+    this.stage,
+    this.hexRadius,
+    this.small,
+    this.medium,
+    this.large,
+    this.parSeconds, [
+    this.label = '',
+  ]) : cols = hexRadius * 2 + 1,
+       rows = hexRadius * 2 + 1;
+
   final int stage;
   final int cols;
   final int rows;
+
+  /// 육각형 판의 반지름. 네모 판은 0.
+  final int hexRadius;
+  bool get isHex => hexRadius > 0;
   final int small;
   final int medium;
   final int large;
@@ -31,10 +48,11 @@ class StageSpec {
   int get marmots => small + medium + large;
 }
 
-/// 풀밭 지역 20판. 난이도는 차근차근 오른다.
+/// 풀밭 지역 네모 판 20개와 첫 육각형 판. 난이도는 차근차근 오른다.
 /// - 1~10: 작은 마멋(무게 1)만. 판은 1~4 6×6, 5~7 7×7, 8~10 8×8.
 /// - 11~20: 8×8에 중간 마멋(무게 2)이 딱 한 마리, 나머지는 작은 마멋. 큰 마멋은 스테이지에 안 나온다.
 /// - 같은 크기 안에서는 마멋을 한 마리씩 늘리고, 생성 스크립트가 뒤 판일수록 더 깊은 추리가 필요한 판을 고른다.
+/// - 21: 처음 나오는 육각형 판(19칸). 새 모양에 익숙해지도록 작은 마멋만 나온다.
 const List<StageSpec> stageSpecs = [
   // 단계, 가로, 세로, 작은, 중간, 큰, 기준 시간(초), 이름
   StageSpec(1, 6, 6, 3, 0, 0, 60),
@@ -57,9 +75,13 @@ const List<StageSpec> stageSpecs = [
   StageSpec(18, 8, 8, 11, 1, 0, 195),
   StageSpec(19, 8, 8, 12, 1, 0, 200),
   StageSpec(20, 8, 8, 12, 1, 0, 210, '큰 숲'),
+  StageSpec.hex(21, 2, 5, 0, 0, 90),
 ];
 
 int get stageCount => stageSpecs.length;
+
+/// 육각형 판이 처음 나오는 스테이지인지(소개 팝업용).
+bool isFirstHexStage(int stage) => stageSpecs.indexWhere((s) => s.isHex) == stage - 1;
 
 /// 그 스테이지에서 처음 나오는 덩치(1 작은 · 2 중간 · 3 큰의 무게로). 없으면 null.
 int? newWeightAt(int stage) {
@@ -73,15 +95,18 @@ int? newWeightAt(int stage) {
 
 /// 미리 생성해 저장한 판 한 개(생성 파일 `stage_data.dart`가 이 모양으로 담는다).
 class StoredBoard {
-  const StoredBoard(this.id, this.rows, this.startCol, this.startRow, this.parSeconds);
+  const StoredBoard(this.id, this.rows, this.startCol, this.startRow, this.parSeconds, {this.hex = false});
   final int id;
   final List<String> rows;
   final int startCol;
   final int startRow;
   final int parSeconds;
 
+  /// 육각형 판(행 길이가 가운데로 갈수록 길어진다).
+  final bool hex;
+
   Puzzle toPuzzle(String name) =>
-      Puzzle.fromRows(rows, startCol: startCol, startRow: startRow, parSeconds: parSeconds, name: name);
+      Puzzle.fromRows(rows, startCol: startCol, startRow: startRow, parSeconds: parSeconds, name: name, hex: hex);
 }
 
 /// 스테이지 판(1부터). 없는 번호면 [RangeError].

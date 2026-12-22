@@ -24,6 +24,7 @@ class GenerateRequest {
     this.name = '',
     this.maxRestarts = 400,
     this.maxRepairs = 120,
+    this.hexRadius = 0,
   });
 
   final int cols;
@@ -42,6 +43,9 @@ class GenerateRequest {
 
   /// 한 번 놓은 판을 고쳐 보는 최대 횟수.
   final int maxRepairs;
+
+  /// 0보다 크면 이 반지름의 육각형 판([cols]·[rows]는 쓰지 않음).
+  final int hexRadius;
 }
 
 /// 생성 결과와 통계.
@@ -55,7 +59,7 @@ class GenerateResult {
 
 /// 조건에 맞고 검사기를 통과하는 판을 만든다. 끝내 못 만들면 [StateError].
 GenerateResult generatePuzzle(GenerateRequest req) {
-  final layout = BoardLayout(req.cols, req.rows);
+  final layout = req.hexRadius > 0 ? BoardLayout.hex(req.hexRadius) : BoardLayout(req.cols, req.rows);
   final start = layout.index(req.startCol, req.startRow);
   final safe = layout.zoneAround(start);
   final rnd = Random(req.seed);

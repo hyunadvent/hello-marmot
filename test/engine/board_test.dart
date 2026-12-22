@@ -31,4 +31,45 @@ void main() {
     expect(() => Puzzle.fromRows(['00', '000'], startCol: 0, startRow: 0), throwsArgumentError);
     expect(() => Puzzle.fromRows(['04'], startCol: 0, startRow: 0), throwsArgumentError);
   });
+
+  group('육각형 판', () {
+    final l = BoardLayout.hex(2);
+
+    test('칸 번호와 자리가 서로 맞는다', () {
+      expect(l.length, 19);
+      for (var i = 0; i < l.length; i++) {
+        expect(l.index(l.colOf(i), l.rowOf(i)), i);
+      }
+      expect([l.contains(2, 0), l.contains(3, 0), l.contains(4, 2)], [true, false, true]);
+      expect([l.leftOf(0), l.leftOf(3), l.leftOf(7), l.topOf(0)], [1, 0.5, 0, 0]);
+    });
+
+    test('이웃은 화면에서 맞닿은 칸과 정확히 같다(거리 1, 안쪽 6개)', () {
+      for (var a = 0; a < l.length; a++) {
+        expect(l.neighbors[a].toSet(), {
+          for (var b = 0; b < l.length; b++)
+            if (a != b && (l.distance(a, b) - 1).abs() < 1e-9) b,
+        }, reason: '칸 $a');
+      }
+      expect(l.neighbors[9].length, 6);
+      expect(l.neighbors[0].length, 3); // 큰 육각형의 꼭짓점
+      expect(l.neighbors[1].length, 4); // 변
+    });
+
+    test('가운데를 지나는 세 방향이 모두 5칸이고, 큰 모양도 육각형이다', () {
+      // 큰 육각형의 꼭짓점 여섯 칸은 가운데에서 모두 같은 거리다.
+      for (final corner in [0, 2, 7, 11, 16, 18]) {
+        expect(l.distance(9, corner), closeTo(2, 1e-9));
+      }
+    });
+
+    test('행 문자열로 만들고 되돌린다', () {
+      const rows = ['101', '1000', '00001', '1000', '000'];
+      final p = Puzzle.fromRows(rows, startCol: 2, startRow: 2, hex: true);
+      expect(p.toRows(), rows);
+      expect(p.start, 9);
+      expect(p.sniff(4), 2 + 0); // 위의 0·1번 칸, 옆 3번 칸 가운데 마멋 둘
+      expect(() => Puzzle.fromRows(['11', '1000', '00001', '1000', '000'], startCol: 2, startRow: 2, hex: true), throwsArgumentError);
+    });
+  });
 }

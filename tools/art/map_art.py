@@ -25,7 +25,7 @@ from vec import Canvas, catmull, clover, ellipse_pts, grass_tuft
 
 OL = (98, 64, 42)
 ZONES = ("meadow", "sprout", "field", "woods", "forest")
-GROUND_H = {"meadow": 500, "sprout": 380, "field": 380, "woods": 1050, "forest": 330}
+GROUND_H = {"meadow": 500, "sprout": 380, "field": 380, "woods": 1050, "forest": 442}
 EDGE = 34  # 땅 그림 위쪽에서 풀잎 가장자리까지(화면에서 윗구역과 겹치는 높이)
 
 # 구역 색: 어두운 땅, 밝은 땅, 잔디 획, 짙은 획

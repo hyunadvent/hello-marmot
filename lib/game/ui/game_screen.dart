@@ -62,7 +62,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     AudioService.instance.playBgm();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _precache();
-      _introduceNewMarmot();
+      _introduce();
     });
   }
 
@@ -73,19 +73,26 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_c.started && !_c.paused && _c.status == GameStatus.playing) _pause();
   }
 
-  /// 새 덩치가 처음 나오는 판(스테이지 11 중간 마멋)이면 소개 팝업을 띄운다.
-  Future<void> _introduceNewMarmot() async {
+  /// 새 덩치(스테이지 11 중간 마멋)나 새 판 모양(스테이지 21 육각형)이 처음 나오면 소개 팝업을 띄운다.
+  Future<void> _introduce() async {
     final l = launch;
     if (l is! StageLaunch || !mounted) return;
     final w = newWeightAt(l.stage);
-    if (w == null) return;
+    final hex = isFirstHexStage(l.stage);
+    if (w == null && !hex) return;
     _c.pauseClock();
-    await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
+    if (hex) await showHexIntroPopup(context);
+    if (w != null && mounted) await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
     if (mounted) _c.resumeClock();
   }
 
   void _precache() {
     if (!mounted) return;
+    if (_c.layout.isHex) {
+      for (final p in GameArt.hexAll) {
+        precacheImage(AssetImage(p), context).catchError((_) {});
+      }
+    }
     for (final p in [...ArtAssets.all, ...GameArt.all]) {
       if (p.contains('/peek_') || p.contains('_fleeing') || p.contains('_sleeping') || GameArt.all.contains(p)) {
         precacheImage(AssetImage(p), context).catchError((_) {});
@@ -237,8 +244,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// 힌트가 판 아래쪽 칸을 가리키면 안내 줄을 위에 띄운다.
   bool get _messageOnTop {
     final h = _c.hint;
-    if (h == null || _c.rows <= 0) return false;
-    return h.cell ~/ _c.cols >= _c.rows / 2;
+    if (h == null) return false;
+    final l = _c.layout;
+    return l.topOf(h.cell) + l.cellHeight / 2 >= l.height / 2;
   }
 
   bool get _tutorialTakesTap {
@@ -323,7 +331,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                   Positioned(
                                     left: 0,
                                     right: 0,
-                                    height: 72,
+                                    height: 92, // 세 줄짜리 힌트까지
                                     top: _messageOnTop ? 0 : null,
                                     bottom: _messageOnTop ? null : 0,
                                     child: IgnorePointer(child: _MessageStrip(controller: _c)),
@@ -367,6 +375,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                         anchor: r,
                         area: box.biggest,
                         current: _c.cookiesAt(cell),
+                        glow: _c.layout.isHex ? GameArt.hexGlow : GameArt.glowRing,
                         enabled: {
                           for (var n = 1; n <= 3; n++)
                             if (_c.canPlaceCount(n)) n,

@@ -5,10 +5,10 @@ import 'package:hello_marmot/game/engine/stage_data.dart';
 import 'package:hello_marmot/game/game_contract.dart';
 
 void main() {
-  group('스테이지 1~20 데이터', () {
-    test('20판이 계획서 표와 같다', () {
-      expect(storedStages.length, 20);
-      expect(stageCount, 20);
+  group('스테이지 1~21 데이터', () {
+    test('21판이 계획서 표와 같다', () {
+      expect(storedStages.length, 21);
+      expect(stageCount, 21);
       expect(AppConstants.stageCount, stageCount);
       for (final s in stageSpecs) {
         final p = stagePuzzle(s.stage);
@@ -21,7 +21,7 @@ void main() {
       }
     });
 
-    for (var stage = 1; stage <= 20; stage++) {
+    for (var stage = 1; stage <= 21; stage++) {
       test('스테이지 $stage는 찍기 없이 풀린다', () {
         final r = solvePuzzle(stagePuzzle(stage));
         expect(r.solved, isTrue);
@@ -32,13 +32,14 @@ void main() {
 
     test('없는 스테이지는 RangeError', () {
       expect(() => stagePuzzle(0), throwsRangeError);
-      expect(() => stagePuzzle(21), throwsRangeError);
+      expect(() => stagePuzzle(22), throwsRangeError);
     });
 
     test('난이도가 차근차근 오른다: 판 크기·총무게·추리 단계가 줄지 않는다', () {
       var prevSteps = 0;
       for (var i = 0; i < stageSpecs.length; i++) {
         final b = stageSpecs[i];
+        if (b.isHex) continue; // 육각형 판은 새 모양이라 다시 쉽게 시작한다.
         final steps = solvePuzzle(stagePuzzle(b.stage)).steps;
         if (i > 0) {
           final a = stageSpecs[i - 1];
@@ -61,15 +62,29 @@ void main() {
       for (final s in stageSpecs) {
         final why = '스테이지 ${s.stage}';
         expect(s.large, 0, reason: why);
+        if (s.isHex) continue;
         expect(s.medium, s.stage <= 10 ? 0 : 1, reason: why);
         final size = s.stage <= 4 ? 6 : s.stage <= 7 ? 7 : 8;
         expect([s.cols, s.rows], [size, size], reason: why);
       }
-      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [for (var i = 1; i <= 20; i++) i == 11 ? 2 : null]);
+      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [for (var i = 1; i <= stageCount; i++) i == 11 ? 2 : null]);
       for (final t in tutorialDefs) {
         final c = t.toPuzzle().composition;
         expect([c.medium, c.large], [0, 0], reason: '튜토리얼 ${t.step}');
       }
+    });
+  });
+
+  group('육각형 판(스테이지 21)', () {
+    test('19칸이 3·4·5·4·3으로 놓이고, 가운데가 시작 칸이고, 작은 마멋만 나온다', () {
+      final p = stagePuzzle(21), l = p.layout;
+      expect(l.isHex, isTrue);
+      expect([for (var r = 0; r < l.rows; r++) l.rowLength(r)], [3, 4, 5, 4, 3]);
+      expect(p.start, l.length ~/ 2);
+      expect([p.composition.medium, p.composition.large], [0, 0]);
+      expect(solvePuzzle(p).hardestTier.index, lessThanOrEqualTo(DeductionTier.chain.index));
+      expect(isFirstHexStage(21), isTrue);
+      expect([for (var i = 1; i <= 20; i++) isFirstHexStage(i)], everyElement(isFalse));
     });
   });
 

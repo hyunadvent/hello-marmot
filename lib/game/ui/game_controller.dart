@@ -58,9 +58,10 @@ class GameController extends ChangeNotifier {
 
   int get cols => spec.cols;
   int get rows => spec.rows;
-  int get cellCount => cols * rows;
-  BoardLayout get layout => _game?.layout ?? _layout;
-  late final BoardLayout _layout = BoardLayout(cols, rows);
+  int get cellCount => layout.length;
+
+  /// 판의 모양(네모 · 육각형).
+  late final BoardLayout layout = spec.layout;
 
   // ---- 보기 상태 (연출 중에는 엔진보다 조금 늦게 따라간다) ----
   late List<CellState> _vState;
@@ -552,11 +553,10 @@ class GameController extends ChangeNotifier {
 
   /// 남은 빈 칸을 [from](마지막 마멋)에서 가까운 칸부터 물결처럼 연다.
   Future<void> _sweepRest(List<int> cells, int from) async {
-    final ox = from < 0 ? (cols - 1) / 2 : from % cols, oy = from < 0 ? (rows - 1) / 2 : from ~/ cols;
+    final origin = from < 0 ? cellCount ~/ 2 : from;
     final waves = SplayTreeMap<int, List<int>>();
     for (final c in cells) {
-      final dx = c % cols - ox, dy = c ~/ cols - oy;
-      (waves[sqrt(dx * dx + dy * dy).round()] ??= []).add(c);
+      (waves[layout.distance(c, origin).round()] ??= []).add(c);
     }
     final step = (900 ~/ waves.length).clamp(55, 110);
     final haptic = HapticService.instance;

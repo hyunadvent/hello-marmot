@@ -5,6 +5,7 @@ import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../services/audio_service.dart';
 import '../engine/engine.dart';
+import 'game_art.dart';
 import 'hud.dart';
 
 const _jua = TextStyle(fontFamily: 'Jua');
@@ -406,4 +407,73 @@ Future<void> showNewMarmotPopup(BuildContext context, MarmotSize size) async {
           _juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx))),
         ],
   );
+}
+
+/// 육각형 판 소개(처음 나오는 스테이지에서). 가운데 숫자와 둘레 6칸을 그림으로 보여 준다.
+Future<void> showHexIntroPopup(BuildContext context) => showMarmotPopup<void>(
+  context,
+  title: '육각형 판 등장!',
+  child: _juaWrap(
+    Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _HexExample(cell: 56),
+        const SizedBox(height: 10),
+        _Inset(
+          child: Text(
+            '이제 칸이 육각형이에요.\n숫자는 맞닿은 6칸에 숨은\n마멋 무게를 모두 더한 값이에요.',
+            textAlign: TextAlign.center,
+            style: _jua.copyWith(fontSize: 16, color: Wood.text, height: 1.35),
+          ),
+        ),
+      ],
+    ),
+  ),
+  actions:
+      (ctx) => [
+        _juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx))),
+      ],
+);
+
+/// 가운데 숫자 2, 둘레 6칸 중 두 칸에 마멋이 있는 작은 보기.
+class _HexExample extends StatelessWidget {
+  const _HexExample({required this.cell});
+  final double cell;
+
+  static final _layout = BoardLayout.hex(1);
+  static const _marmots = {1, 5};
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _layout, h = cell * l.cellHeight;
+    Widget tile(String a) => Image.asset(a, width: cell, height: h, fit: BoxFit.fill);
+    return SizedBox(
+      width: l.width * cell,
+      height: l.height * cell,
+      child: Stack(
+        children: [
+          for (var i = 0; i < l.length; i++)
+            Positioned(
+              left: l.leftOf(i) * cell,
+              top: l.topOf(i) * cell,
+              width: cell,
+              height: h,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (i == l.length ~/ 2) ...[
+                    tile(GameArt.hexSand),
+                    Text('2', style: _jua.copyWith(fontSize: cell * 0.6, height: 1, color: const Color(0xFF7A3F1E))),
+                  ] else if (_marmots.contains(i)) ...[
+                    tile(GameArt.hexHole),
+                    Image.asset(ArtAssets.fedFrame(MarmotSize.small, 'idle0'), width: cell, height: cell),
+                  ] else
+                    tile(GameArt.hexBushAt(l.rowOf(i), l.colOf(i))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

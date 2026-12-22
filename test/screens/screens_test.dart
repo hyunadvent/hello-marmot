@@ -84,9 +84,9 @@ void main() {
   });
 
   test('지도 구역: 표지판이 서는 돌부터 구역이 바뀌고, 엔진의 이름표와 같다', () {
-    expect([for (final i in [1, 4, 5, 7, 8, 10, 11, 19, 20]) MapZone.of(i)], [
+    expect([for (final i in [1, 4, 5, 7, 8, 10, 11, 19, 20, 21]) MapZone.of(i)], [
       MapZone.meadow, MapZone.meadow, MapZone.sprout, MapZone.sprout, MapZone.field,
-      MapZone.field, MapZone.woods, MapZone.woods, MapZone.forest, //
+      MapZone.field, MapZone.woods, MapZone.woods, MapZone.forest, MapZone.forest, //
     ]);
     for (final s in stageSpecs.where((s) => s.label.isNotEmpty)) {
       expect((MapZone.of(s.stage).label, MapZone.of(s.stage).first), (s.label, s.stage));

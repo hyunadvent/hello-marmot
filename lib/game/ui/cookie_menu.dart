@@ -13,6 +13,7 @@ class CookieMenu extends StatelessWidget {
     required this.onPick,
     required this.onClose,
     this.enabled = const {1, 2, 3},
+    this.glow = GameArt.glowRing,
   });
 
   final Rect anchor;
@@ -23,6 +24,9 @@ class CookieMenu extends StatelessWidget {
 
   /// 고를 수 있는 쌀과자 수(그 판에 있는 덩치의 무게). 나머지는 흐리게, 누를 수 없다.
   final Set<int> enabled;
+
+  /// 고른 칸을 두르는 빛 테 그림(칸 모양에 맞춤).
+  final String glow;
 
   static const double itemSize = 56;
   static const double width = itemSize * 3 + 8 * 2 + 40;
@@ -44,7 +48,7 @@ class CookieMenu extends StatelessWidget {
           top: anchor.top - anchor.height * 0.1,
           width: anchor.width * GameArt.glowRingScale,
           height: anchor.height * GameArt.glowRingScale,
-          child: IgnorePointer(child: Image.asset(GameArt.glowRing, fit: BoxFit.fill)),
+          child: IgnorePointer(child: Image.asset(glow, fit: BoxFit.fill)),
         ),
         Positioned(
           left: left,
