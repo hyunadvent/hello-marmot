@@ -35,29 +35,37 @@ void main() {
       expect(() => stagePuzzle(21), throwsRangeError);
     });
 
-    test('난이도가 천천히 오른다: 판·마멋·총무게가 줄지 않고, 한 판에 조금씩만 는다', () {
-      for (var i = 1; i < stageSpecs.length; i++) {
-        final a = stageSpecs[i - 1], b = stageSpecs[i];
-        final wa = a.small + a.medium * 2 + a.large * 3, wb = b.small + b.medium * 2 + b.large * 3;
-        final why = '스테이지 ${a.stage} → ${b.stage}';
-        expect(b.cols * b.rows, greaterThanOrEqualTo(a.cols * a.rows), reason: why);
-        expect(wb, greaterThanOrEqualTo(wa), reason: why);
-        expect(wb - wa, lessThanOrEqualTo(5), reason: why);
-        expect(b.marmots - a.marmots, inInclusiveRange(0, 3), reason: why);
-        expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
+    test('난이도가 차근차근 오른다: 판 크기·총무게·추리 단계가 줄지 않는다', () {
+      var prevSteps = 0;
+      for (var i = 0; i < stageSpecs.length; i++) {
+        final b = stageSpecs[i];
+        final steps = solvePuzzle(stagePuzzle(b.stage)).steps;
+        if (i > 0) {
+          final a = stageSpecs[i - 1];
+          final wa = a.small + a.medium * 2, wb = b.small + b.medium * 2;
+          final why = '스테이지 ${a.stage} → ${b.stage}';
+          expect(b.cols * b.rows, greaterThanOrEqualTo(a.cols * a.rows), reason: why);
+          expect(wb - wa, inInclusiveRange(0, 1), reason: why);
+          expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
+          // 판 크기나 덩치가 처음 바뀌는 판에서는 한숨 돌리게 단계 수가 조금 줄 수 있다.
+          final fresh = a.cols != b.cols || a.medium != b.medium;
+          if (!fresh) expect(steps, greaterThanOrEqualTo(prevSteps), reason: why);
+        }
+        prevSteps = steps;
       }
     });
   });
 
   group('덩치 등장 시점', () {
-    test('1~3단계는 작은 마멋만, 4단계에 중간, 9단계에 큰 마멋이 처음 나온다', () {
+    test('1~10단계는 작은 마멋만, 11~20단계는 8×8에 중간 마멋이 딱 한 마리, 큰 마멋은 없다', () {
       for (final s in stageSpecs) {
-        if (s.stage <= 3) expect([s.medium, s.large], [0, 0], reason: '스테이지 ${s.stage}');
-        if (s.stage < 9) expect(s.large, 0, reason: '스테이지 ${s.stage}');
-        if (s.stage >= 4) expect(s.medium, greaterThan(0), reason: '스테이지 ${s.stage}');
-        if (s.stage >= 9) expect(s.large, greaterThan(0), reason: '스테이지 ${s.stage}');
+        final why = '스테이지 ${s.stage}';
+        expect(s.large, 0, reason: why);
+        expect(s.medium, s.stage <= 10 ? 0 : 1, reason: why);
+        final size = s.stage <= 4 ? 6 : s.stage <= 7 ? 7 : 8;
+        expect([s.cols, s.rows], [size, size], reason: why);
       }
-      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [null, null, null, 2, null, null, null, null, 3, for (var i = 10; i <= 20; i++) null]);
+      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [for (var i = 1; i <= 20; i++) i == 11 ? 2 : null]);
       for (final t in tutorialDefs) {
         final c = t.toPuzzle().composition;
         expect([c.medium, c.large], [0, 0], reason: '튜토리얼 ${t.step}');
@@ -136,10 +144,10 @@ void main() {
       expect(t.needsGeneration, isFalse);
       expect(t.cols, 6);
       final s = boardSpecFor(const StageLaunch(20));
-      expect([s.cols, s.rows, s.parSeconds], [12, 16, 520]);
-      expect(s.composition.count, 26);
+      expect([s.cols, s.rows, s.parSeconds], [8, 8, 210]);
+      expect(s.composition.count, 13);
       final g = createGame(const StageLaunch(1));
-      expect(g.puzzle.cols, 7);
+      expect(g.puzzle.cols, 6);
     });
 
     test('무한 모드는 첫 탭 칸에서 생성', () {

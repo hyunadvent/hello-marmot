@@ -143,13 +143,13 @@ void main() {
     expect(c.nextCookieCount(0), 1);
     expect(c.nextCookieCount(1), 0);
     c.dispose();
-    final big = _controller(const StageLaunch(9));
-    expect([for (var n = 1; n <= 3; n++) big.canPlaceCount(n)], [true, true, true]);
-    expect([big.nextCookieCount(1), big.nextCookieCount(2), big.nextCookieCount(3)], [2, 3, 0]);
-    final mid = _controller(const StageLaunch(4));
+    final ten = _controller(const StageLaunch(10));
+    expect([for (var n = 1; n <= 3; n++) ten.canPlaceCount(n)], [true, false, false]);
+    final mid = _controller(const StageLaunch(11));
     expect([for (var n = 1; n <= 3; n++) mid.canPlaceCount(n)], [true, true, false]);
-    expect(mid.nextCookieCount(2), 0);
-    big.dispose();
+    expect([mid.nextCookieCount(1), mid.nextCookieCount(2)], [2, 0]);
+    expect([mid.totalOf(1), mid.totalOf(2), mid.totalOf(3)], [8, 1, 0]);
+    ten.dispose();
     mid.dispose();
   });
 

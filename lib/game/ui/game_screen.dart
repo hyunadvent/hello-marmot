@@ -61,7 +61,7 @@ class _GameScreenState extends State<GameScreen> {
     });
   }
 
-  /// 새 덩치가 처음 나오는 판(스테이지 4 중간, 9 큰)이면 소개 팝업을 띄운다.
+  /// 새 덩치가 처음 나오는 판(스테이지 11 중간 마멋)이면 소개 팝업을 띄운다.
   Future<void> _introduceNewMarmot() async {
     final l = launch;
     if (l is! StageLaunch || !mounted) return;

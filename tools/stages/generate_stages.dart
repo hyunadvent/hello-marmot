@@ -1,9 +1,12 @@
 // 스테이지 1~20판을 미리 생성해 lib/game/engine/stage_data.dart 로 저장한다.
 //
 // 실행: dart run tools/stages/generate_stages.dart
-// 판마다 시드를 바꿔 후보 여러 개를 만들고(모두 풀이 검사기 통과), 그중 추리 단계가
-// 많고(너무 한 번에 열리지 않고) 난이도에 맞는 추리 수준인 판을 고른다.
-// 1~3판은 경계 전파(숫자 이어 보기)만으로 풀리는 판만 쓴다.
+// 판마다 시드를 바꿔 후보 여러 개를 만들고(모두 풀이 검사기 통과), 그 판에 정한
+// 추리 수준(_tierRule)에 맞는 후보 중 추리 단계 수가 목표(_targetSteps)에 가장 가까운 판을 고른다.
+// - 숫자 이어 보기(chain)까지만: 1~8판, 그리고 중간 마멋이 처음 나오는 11~12판
+// - 가정 검사(contradiction)도 되는 판: 9·13·15판
+// - 가정 검사가 꼭 필요한 판: 10·14·16~20판
+// - 소구역 전수 조사(exhaustive)가 필요한 판은 사람이 풀기 너무 어려워 쓰지 않는다.
 import 'dart:io';
 import 'dart:math';
 
@@ -11,7 +14,24 @@ import 'package:hello_marmot/game/engine/generator.dart';
 import 'package:hello_marmot/game/engine/solver.dart';
 import 'package:hello_marmot/game/engine/stages.dart';
 
-const candidatesPerStage = 40;
+const candidatesPerStage = 60;
+
+enum _Rule { chainOnly, either, needContradiction }
+
+_Rule _tierRule(int stage) {
+  if (stage <= 8 || stage == 11 || stage == 12) return _Rule.chainOnly;
+  if (stage == 9 || stage == 13 || stage == 15) return _Rule.either;
+  return _Rule.needContradiction;
+}
+
+/// 판마다 목표 추리 단계 수(한 번에 여는 묶음 수). 같은 판 크기 안에서 차근차근 는다.
+const _targetSteps = <int>[0, 2, 3, 4, 5, 4, 5, 6, 5, 6, 7, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11];
+
+bool _fits(_Rule rule, DeductionTier tier) => switch (rule) {
+      _Rule.chainOnly => tier.index <= DeductionTier.chain.index,
+      _Rule.either => tier.index <= DeductionTier.contradiction.index,
+      _Rule.needContradiction => tier == DeductionTier.contradiction,
+    };
 
 void main() {
   final out = StringBuffer()
@@ -23,7 +43,7 @@ void main() {
   for (final s in stageSpecs) {
     final sw = Stopwatch()..start();
     GenerateResult? best;
-    var bestScore = -1.0;
+    var bestScore = double.negativeInfinity;
     final rnd = Random(1000 + s.stage);
     for (var k = 0; k < candidatesPerStage; k++) {
       // 시작 칸: 가장자리에서 한 칸 이상 안쪽, 가운데 쪽으로.
@@ -34,10 +54,9 @@ void main() {
         startCol: sc, startRow: sr, seed: s.stage * 1000 + k, parSeconds: s.parSeconds,
       ));
       final tier = r.report.hardestTier;
-      if (s.stage <= 3 && tier != DeductionTier.chain) continue;
-      // 점수: 추리 단계 수 + 어려운 추리 가산(뒤 판일수록).
-      var score = r.report.steps.toDouble();
-      if (s.stage >= 6 && tier.index >= DeductionTier.contradiction.index) score += 3;
+      if (!_fits(_tierRule(s.stage), tier)) continue;
+      // 점수: 목표 단계 수에 가까울수록 높다.
+      final score = -(r.report.steps - _targetSteps[s.stage]).abs().toDouble();
       if (score > bestScore) {
         bestScore = score;
         best = r;
