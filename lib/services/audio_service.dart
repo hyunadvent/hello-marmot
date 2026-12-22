@@ -73,14 +73,15 @@ class AudioService {
     } catch (_) {}
   }
 
+  /// 멈춘 자리에서 이어 튼다.
   Future<void> resumeBgm() async {
-    if (_wantBgm) await _syncBgm(force: true);
+    if (_wantBgm) await _syncBgm();
   }
 
   /// 설정(배경음 켜기/끄기)이 바뀌었을 때 부른다.
   Future<void> applySettings() => _syncBgm();
 
-  Future<void> _syncBgm({bool force = false}) async {
+  Future<void> _syncBgm() async {
     if (disabled) return;
     try {
       final on = _wantBgm && SaveService.instance.settings.bgm;
@@ -89,7 +90,7 @@ class AudioService {
         return;
       }
       final path = _fast ? AppAssets.bgmFast : AppAssets.bgmNormal;
-      if (!force && _playing == path) {
+      if (_playing == path) {
         await _bgm?.resume();
         return;
       }

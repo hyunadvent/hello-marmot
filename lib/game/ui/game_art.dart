@@ -10,7 +10,7 @@ class GameArt {
   static const _u = 'assets/images/ui';
 
   /// 화면 전체 잔디밭(한 장, BoxFit.cover).
-  static const meadow = '$_bg/game_meadow.png';
+  static const meadow = '$_bg/game_meadow.webp';
 
   /// 나무 쟁반 판 틀(150x150). 칸은 [boardPadding] 안쪽에 놓는다.
   static const boardFrame = '$_bg/board_frame.png';

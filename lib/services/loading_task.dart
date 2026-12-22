@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../app/app_assets.dart';
+import '../app/widgets/hello_marmot.dart';
 import 'audio_service.dart';
 import 'save_service.dart';
 
@@ -22,11 +25,11 @@ class LoadingTask {
 List<LoadingTask> defaultLoadingTasks() => [
       LoadingTask('저장 데이터를 읽는 중', 2, (_) => SaveService.instance.load()),
       LoadingTask('그림을 불러오는 중', 3, (context) async {
-        for (final path in AppAssets.preloadImages) {
-          try {
-            await precacheImage(AssetImage(path), context);
-          } catch (_) {}
-        }
+        await Future.wait([
+          for (final p in [for (final a in AppAssets.titleImages) AssetImage(a), HelloMarmot.titleFirst(context)])
+            precacheImage(p, context, onError: (_, __) {}),
+        ]);
       }),
-      LoadingTask('소리를 불러오는 중', 3, (_) => AudioService.instance.preload()),
+      // 소리는 화면을 누른 뒤에야 나므로 기다리지 않고 뒤에서 받는다.
+      LoadingTask('소리를 불러오는 중', 1, (_) async => unawaited(AudioService.instance.preload())),
     ];

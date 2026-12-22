@@ -169,6 +169,9 @@ class GameController extends ChangeNotifier {
   /// 하트를 잃은 순간(HUD 흔들기용) 번호.
   int heartLostSerial = 0;
 
+  /// 마지막으로 하트를 잃은 칸(그 자리에서 하트가 떠오른다).
+  int? heartLostCell;
+
   /// 연출 재생 중이면 입력을 받지 않는다.
   bool busy = false;
 
@@ -479,8 +482,9 @@ class GameController extends ChangeNotifier {
           }
           notifyListeners();
           await _wait(120);
-        case EmptyGuessed(:final heartsLeft):
+        case EmptyGuessed(:final cell, :final heartsLeft):
           haptic.heavy();
+          heartLostCell = cell;
           _vHearts = heartsLeft;
           heartLostSerial++;
           audio.playSfx(Sfx.heartLose);
@@ -503,6 +507,7 @@ class GameController extends ChangeNotifier {
           notifyListeners();
           await _wait(520);
           _vHearts = heartsLeft;
+          heartLostCell = cell;
           heartLostSerial++;
           audio.playSfx(Sfx.heartLose);
           notifyListeners();
@@ -536,7 +541,7 @@ class GameController extends ChangeNotifier {
 
   String? _rejectText(RejectReason r) => switch (r) {
     RejectReason.mustOpenStart => spec.needsGeneration ? null : '반짝이는 시작 칸부터 열어요.',
-    RejectReason.hasCookies => '쌀과자가 놓인 칸은 열 수 없어요. 먼저 회수해요.',
+    RejectReason.hasCookies => '쌀과자가 놓인 칸은 열 수 없어요.',
     RejectReason.chordMismatch => '주변 쌀과자 수가 숫자와 달라요.',
     RejectReason.nothingToOpen => '더 열 칸이 없어요.',
     RejectReason.undoUsed => '실행 취소는 판마다 한 번이에요.',

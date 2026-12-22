@@ -11,6 +11,7 @@ import '../../services/save_service.dart';
 import '../engine/engine.dart';
 import 'game_art.dart';
 import 'game_controller.dart';
+import 'hurt_fx.dart';
 
 /// 칸 기준 크기(pt). 판은 항상 화면에 통째로 맞추므로 큰 판은 이보다 작아질 수 있다.
 const double kMinCellSize = 44;
@@ -145,6 +146,7 @@ class _Board extends StatelessWidget {
                     width: cs,
                     height: cs,
                     child: _CellPress(
+                      pressable: c.stateAt(i) == CellState.closed && !c.isFedAt(i),
                       onTap: () => onTap(i),
                       onLongPress: () => onLongPress(i),
                       child: CellTile(
@@ -182,6 +184,15 @@ class _Board extends StatelessWidget {
                     width: cs * GameArt.glowRingScale,
                     height: cs * GameArt.glowRingScale,
                     child: const IgnorePointer(child: PulseRing()),
+                  ),
+                if (c.heartLostCell case final lost?)
+                  Positioned(
+                    key: ValueKey('heart${c.heartLostSerial}'),
+                    left: (lost % c.cols) * cs,
+                    top: (lost ~/ c.cols) * cs,
+                    width: cs,
+                    height: cs,
+                    child: LostHeart(size: cs),
                   ),
                 for (final f in c.flees) _FleeRunner(key: ValueKey('flee${f.id}'), fx: f, cs: cs, cols: c.cols),
               ],
@@ -370,6 +381,26 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                 intro: _wake.value < 1,
               ),
             ),
+            // 맞혔다는 반짝임: 마멋이 나올 때 둘레에서 한 번.
+            for (final (dx, dy, k) in const [(-0.12, -0.08, 0.34), (0.8, -0.14, 0.42), (0.86, 0.5, 0.26)])
+              Positioned(
+                left: s * dx,
+                top: s * dy,
+                width: s * k,
+                height: s * k,
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _wake,
+                    builder: (_, child) {
+                      final v = _wake.value;
+                      if (v >= 1) return const SizedBox.shrink();
+                      final b = sin(pi * v);
+                      return Opacity(opacity: b, child: Transform.scale(scale: 0.4 + b * 0.8, child: child));
+                    },
+                    child: Image.asset(ArtAssets.sparkle),
+                  ),
+                ),
+              ),
           ],
         );
       case CellState.closed:
@@ -832,7 +863,10 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
 /// 칸 하나의 누르기: 짧게 톡 → [onTap], [kCellLongPress] 이상 → [onLongPress].
 /// 그 사이(길게 누르려다 일찍 뗀 경우)는 아무것도 하지 않는다.
 class _CellPress extends StatefulWidget {
-  const _CellPress({required this.onTap, required this.onLongPress, required this.child});
+  const _CellPress({required this.onTap, required this.onLongPress, required this.child, this.pressable = true});
+
+  /// 누르는 동안 칸이 살짝 눌려 보일지(닫힌 칸만).
+  final bool pressable;
 
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -846,6 +880,11 @@ class _CellPressState extends State<_CellPress> {
   // 누른 뒤 [kCellTapMax]가 지나면 참: 그 뒤에 떼면 "톡"으로 치지 않는다.
   Timer? _tapWindow;
   bool _tooLong = false;
+  bool _down = false;
+
+  void _setDown(bool v) {
+    if (_down != v && mounted) setState(() => _down = v);
+  }
 
   @override
   void dispose() {
@@ -874,10 +913,17 @@ class _CellPressState extends State<_CellPress> {
         behavior: HitTestBehavior.opaque,
         onPointerDown: (_) {
           _tooLong = false;
+          if (widget.pressable) _setDown(true);
           _tapWindow?.cancel();
           _tapWindow = Timer(kCellTapMax, () => _tooLong = true);
         },
-        child: widget.child,
+        onPointerUp: (_) => _setDown(false),
+        onPointerCancel: (_) => _setDown(false),
+        child: AnimatedScale(
+          scale: _down && widget.pressable ? 0.9 : 1,
+          duration: const Duration(milliseconds: 80),
+          child: widget.child,
+        ),
       ),
     );
   }

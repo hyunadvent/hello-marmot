@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_assets.dart';
 import '../app/app_constants.dart';
 import '../app/widgets/widgets.dart';
-import '../art/marmot_sprite.dart';
 import '../services/audio_service.dart';
 import '../services/save_service.dart';
 import 'game_flow.dart';
@@ -20,6 +20,18 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
   late final AnimationController _blink = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
     ..repeat(reverse: true);
   bool _going = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 타이틀을 보는 동안 다음 화면들의 그림을 읽어 둔다.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      for (final p in AppAssets.laterImages) {
+        if (!mounted) return;
+        precacheImage(AssetImage(p), context, onError: (_, __) {});
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -52,9 +64,13 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
             child: Column(
               children: [
                 const Spacer(flex: 3),
+                // 아래 자리(로고·마멋·버튼)는 web/index.html 의 첫 화면과 같다. 바꾸면 함께 고친다.
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Image.asset(Wood.logo, fit: BoxFit.contain),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: AspectRatio(aspectRatio: 931 / 220, child: Image.asset(Wood.logo, fit: BoxFit.contain)),
+                  ),
                 ),
                 const Spacer(flex: 2),
                 const _MarmotStage(),
@@ -105,7 +121,7 @@ class _MarmotStage extends StatelessWidget {
               decoration: BoxDecoration(color: const Color(0x335E7A2E), borderRadius: BorderRadius.circular(100)),
             ),
           ),
-          const Positioned(bottom: 10, child: MarmotSprite(pose: MarmotPose.wave, height: 220)),
+          const Positioned(bottom: 10, child: HelloMarmot(height: 220)),
           Positioned(left: 0, bottom: 0, child: Image.asset(Wood.decoMushrooms, height: 58)),
           Positioned(left: 64, bottom: 0, child: Image.asset(Wood.decoGrass, height: 28)),
           Positioned(right: 10, bottom: 4, child: Image.asset(Wood.decoDandelion, height: 72)),

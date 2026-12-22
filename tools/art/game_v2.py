@@ -654,6 +654,11 @@ def icon_back() -> Image.Image:
 
 def main() -> None:
     save_multi(meadow_bg(), "bg/game_meadow", 844)
+    # 화면 가득한 배경은 png로 두면 600KB가 넘어 webp로 바꾼다(고해상도 원본은 png 그대로).
+    for sub in ("", "2.0x/", "3.0x/"):
+        png = IMG / f"bg/{sub}game_meadow.png"
+        Image.open(png).convert("RGB").save(png.with_suffix(".webp"), "WEBP", quality=88, method=6)
+        png.unlink()
     save_multi(board_frame(), "bg/board_frame", 150)
     for i in range(3):
         save_multi(tile_bush(300 + i * 7), f"tiles/bush_{i}", 64)

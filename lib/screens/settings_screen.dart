@@ -11,7 +11,10 @@ import 'title_screen.dart';
 
 /// 설정. 게임 중 일시정지 메뉴에서도 `Navigator.push`로 열 수 있다.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.inGame = false});
+
+  /// 판을 하는 중에 연 설정이면 판을 버리게 되는 버튼(튜토리얼·초기화)을 숨긴다.
+  final bool inGame;
 
   Future<void> _set(GameSettings s) async {
     await SaveService.instance.updateSettings(s);
@@ -80,19 +83,21 @@ class SettingsScreen extends StatelessWidget {
                               (v) => _set(s.copyWith(dimRemaining: v)),
                               sub: '이미 다 채운 숫자를 흐리게 보여 줘요',
                             ),
-                            const SizedBox(height: 14),
-                            SecondaryButton(
-                              label: '튜토리얼 다시 보기',
-                              icon: Icons.school_rounded,
-                              onPressed: () => GameFlow.playTutorial(context),
-                            ),
-                            const SizedBox(height: 10),
-                            SecondaryButton(
-                              label: '데이터 초기화',
-                              icon: Icons.delete_outline_rounded,
-                              green: false,
-                              onPressed: () => _reset(context),
-                            ),
+                            if (!inGame) ...[
+                              const SizedBox(height: 14),
+                              SecondaryButton(
+                                label: '튜토리얼 다시 보기',
+                                icon: Icons.school_rounded,
+                                onPressed: () => GameFlow.playTutorial(context),
+                              ),
+                              const SizedBox(height: 10),
+                              SecondaryButton(
+                                label: '데이터 초기화',
+                                icon: Icons.delete_outline_rounded,
+                                green: false,
+                                onPressed: () => _reset(context),
+                              ),
+                            ],
                           ],
                         );
                       },

@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
+import '../../screens/game_flow.dart';
 import '../../screens/settings_screen.dart';
 import '../../services/ad_service.dart';
 import '../../services/audio_service.dart';
+import '../../services/haptic_service.dart';
+import '../../services/save_service.dart';
 import '../../tutorial/tutorial_director.dart';
 import '../../tutorial/tutorial_overlay.dart';
 import '../engine/engine.dart';
@@ -19,6 +22,7 @@ import 'game_art.dart';
 import 'game_controller.dart';
 import 'game_popups.dart';
 import 'hud.dart';
+import 'hurt_fx.dart';
 import 'speech_bubble.dart';
 
 /// 게임 화면. 계약: 생성자 `GameScreen({required GameLaunch launch})`,
@@ -35,7 +39,7 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late final GameController _c = GameController(launch: widget.launch, timing: widget.timing);
   TutorialDirector? _tutorial;
   final _board = BoardHandle();
@@ -49,6 +53,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _c.onEnd = _onEnd;
     final l = launch;
     if (l is TutorialLaunch) {
@@ -59,6 +64,13 @@ class _GameScreenState extends State<GameScreen> {
       _precache();
       _introduceNewMarmot();
     });
+  }
+
+  /// 다른 앱·탭으로 넘어가면 시간이 흐르지 않게 저절로 잠깐 멈춘다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.hidden && state != AppLifecycleState.paused) return;
+    if (_c.started && !_c.paused && _c.status == GameStatus.playing) _pause();
   }
 
   /// 새 덩치가 처음 나오는 판(스테이지 11 중간 마멋)이면 소개 팝업을 띄운다.
@@ -83,6 +95,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     AudioService.instance.setBgmFast(false);
     _tutorial?.dispose();
     _c.dispose();
@@ -118,6 +131,18 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  /// 결과 점수 칸의 딱지: 첫 클리어이거나 지난 최고 점수를 넘었을 때.
+  String? _badgeFor(int score) {
+    final d = SaveService.instance.data;
+    final best = switch (launch) {
+      StageLaunch(:final stage) => d.stageBest[stage],
+      EndlessLaunch(:final difficulty) => d.endlessBest[difficulty.name],
+      TutorialLaunch() => null,
+    };
+    if (best == null) return '첫 클리어!';
+    return score > best ? '새 기록!' : null;
+  }
+
   Future<void> _onEnd(GameStatus status) async {
     if (!mounted) return;
     setState(() => _menuCell = null);
@@ -129,10 +154,12 @@ class _GameScreenState extends State<GameScreen> {
       AudioService.instance.playSfx(Sfx.win);
       final l = launch;
       final hasNext = l is EndlessLaunch || (l is StageLaunch && l.stage < stageCount);
+      final score = g.score(_c.elapsedSeconds);
       final choice = await showResultPopup(
         context,
         stars: g.stars,
-        score: g.score(_c.elapsedSeconds),
+        score: score,
+        badge: _badgeFor(score.total),
         seconds: _c.elapsedSeconds,
         parSeconds: g.parSeconds,
         hasNext: hasNext,
@@ -167,7 +194,7 @@ class _GameScreenState extends State<GameScreen> {
   // ---- 일시정지 ----
 
   Future<void> _pause() async {
-    if (_leaving) return;
+    if (_leaving || _c.paused) return;
     setState(() => _menuCell = null);
     _c.pauseClock();
     while (true) {
@@ -186,7 +213,7 @@ class _GameScreenState extends State<GameScreen> {
           _leave(NextAction.toMap);
           return;
         case PauseChoice.settings:
-          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+          await Navigator.of(context).push(fadeRoute<void>(const SettingsScreen(inGame: true)));
           continue;
       }
     }
@@ -224,7 +251,11 @@ class _GameScreenState extends State<GameScreen> {
       _tutorial!.tapAnywhere();
       return;
     }
-    if (_c.canOpenMenu(cell)) setState(() => _menuCell = cell);
+    if (!_c.canOpenMenu(cell)) return;
+    // 메뉴가 떴다는 것을 손끝과 소리로도 알린다.
+    HapticService.instance.light();
+    AudioService.instance.playSfx(Sfx.button);
+    setState(() => _menuCell = cell);
   }
 
   Rect? _localRectOf(int cell) {
@@ -272,14 +303,17 @@ class _GameScreenState extends State<GameScreen> {
                                 Positioned.fill(
                                   child: Padding(
                                     padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-                                    child: BoardView(
-                                      controller: _c,
-                                      handle: _board,
-                                      onTap: _onTap,
-                                      onLongPress: _onLongPress,
-                                      onInteract: () {
-                                        if (_menuCell != null) setState(() => _menuCell = null);
-                                      },
+                                    child: Shaker(
+                                      serial: _c.heartLostSerial,
+                                      child: BoardView(
+                                        controller: _c,
+                                        handle: _board,
+                                        onTap: _onTap,
+                                        onLongPress: _onLongPress,
+                                        onInteract: () {
+                                          if (_menuCell != null) setState(() => _menuCell = null);
+                                        },
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -333,7 +367,10 @@ class _GameScreenState extends State<GameScreen> {
                         anchor: r,
                         area: box.biggest,
                         current: _c.cookiesAt(cell),
-                        enabled: {for (var n = 1; n <= 3; n++) if (_c.canPlaceCount(n)) n},
+                        enabled: {
+                          for (var n = 1; n <= 3; n++)
+                            if (_c.canPlaceCount(n)) n,
+                        },
                         onClose: () => setState(() => _menuCell = null),
                         onPick: (n) {
                           setState(() => _menuCell = null);
@@ -350,6 +387,12 @@ class _GameScreenState extends State<GameScreen> {
                     builder: (context, _) => TutorialPointer(director: tutorial, board: _board, hud: _hud),
                   ),
                 ),
+              Positioned.fill(
+                child: ListenableBuilder(
+                  listenable: _c,
+                  builder: (context, _) => HurtFlash(serial: _c.heartLostSerial),
+                ),
+              ),
               ListenableBuilder(
                 listenable: _c,
                 builder: (context, _) => _c.generating ? const _GeneratingCover() : const SizedBox.shrink(),
@@ -419,6 +462,10 @@ class _MessageStripState extends State<_MessageStrip> {
       text = _toast;
     } else if (c.game == null && !c.generating) {
       text = '아무 칸이나 눌러 시작해요.\n처음 누른 칸 둘레에는 마멋이 없어요.';
+      pose = MarmotPose.wave;
+    } else if (c.launch case StageLaunch(:final stage) when stage <= 3 && !c.started) {
+      // 처음 몇 판만: 어디서 시작하는지 알려 준다.
+      text = '반짝이는 칸을 톡 눌러 시작해요!';
       pose = MarmotPose.wave;
     }
     return AnimatedSwitcher(

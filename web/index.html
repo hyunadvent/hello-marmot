@@ -1,40 +1,120 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- flutter build 의 base-href 값으로 바뀐다. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <title>헬로우 마멋</title>
   <meta name="description" content="헬로우 마멋 - 킁킁 숫자로 숨은 마멋을 찾아 쌀과자를 주는 퍼즐">
-  <meta name="theme-color" content="#8BC34A">
+  <meta name="theme-color" content="#C9D68B">
+
+  <!-- 링크를 공유했을 때 보이는 미리보기 -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="헬로우 마멋">
+  <meta property="og:description" content="킁킁 숫자로 숨은 마멋을 찾아 쌀과자를 주는 퍼즐">
+  <meta property="og:image" content="https://hyunadvent.github.io/hello-marmot/icons/Icon-512.png">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="헬로우 마멋">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png"/>
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png"/>
-
-  <title>헬로우 마멋</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    시작 속도: 원래는 엔진 → 게임 코드 → 글꼴 → 그림을 차례로 받아 그동안 화면이 멈춰 보인다.
+    첫 화면 그림을 가장 먼저, 나머지는 미리 한꺼번에 받게 한다.
+  -->
+  <link rel="preload" href="splash/logo.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="splash/marmot.webp" as="image" fetchpriority="high">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preload" href="assets/FontManifest.json" as="fetch" crossorigin>
+  <link rel="preload" href="assets/AssetManifest.bin.json" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Jua-Regular.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Jua-Latin.ttf" as="fetch" crossorigin>
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #C9D68B; overscroll-behavior: none; }
+    /* 칸을 길게 누를 때 브라우저의 글자 선택·메뉴가 끼어들지 않게 */
+    body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    #splash {
+      position: fixed; inset: 0; z-index: 10; background: #C9D68B; overflow: hidden;
+      background-size: cover; background-position: center;
+      display: flex; justify-content: center; transition: opacity .35s ease-out;
+      -webkit-user-select: none; user-select: none;
+    }
+    #splash.bye { opacity: 0; pointer-events: none; }
+    /* 자리는 lib/screens/title_screen.dart 와 같다(앱이 뜰 때 그림이 튀지 않게). */
+    #splash .col { width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; align-items: center; }
+    #splash .f2 { flex: 2; } #splash .f3 { flex: 3; }
+    #splash .logo { width: calc(100% - 24px); max-width: 440px; aspect-ratio: 931 / 220; display: block; }
+    #splash .stage { position: relative; height: 236px; width: 330px; flex: none; }
+    #splash .shadow { position: absolute; left: 70px; bottom: 2px; width: 170px; height: 26px; border-radius: 50px; background: #5E7A2E33; }
+    #splash .marmot {
+      position: absolute; bottom: 10px; left: 50%; height: 220px; margin-left: -133px; width: 265px; object-fit: contain;
+      transform-origin: 50% 100%; animation: breathe 2.6s ease-in-out infinite;
+    }
+    @keyframes breathe { 50% { transform: scale(1.012, .982); } }
+    #splash .track {
+      width: 220px; height: 18px; padding: 3px; box-sizing: content-box; flex: none; margin: 11px 0;
+      background: #E6CB98; border: 2px solid #62402A; border-radius: 14px; box-shadow: 0 3px 0 #966C46;
+    }
+    #splash .fill {
+      height: 100%; width: 100%; border-radius: 9px; transform-origin: 0 50%;
+      background: linear-gradient(#C6E284, #9CC75A 50%, #86B348); clip-path: inset(0 100% 0 0 round 9px);
+      transition: clip-path .18s linear;
+    }
+    #splash .foot { height: 30px; flex: none; }
+    #splash .err { display: none; text-align: center; color: #5E3E26; font: 600 16px/1.5 system-ui, sans-serif; }
+    #splash .err button {
+      margin-top: 8px; padding: 9px 22px; border-radius: 22px; border: 2px solid #62402A;
+      background: #F4CB6C; color: #5E3E26; font: inherit; box-shadow: 0 3px 0 #966C46;
+    }
+    #splash.failed .track { display: none; } #splash.failed .err { display: block; }
+  </style>
 </head>
-<body style="margin:0;background:#C9D68B">
-  <script src="flutter_bootstrap.js" async></script>
+<body>
+  <div id="splash" role="status" aria-label="헬로우 마멋을 불러오는 중">
+    <div class="col">
+      <div class="f3"></div>
+      <img class="logo" src="splash/logo.webp" alt="헬로우 마멋" draggable="false">
+      <div class="f2"></div>
+      <div class="stage"><div class="shadow"></div><img class="marmot" src="splash/marmot.webp" alt="" draggable="false"></div>
+      <div class="f2"></div>
+      <div class="track"><div class="fill"></div></div>
+      <div class="err">게임을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.<br><button type="button" onclick="location.reload()">다시 시도</button></div>
+      <div class="f2"></div>
+      <div class="foot"></div>
+    </div>
+  </div>
+  <script>
+    // 첫 화면 진행 막대. 단계마다 목표(cap)까지 천천히 다가가므로 멈춰 보이지 않는다.
+    // 앱(lib/services/boot_splash_web.dart)과 flutter_bootstrap.js 가 부른다.
+    (function () {
+      var el = document.getElementById('splash'), fill = el.querySelector('.fill');
+      var now = 0, cap = 0.5, gone = false;
+      function draw() { fill.style.clipPath = 'inset(0 ' + (100 - now * 100).toFixed(1) + '% 0 0 round 9px)'; }
+      var timer = setInterval(function () { now += (cap - now) * 0.09; draw(); }, 60);
+      window.marmotSplash = {
+        stage: function (v) { cap = Math.max(cap, v); },
+        done: function () {
+          if (gone) return;
+          gone = true; clearInterval(timer); now = 1; draw();
+          setTimeout(function () { el.classList.add('bye'); setTimeout(function () { el.remove(); }, 400); }, 140);
+        },
+        fail: function () { if (!gone) { clearInterval(timer); el.classList.add('failed'); } }
+      };
+      // 길게 누르기(쌀과자 메뉴) 때 안드로이드 크롬의 문맥 메뉴를 막는다. 글자 입력 칸은 그대로 둔다.
+      document.addEventListener('contextmenu', function (e) {
+        if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault();
+      });
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async onerror="marmotSplash.fail()"></script>
 </body>
 </html>

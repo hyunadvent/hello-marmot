@@ -60,7 +60,7 @@ Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false}
   return r ?? PauseChoice.resume;
 }
 
-/// 클리어 결과(별 · 점수 내역 · 다음/다시/지도).
+/// 클리어 결과(별 · 점수 내역 · 다음/다시/지도). [badge]는 점수 칸에 붙는 딱지("새 기록!" 등).
 Future<ResultChoice> showResultPopup(
   BuildContext context, {
   required int stars,
@@ -69,12 +69,14 @@ Future<ResultChoice> showResultPopup(
   required int parSeconds,
   required bool hasNext,
   String nextLabel = '다음 판',
+  String? badge,
 }) async {
   final r = await showMarmotPopup<ResultChoice>(
     context,
-    title: '모두 재웠어요!',
+    title: '모두 배불러요!',
     barrierDismissible: false,
-    child: _juaWrap(_ResultBody(stars: stars, score: score, seconds: seconds, parSeconds: parSeconds)),
+    overlay: const Confetti(),
+    child: _juaWrap(_ResultBody(stars: stars, score: score, seconds: seconds, parSeconds: parSeconds, badge: badge)),
     actions:
         (ctx) => [
           if (hasNext)
@@ -89,12 +91,14 @@ Future<ResultChoice> showResultPopup(
           Row(
             children: [
               Expanded(
-                child: _juaWrap(SecondaryButton(label: '다시', onPressed: () => Navigator.pop(ctx, ResultChoice.retry))),
+                child: _juaWrap(
+                  SecondaryButton(label: '다시 하기', onPressed: () => Navigator.pop(ctx, ResultChoice.retry)),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _juaWrap(
-                  SecondaryButton(label: '지도', green: false, onPressed: () => Navigator.pop(ctx, ResultChoice.toMap)),
+                  SecondaryButton(label: '지도로', green: false, onPressed: () => Navigator.pop(ctx, ResultChoice.toMap)),
                 ),
               ),
             ],
@@ -105,11 +109,18 @@ Future<ResultChoice> showResultPopup(
 }
 
 class _ResultBody extends StatefulWidget {
-  const _ResultBody({required this.stars, required this.score, required this.seconds, required this.parSeconds});
+  const _ResultBody({
+    required this.stars,
+    required this.score,
+    required this.seconds,
+    required this.parSeconds,
+    this.badge,
+  });
   final int stars;
   final ScoreBreakdown score;
   final int seconds;
   final int parSeconds;
+  final String? badge;
 
   @override
   State<_ResultBody> createState() => _ResultBodyState();
@@ -117,6 +128,9 @@ class _ResultBody extends StatefulWidget {
 
 class _ResultBodyState extends State<_ResultBody> {
   int _shown = 0;
+
+  /// 별이 다 뜬 뒤 점수를 센다.
+  bool _count = false;
 
   @override
   void initState() {
@@ -131,6 +145,8 @@ class _ResultBodyState extends State<_ResultBody> {
       setState(() => _shown = i + 1);
       AudioService.instance.playSfx(Sfx.star);
     }
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (mounted) setState(() => _count = true);
   }
 
   @override
@@ -212,7 +228,7 @@ class _ResultBodyState extends State<_ResultBody> {
             children: [
               line('정확히 먹인 마멋', s.fedPoints),
               if (s.calmPenalty != 0) line('진정시킨 마멋', -s.calmPenalty.abs()),
-              if (s.fleePenalty != 0) line('도망간 마멋', -s.fleePenalty.abs()),
+              if (s.fleePenalty != 0) line('틀린 칸', -s.fleePenalty.abs()),
               line('남은 하트', s.heartBonus),
               if (widget.parSeconds > 0)
                 line('시간 ${formatTime(widget.seconds)} / 기준 ${formatTime(widget.parSeconds)}', s.timeBonus),
@@ -232,7 +248,33 @@ class _ResultBodyState extends State<_ResultBody> {
             children: [
               Text('점수', style: _jua.copyWith(fontSize: 19, color: Wood.text)),
               const Spacer(),
-              Text('${s.total}', style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text)),
+              if (widget.badge != null)
+                AnimatedScale(
+                  scale: _count ? 1 : 0,
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutBack,
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.fromLTRB(9, 3, 9, 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0705C),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Wood.outline, width: 1.5),
+                    ),
+                    child: Text(
+                      widget.badge!,
+                      style: _jua.copyWith(fontSize: 14, height: 1.1, color: const Color(0xFFFFF8EA)),
+                    ),
+                  ),
+                ),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: _count ? s.total.toDouble() : 0),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder:
+                    (_, v, __) =>
+                        Text('${v.round()}', style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text)),
+              ),
             ],
           ),
         ),
@@ -306,12 +348,12 @@ Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}
           Row(
             children: [
               Expanded(
-                child: _juaWrap(SecondaryButton(label: '다시', onPressed: () => Navigator.pop(ctx, FailChoice.retry))),
+                child: _juaWrap(SecondaryButton(label: '다시 하기', onPressed: () => Navigator.pop(ctx, FailChoice.retry))),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _juaWrap(
-                  SecondaryButton(label: '지도', green: false, onPressed: () => Navigator.pop(ctx, FailChoice.toMap)),
+                  SecondaryButton(label: '지도로', green: false, onPressed: () => Navigator.pop(ctx, FailChoice.toMap)),
                 ),
               ),
             ],
@@ -360,6 +402,8 @@ Future<void> showNewMarmotPopup(BuildContext context, MarmotSize size) async {
       ),
     ),
     actions:
-        (ctx) => [_juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx)))],
+        (ctx) => [
+          _juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx))),
+        ],
   );
 }

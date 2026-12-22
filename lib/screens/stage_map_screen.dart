@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app/app_constants.dart';
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
+import '../game/engine/engine.dart' show stageSpecs;
 import '../game/game_contract.dart';
 import '../services/save_service.dart';
 import 'game_flow.dart';
@@ -21,18 +22,38 @@ class _StageMapScreenState extends State<StageMapScreen> {
   static const double _rowH = 112;
   static const double _pad = 70;
   late final ScrollController _scroll;
+  int _cur = 0;
+
+  static double _offsetOf(int stage) => math.max(0, (stage - 3) * _rowH);
 
   @override
   void initState() {
     super.initState();
-    final cur = SaveService.instance.data.currentStage;
-    _scroll = ScrollController(initialScrollOffset: math.max(0, (cur - 3) * _rowH));
+    _cur = SaveService.instance.data.currentStage;
+    _scroll = ScrollController(initialScrollOffset: _offsetOf(_cur));
+    SaveService.instance.addListener(_followStage);
   }
 
   @override
   void dispose() {
+    SaveService.instance.removeListener(_followStage);
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// 새 돌이 열리면 그 돌이 보이게 부드럽게 올라간다.
+  void _followStage() {
+    final cur = SaveService.instance.data.currentStage;
+    if (cur == _cur) return;
+    _cur = cur;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.animateTo(
+        _offsetOf(cur).clamp(0, _scroll.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeInOutCubic,
+      );
+    });
   }
 
   // 돌 i(1부터)의 가로 위치(-1~1).
@@ -95,7 +116,8 @@ class _StageMapScreenState extends State<StageMapScreen> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          const WoodRibbon(title: '징검다리', fontSize: 21),
+                          const WoodRibbon(title: '징검다리', fontSize: 21, minWidth: 176),
+                          Align(alignment: Alignment.centerRight, child: _StarCount(d.totalStars)),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: RoundIconButton(
@@ -195,14 +217,37 @@ class _StageMapScreenState extends State<StageMapScreen> {
                                           onTap: () => _tapStone(i, i <= cur),
                                         ),
                                       ),
-                                    Positioned(
-                                      left: center(AppConstants.stageCount).dx - 100,
-                                      top: 6,
-                                      child: MarmotSprite(
-                                        pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
-                                        height: 56,
+                                    // 지역 이름 푯말(돌에서 넓은 쪽 옆).
+                                    for (final s in stageSpecs)
+                                      if (s.label.isNotEmpty)
+                                        Positioned(
+                                          left: _dx(s.stage) < 0 ? center(s.stage).dx + 50 : null,
+                                          right: _dx(s.stage) < 0 ? null : w - center(s.stage).dx + 50,
+                                          top: center(s.stage).dy - 22,
+                                          child: IgnorePointer(child: _AreaSign(s.label)),
+                                        ),
+                                    // 지금 갈 돌 옆에서 기다리는 마멋.
+                                    if (!allDone)
+                                      Positioned(
+                                        left: _dx(cur) < 0 ? center(cur).dx - 90 : center(cur).dx + 34,
+                                        top: center(cur).dy - 42,
+                                        width: 56,
+                                        child: const IgnorePointer(
+                                          child: Breathing(
+                                            amount: 0.03,
+                                            child: MarmotSprite(size: MarmotSize.small, height: 62),
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    if (allDone || cur < AppConstants.stageCount)
+                                      Positioned(
+                                        left: center(AppConstants.stageCount).dx - 100,
+                                        top: 6,
+                                        child: MarmotSprite(
+                                          pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
+                                          height: 56,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               );
@@ -288,6 +333,62 @@ class _LockedBody extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.35)),
+      ],
+    );
+  }
+}
+
+/// 지도 오른쪽 위: 모은 별.
+class _StarCount extends StatelessWidget {
+  const _StarCount(this.stars);
+  final int stars;
+
+  @override
+  Widget build(BuildContext context) {
+    return WoodPill(
+      padding: const EdgeInsets.fromLTRB(9, 4, 13, 7),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(Wood.starFull, width: 24, height: 24),
+          const SizedBox(width: 4),
+          Text('$stars', style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 지역 이름 나무 푯말.
+class _AreaSign extends StatelessWidget {
+  const _AreaSign(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WoodBox(
+          fill: const Color(0xFFEBCB9C),
+          radius: 11,
+          rimWidth: 4,
+          depth: 2,
+          padding: const EdgeInsets.fromLTRB(10, 3, 10, 4),
+          child: Text(label, style: const TextStyle(color: Wood.text, fontSize: 15, height: 1.1)),
+        ),
+        Container(
+          width: 8,
+          height: 15,
+          decoration: const BoxDecoration(
+            color: Wood.rim,
+            border: Border(
+              left: BorderSide(color: Wood.outline, width: 1.6),
+              right: BorderSide(color: Wood.outline, width: 1.6),
+              bottom: BorderSide(color: Wood.outline, width: 1.6),
+            ),
+          ),
+        ),
       ],
     );
   }

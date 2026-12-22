@@ -8,3 +8,7 @@ export 'marmot_popup.dart';
 export 'marmot_tabs.dart';
 export 'outlined_text.dart';
 export 'wood.dart';
+export 'breathing.dart';
+export 'confetti.dart';
+export 'hello_marmot.dart';
+export 'phone_frame.dart';

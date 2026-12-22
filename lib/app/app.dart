@@ -4,9 +4,11 @@ import '../screens/loading_screen.dart';
 import '../screens/title_screen.dart';
 import '../screens/game_flow.dart';
 import '../services/audio_service.dart';
+import '../services/boot_splash.dart';
 import '../services/loading_task.dart';
 import 'app_constants.dart';
 import 'theme.dart';
+import 'widgets/phone_frame.dart';
 
 /// 앱 뿌리. 로딩 → 타이틀로 이어진다.
 class MarmotApp extends StatefulWidget {
@@ -38,9 +40,27 @@ class _MarmotAppState extends State<MarmotApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       AudioService.instance.resumeBgm();
-    } else if (state == AppLifecycleState.paused) {
+    } else if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      // 웹은 탭을 가리면 hidden만 온다(paused는 오지 않는다).
       AudioService.instance.pauseBgm();
     }
+  }
+
+  /// 타이틀로. 웹은 HTML 첫 화면이 덮고 있으므로 바로 바꿔 끼우고, 다 그려진 뒤 첫 화면을 걷는다.
+  void _openTitle() {
+    final nav = _navKey.currentState;
+    if (nav == null) return;
+    if (!BootSplash.active) {
+      nav.pushReplacement(fadeRoute<void>(const TitleScreen()));
+      return;
+    }
+    nav.pushReplacement(
+      PageRouteBuilder<void>(transitionDuration: Duration.zero, pageBuilder: (_, __, ___) => const TitleScreen()),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => BootSplash.done());
+      WidgetsBinding.instance.scheduleFrame();
+    });
   }
 
   @override
@@ -50,9 +70,10 @@ class _MarmotAppState extends State<MarmotApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorKey: _navKey,
+      builder: (_, child) => PhoneFrame(child: child!),
       home: LoadingScreen(
         tasks: widget.tasks ?? defaultLoadingTasks(),
-        onDone: () => _navKey.currentState?.pushReplacement(fadeRoute(const TitleScreen())),
+        onDone: _openTitle,
       ),
     );
   }

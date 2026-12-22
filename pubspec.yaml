@@ -21,6 +21,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/marmot/
+    - assets/images/hello/
     - assets/images/tiles/
     - assets/images/ui/
     - assets/images/bg/
@@ -29,4 +30,8 @@ flutter:
     - family: Jua
       fonts:
         - asset: assets/fonts/Jua-Regular.ttf
+    # Flutter 웹은 Roboto가 없으면 첫 화면 전에 구글에서 받아 온다. 작은 글꼴로 대신해 그 대기를 없앤다.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Jua-Latin.ttf
 

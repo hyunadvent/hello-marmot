@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_constants.dart';
 import '../app/palette.dart';
 import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
@@ -89,14 +90,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
                           Positioned.fill(
                             child: EaredCard(
                               title: _tab == 0 ? '기록' : '마멋 도감',
-                              titleIcon: _tab == 0 ? Icons.pets : Icons.menu_book_rounded,
+                              titleIcon: _tab == 0 ? Icons.history_rounded : Icons.menu_book_rounded,
                               child: _tab == 0 ? _RecordsTab(data: d) : _DexTab(data: d),
                             ),
                           ),
                           const Positioned(
                             right: 4,
                             top: -6,
-                            child: MarmotSprite(pose: MarmotPose.sleeping, height: 64),
+                            child: Breathing(amount: 0.03, child: MarmotSprite(pose: MarmotPose.sleeping, height: 64)),
                           ),
                           Positioned(
                             left: -6,
@@ -114,7 +115,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     const SizedBox(height: 4),
                     MarmotTabs(
                       labels: const ['기록', '마멋 도감'],
-                      icons: const [Icons.history_rounded, Icons.star_rounded],
+                      icons: const [Icons.history_rounded, Icons.menu_book_rounded],
                       index: _tab,
                       onChanged: (i) => setState(() => _tab = i),
                     ),
@@ -122,7 +123,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const MarmotSprite(pose: MarmotPose.wave, height: 90),
+                        const HelloMarmot(height: 90),
                         const SizedBox(width: 6),
                         Expanded(
                           child: PrimaryButton(
@@ -166,15 +167,33 @@ class _TopBar extends StatelessWidget {
                 children: [
                   Image.asset(Wood.iconMarmotHead, width: 32, height: 29),
                   const SizedBox(width: 6),
-                  Text('Lv.${data.level}', style: const TextStyle(color: Color(0xFF7FA040), fontSize: 17, height: 1.1)),
-                  const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      data.playerName,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.1),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'Lv.${data.level}',
+                              style: const TextStyle(color: Color(0xFF7FA040), fontSize: 15.5, height: 1.1),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                data.playerName,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Wood.text, fontSize: 15.5, height: 1.1),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        _LevelBar(progress: data.levelProgress),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 6),
                   const Icon(Icons.edit_rounded, color: Wood.textSub, size: 17),
                 ],
               ),
@@ -200,10 +219,40 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// 다음 레벨까지의 막대.
+class _LevelBar extends StatelessWidget {
+  const _LevelBar({required this.progress});
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 7,
+      decoration: BoxDecoration(
+        color: Wood.creamDeep,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: Wood.innerLine),
+      ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: progress.clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder:
+            (_, v, __) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: v,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: const Color(0xFF9CC45E), borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+      ),
+    );
+  }
+}
+
 class _Pill extends StatelessWidget {
-  const _Pill(this.icon, this.label, this.value, this.color);
+  const _Pill(this.icon, this.value, this.color);
   final IconData icon;
-  final String label;
   final String value;
   final Color color;
 
@@ -221,7 +270,7 @@ class _Pill extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: Palette.outline),
           const SizedBox(width: 3),
-          Text('$label $value', style: const TextStyle(fontSize: 15, color: Wood.text)),
+          Text(value, style: const TextStyle(fontSize: 15, color: Wood.text)),
         ],
       ),
     );
@@ -231,6 +280,28 @@ class _Pill extends StatelessWidget {
 class _RecordsTab extends StatelessWidget {
   const _RecordsTab({required this.data});
   final SaveData data;
+
+  String _greeting() => switch (DateTime.now().hour) {
+    >= 5 && < 11 => '좋은 아침이에요! 마멋도 막 깼어요.',
+    >= 11 && < 17 => '오늘도 마멋마멋한 하루예요!',
+    >= 17 && < 22 => '좋은 저녁이에요! 간식 시간이에요.',
+    _ => '늦은 밤이네요. 마멋은 졸려요...',
+  };
+
+  String _next() {
+    if (data.highestCleared >= AppConstants.stageCount) return '징검다리를 모두 건넜어요!';
+    final n = data.currentStage;
+    // 숫자를 읽은 끝소리에 맞춘 말끝(칠이에요 · 이예요).
+    return '다음은 스테이지 $n${const {2, 4, 5, 9}.contains(n % 10) ? '예요' : '이에요'}.';
+  }
+
+  static String _ago(DateTime at) {
+    final d = DateTime.now().difference(at);
+    if (d.inMinutes < 1) return '방금';
+    if (d.inHours < 1) return '${d.inMinutes}분 전';
+    if (d.inDays < 1) return '${d.inHours}시간 전';
+    return '${d.inDays}일 전';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,11 +315,11 @@ class _RecordsTab extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFB5CC7E), width: 2),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.local_florist_rounded, color: Palette.clover),
-              SizedBox(width: 8),
-              Expanded(child: Text('오늘도 마멋마멋한 하루가 시작됐어요!\n마멋들과 함께 풀밭을 지켜 주세요!', style: AppText.body)),
+              const Icon(Icons.local_florist_rounded, color: Palette.clover),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${_greeting()}\n${_next()}', style: AppText.body.copyWith(height: 1.35))),
             ],
           ),
         ),
@@ -276,33 +347,46 @@ class _RecordsTab extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
-                            Icon(
-                              r.cleared ? Icons.auto_awesome_rounded : Icons.close_rounded,
-                              color: r.cleared ? Palette.riceCrackerDeep : Palette.heart,
+                            SizedBox(
+                              width: 44,
+                              child: Center(
+                                child: MarmotSprite(
+                                  size: MarmotSize.small,
+                                  pose: r.cleared ? MarmotPose.victory : MarmotPose.fleeing,
+                                  height: r.cleared ? 60 : 50,
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('${r.title} ${r.cleared ? '클리어!' : '실패'}', style: AppText.heading),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${r.title} ${r.cleared ? '클리어!' : '실패'}',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppText.heading,
+                                        ),
+                                      ),
+                                      Text(_ago(r.at), style: AppText.sub.copyWith(fontSize: 13)),
+                                    ],
+                                  ),
                                   const SizedBox(height: 4),
                                   Wrap(
                                     spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
-                                      _Pill(
-                                        Icons.star_rounded,
-                                        '별',
-                                        '${r.stars}',
-                                        Palette.riceCracker.withValues(alpha: 0.5),
-                                      ),
+                                      if (r.cleared) StarRow(filled: r.stars, size: 21),
                                       _Pill(
                                         Icons.emoji_events_rounded,
-                                        '점수',
                                         '${r.score}',
                                         Palette.grassLight.withValues(alpha: 0.5),
                                       ),
-                                      _Pill(Icons.timer_rounded, '', formatSeconds(r.seconds), Palette.creamDeep),
+                                      _Pill(Icons.timer_rounded, formatSeconds(r.seconds), Palette.creamDeep),
                                     ],
                                   ),
                                 ],
@@ -407,7 +491,17 @@ class _PoseSlot extends StatelessWidget {
           child:
               unlocked
                   ? MarmotSprite(size: size, pose: pose, height: 52)
-                  : const Center(child: Icon(Icons.lock_rounded, color: Palette.textSub, size: 30)),
+                  // 아직 못 본 모습은 그림자로만 보여 준다.
+                  : Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      ColorFiltered(
+                        colorFilter: const ColorFilter.mode(Color(0x59805C3C), BlendMode.srcIn),
+                        child: MarmotSprite(size: size, pose: pose, height: 52),
+                      ),
+                      Positioned(bottom: 2, child: Image.asset(Wood.lock, height: 22)),
+                    ],
+                  ),
         ),
         const SizedBox(height: 2),
         Text(unlocked ? label : '$need마리', style: AppText.sub.copyWith(fontSize: 14.5)),

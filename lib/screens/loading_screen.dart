@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
+import '../services/boot_splash.dart';
 import '../services/loading_task.dart';
 
 /// 로딩 화면. [tasks]를 차례로 실행하며 무게에 따라 진행 막대를 채운다.
@@ -40,15 +41,15 @@ class _LoadingScreenState extends State<LoadingScreen> {
       done += task.weight;
       if (!mounted) return;
       setState(() => _target = total == 0 ? 1 : done / total);
-      // 막대가 눈에 보이도록 아주 잠깐 쉰다.
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      // 막대가 눈에 보이도록 아주 잠깐 쉰다(웹은 HTML 첫 화면이 덮고 있어 쉴 필요가 없다).
+      if (!BootSplash.active) await Future<void>.delayed(const Duration(milliseconds: 120));
     }
     if (!mounted) return;
     setState(() {
       _target = 1;
       _label = '준비 끝!';
     });
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!BootSplash.active) await Future<void>.delayed(const Duration(milliseconds: 300));
     if (mounted) widget.onDone();
   }
 

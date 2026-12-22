@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
+import '../../services/audio_service.dart';
 import 'game_art.dart';
 import 'game_controller.dart';
 
@@ -118,7 +119,7 @@ class TopHud extends StatelessWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Image.asset(GameArt.iconMarmotHead, width: 30, height: 27),
+                                    Image.asset(ArtAssets.riceBag, width: 28, height: 30),
                                     const SizedBox(width: 4),
                                     Text(
                                       'x$pouch',
@@ -203,23 +204,13 @@ class BottomHud extends StatelessWidget {
           _HudButton(
             key: keys.undo,
             asset: GameArt.iconUndo,
-            label: c.undoUsed ? '취소 0' : '취소 1',
+            label: '되돌리기',
+            badge: c.undoUsed ? 0 : 1,
             enabled: c.canUndo,
             onTap: c.undo,
           ),
           _HudButton(key: keys.hint, asset: GameArt.iconBulb, label: '힌트', enabled: !c.busy, onTap: c.requestHint),
-          SizedBox(
-            key: keys.pass,
-            width: 84,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (w, a) => ScaleTransition(scale: a, child: w),
-              child:
-                  showPass
-                      ? _PassButton(key: const ValueKey('pass'), enabled: c.canPass, onTap: c.pass)
-                      : const SizedBox(key: ValueKey('none'), height: 70),
-            ),
-          ),
+          if (showPass) SizedBox(key: keys.pass, width: 84, child: _PassButton(enabled: c.canPass, onTap: c.pass)),
         ],
       ),
     );
@@ -233,8 +224,11 @@ class _HudButton extends StatelessWidget {
     required this.label,
     required this.enabled,
     required this.onTap,
+    this.badge,
   });
 
+  /// 남은 횟수 딱지(없으면 안 보인다).
+  final int? badge;
   final String asset;
   final String label;
   final bool enabled;
@@ -249,7 +243,33 @@ class _HudButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _RoundButton(icon: asset, size: 62, onTap: enabled ? onTap : null, semantic: label),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _RoundButton(icon: asset, size: 62, onTap: enabled ? onTap : null, semantic: label),
+                if (badge != null)
+                  Positioned(
+                    right: -5,
+                    top: -3,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 24,
+                        height: 24,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: badge! > 0 ? const Color(0xFFE0705C) : const Color(0xFFB79B7E),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFFFFF8EA), width: 2),
+                        ),
+                        child: Text(
+                          '$badge',
+                          style: const TextStyle(fontFamily: _jua, fontSize: 14, height: 1.1, color: Color(0xFFFFF8EA)),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 1),
             Text(
               label,
@@ -269,7 +289,7 @@ class _HudButton extends StatelessWidget {
 
 /// 기다리기: 쌀과자 노랑 알약 버튼.
 class _PassButton extends StatelessWidget {
-  const _PassButton({super.key, required this.enabled, required this.onTap});
+  const _PassButton({required this.enabled, required this.onTap});
   final bool enabled;
   final VoidCallback onTap;
 
@@ -321,7 +341,10 @@ class _RemainingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final weights = [for (final w in const [1, 2, 3]) if (c.totalOf(w) > 0) w];
+    final weights = [
+      for (final w in const [1, 2, 3])
+        if (c.totalOf(w) > 0) w,
+    ];
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -397,12 +420,7 @@ class _TitleRibbon extends StatelessWidget {
 
 /// 나무 테 둥근 버튼 + 아이콘.
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.icon,
-    required this.size,
-    required this.onTap,
-    required this.semantic,
-  });
+  const _RoundButton({required this.icon, required this.size, required this.onTap, required this.semantic});
   final String icon;
   final double size;
   final VoidCallback? onTap;
@@ -455,7 +473,13 @@ class _PressableState extends State<_Pressable> {
       onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) => setState(() => _down = false),
-      onTap: widget.onTap,
+      onTap:
+          widget.onTap == null
+              ? null
+              : () {
+                AudioService.instance.playSfx(Sfx.button);
+                widget.onTap!();
+              },
       child: AnimatedScale(scale: _down ? 0.9 : 1, duration: const Duration(milliseconds: 70), child: widget.child),
     );
   }

@@ -73,25 +73,35 @@ class MarmotPopup extends StatelessWidget {
 
 /// 팝업을 띄운다. [actions]는 보통 [PrimaryButton]·[SecondaryButton] 목록이고,
 /// 팝업을 닫으려면 버튼에서 `Navigator.pop(context, 값)`을 부른다.
+/// [overlay]는 팝업 위에 화면 가득 얹는 연출(색종이 등)이고 터치를 받지 않는다.
 Future<T?> showMarmotPopup<T>(
   BuildContext context, {
   required String title,
   required Widget child,
   required List<Widget> Function(BuildContext) actions,
   bool barrierDismissible = true,
+  Widget? overlay,
 }) {
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: title,
-    barrierColor: Colors.black54,
-    transitionDuration: const Duration(milliseconds: 160),
+    barrierColor: const Color(0x99402A18), // 검정 대신 나무 그늘 같은 갈색
+    transitionDuration: const Duration(milliseconds: 200),
     transitionBuilder:
         (_, anim, __, w) => ScaleTransition(
-          scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+          // 닫힐 때는 튀지 않고 살짝 작아지며 사라진다.
+          scale: Tween(
+            begin: 0.82,
+            end: 1.0,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn)),
           child: FadeTransition(opacity: anim, child: w),
         ),
-    pageBuilder: (ctx, _, __) => MarmotPopup(title: title, actions: actions(ctx), child: child),
+    pageBuilder: (ctx, _, __) {
+      final popup = MarmotPopup(title: title, actions: actions(ctx), child: child);
+      if (overlay == null) return popup;
+      return Stack(children: [Positioned.fill(child: popup), Positioned.fill(child: IgnorePointer(child: overlay))]);
+    },
   );
 }
 

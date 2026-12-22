@@ -72,6 +72,9 @@ class SaveService extends ChangeNotifier {
       return _commit();
     }
 
+    // 한 칸도 열지 않고 나간 판은 실패로 남기지 않는다.
+    if (!o.cleared && o.seconds == 0 && o.score == 0 && o.fedMarmots.values.every((n) => n == 0)) return _commit();
+
     String title;
     if (launch is StageLaunch) {
       title = '스테이지 ${launch.stage}';
