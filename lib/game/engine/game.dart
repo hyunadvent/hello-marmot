@@ -556,12 +556,32 @@ class MarmotGame {
     }
   }
 
+  /// 숨은 마멋이 하나도 안 남았으면 남은 빈 칸을 모두 연다(놓는 순간 판정일 때만).
+  void _openRest(List<GameEvent> ev) {
+    if (_timers.isNotEmpty) return;
+    final rest = <int>[];
+    for (var i = 0; i < cellCount; i++) {
+      if (_state[i] != CellState.closed) continue;
+      if (puzzle.weights[i] == 0) {
+        rest.add(i);
+      } else if (!_fed.contains(i)) {
+        return;
+      }
+    }
+    if (rest.isEmpty) return;
+    for (final i in rest) {
+      _state[i] = CellState.opened;
+    }
+    ev.add(RestOpened(rest));
+  }
+
   void _checkEnd(List<GameEvent> ev, Set<int> woken, {bool justCompleted = false}) {
     if (_hearts <= 0) {
       _status = GameStatus.failed;
       ev.add(GameFailed(canRevive));
       return;
     }
+    if (instantJudge) _openRest(ev);
     if (!allEmptyOpened) return;
     // 마감 판정(rules.md "클리어 판정"):
     //  가. 이번 동작이 마지막 빈 칸을 열었으면, 쌀과자 양이 틀린(1개 이상인데 다른) 마멋이 깬다.

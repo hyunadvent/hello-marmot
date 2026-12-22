@@ -27,6 +27,8 @@ class SoundAssets {
   static const star = 'audio/sfx_star.wav';
   /// 승리 징글, 1.70초
   static const win = 'audio/sfx_win.wav';
+  /// 마지막 마멋 뒤 남은 칸이 촤르르 열림(올라가는 마림바), 1.50초
+  static const sweep = 'audio/sfx_sweep.wav';
   /// 실패(처지는 네 음), 1.70초
   static const lose = 'audio/sfx_lose.wav';
 
@@ -36,7 +38,7 @@ class SoundAssets {
   static const bgmFast = 'audio/bgm_fast.wav';
 
   /// 효과음 전부(미리 읽기용).
-  static const effects = <String>[button, reveal, place, pickup, eat, alarm, calm, flee, heartLose, star, win, lose];
+  static const effects = <String>[button, reveal, place, pickup, eat, alarm, calm, flee, heartLose, star, win, sweep, lose];
 
   /// 미리 읽을 소리 전부.
   static const all = <String>[...effects, bgmNormal, bgmFast];

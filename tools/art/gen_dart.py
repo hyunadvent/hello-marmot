@@ -208,6 +208,7 @@ SOUNDS = {
     "heartLose": ("sfx_heart_lose", "하트 잃음(퉁)"),
     "star": ("sfx_star", "별 획득(반짝)"),
     "win": ("sfx_win", "승리 징글"),
+    "sweep": ("sfx_sweep", "마지막 마멋 뒤 남은 칸이 촤르르 열림(올라가는 마림바)"),
     "lose": ("sfx_lose", "실패(처지는 네 음)"),
 }
 

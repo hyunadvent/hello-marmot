@@ -159,6 +159,9 @@ class GameController extends ChangeNotifier {
   /// 방금 연 칸들의 순서(물결처럼 열리는 연출용).
   final Map<int, int> revealOrder = {};
 
+  /// 마지막 마멋 뒤 저절로 열리는 칸(뒤집히며 튀어 오르는 연출).
+  final Set<int> sweeping = {};
+
   /// 먹는 중(진정 직후 잠들기 전) 칸.
   final Set<int> eating = {};
 
@@ -333,6 +336,7 @@ class GameController extends ChangeNotifier {
     eating.clear();
     flees.clear();
     revealOrder.clear();
+    sweeping.clear();
     _clock
       ..stop()
       ..reset();
@@ -420,6 +424,8 @@ class GameController extends ChangeNotifier {
     final audio = AudioService.instance;
     final haptic = HapticService.instance;
     GameStatus? ended;
+    final sweepNext = events.any((e) => e is RestOpened);
+    var lastMarmot = -1;
     for (final e in events) {
       if (_disposed) return;
       switch (e) {
@@ -430,8 +436,11 @@ class GameController extends ChangeNotifier {
             _vState[cells[i]] = CellState.opened;
           }
           audio.playSfx(Sfx.reveal);
+          haptic.open(cells.length);
           notifyListeners();
           await _wait(min(90 + cells.length * 14, 420));
+        case RestOpened(:final cells):
+          await _sweepRest(cells, lastMarmot);
         case CookiesChanged(:final cell, :final from, :final to):
           _vCookies[cell] = to;
           audio.playSfx(to > from ? Sfx.place : Sfx.pickup);
@@ -472,11 +481,12 @@ class GameController extends ChangeNotifier {
           for (final (c, _) in fed) {
             _vFed.add(c);
             eating.add(c);
+            lastMarmot = c;
           }
           audio.playSfx(Sfx.eat);
           haptic.light();
           notifyListeners();
-          await _wait(900);
+          await _wait(sweepNext ? 620 : 900); // 마지막 마멋이면 곧바로 촤르르
           for (final (c, _) in fed) {
             eating.remove(c);
           }
@@ -494,6 +504,7 @@ class GameController extends ChangeNotifier {
         case MarmotFled(:final cell, :final weight, :final heartsLeft):
           _vTimers.remove(cell);
           _vState[cell] = CellState.fled;
+          lastMarmot = cell;
           audio.playSfx(Sfx.flee);
           haptic.heavy();
           if (timing.scale > 0) {
@@ -537,6 +548,33 @@ class GameController extends ChangeNotifier {
       audio.setBgmFast(false);
       onEnd?.call(ended);
     }
+  }
+
+  /// 남은 빈 칸을 [from](마지막 마멋)에서 가까운 칸부터 물결처럼 연다.
+  Future<void> _sweepRest(List<int> cells, int from) async {
+    final ox = from < 0 ? (cols - 1) / 2 : from % cols, oy = from < 0 ? (rows - 1) / 2 : from ~/ cols;
+    final waves = SplayTreeMap<int, List<int>>();
+    for (final c in cells) {
+      final dx = c % cols - ox, dy = c ~/ cols - oy;
+      (waves[sqrt(dx * dx + dy * dy).round()] ??= []).add(c);
+    }
+    final step = (900 ~/ waves.length).clamp(55, 110);
+    final haptic = HapticService.instance;
+    revealOrder.clear();
+    AudioService.instance.playSfx(cells.length < 4 ? Sfx.reveal : Sfx.sweep);
+    haptic.sweep(waves.length, step);
+    var left = waves.length;
+    for (final wave in waves.values) {
+      for (final c in wave) {
+        sweeping.add(c);
+        _vState[c] = CellState.opened;
+      }
+      haptic.sweepTick(last: --left == 0);
+      notifyListeners();
+      await _wait(step);
+      if (_disposed) return;
+    }
+    await _wait(450);
   }
 
   String? _rejectText(RejectReason r) => switch (r) {

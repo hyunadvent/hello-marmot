@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
 import 'package:hello_marmot/game/game_contract.dart';
@@ -68,7 +71,7 @@ void main() {
   });
 
   test('마멋 칸을 열면 바로 도망, 하트 0이면 실패 → 이어 하기', () async {
-    final c = _controller(const StageLaunch(1));
+    final c = _controller(const StageLaunch(2)); // 마멋 4마리: 세 마리가 도망가도 한 마리 남는다
     final ends = <GameStatus>[];
     c.onEnd = ends.add;
     c.tapCell(c.game!.startCell);
@@ -92,6 +95,69 @@ void main() {
     await _settle();
     expect(c.status, GameStatus.playing);
     expect(c.hearts, 1);
+    c.dispose();
+  });
+
+  test('칸을 열면 진동이 오고, 진동 설정을 끄면 오지 않는다', () async {
+    final buzz = <Object?>[];
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') buzz.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => m.setMockMethodCallHandler(SystemChannels.platform, null));
+    var c = _controller(const StageLaunch(1));
+    c.tapCell(c.game!.startCell);
+    await _settle();
+    expect(buzz, ['HapticFeedbackType.mediumImpact']);
+    c.dispose();
+
+    buzz.clear();
+    await SaveService.instance.updateSettings(SaveService.instance.settings.copyWith(haptic: false));
+    c = _controller(const StageLaunch(1));
+    c.tapCell(c.game!.startCell);
+    await _settle();
+    expect(buzz, isEmpty);
+    c.dispose();
+  });
+
+  test('마지막 마멋을 찾으면 남은 칸이 가까운 곳부터 차례로 열린다', () async {
+    final c = _controller(const StageLaunch(11));
+    c.tapCell(c.game!.startCell);
+    await _settle();
+    final marmots = [
+      for (var i = 0; i < c.cellCount; i++)
+        if (c.weightAt(i) > 0) i,
+    ];
+    final last = marmots.removeLast();
+    for (final i in marmots) {
+      c.setCookies(i, c.weightAt(i));
+      await _settle();
+    }
+    expect(c.status, GameStatus.playing);
+    final before = [for (var i = 0; i < c.cellCount; i++) c.stateAt(i)];
+    expect(c.weightAt(last), greaterThan(0));
+    final order = <int>[];
+    c.addListener(() {
+      for (final i in c.sweeping) {
+        if (!order.contains(i)) order.add(i);
+      }
+    });
+    c.setCookies(last, c.weightAt(last));
+    await _settle();
+    expect(c.status, GameStatus.cleared);
+    expect(order.toSet(), {
+      for (var i = 0; i < c.cellCount; i++)
+        if (before[i] == CellState.closed && c.weightAt(i) == 0) i,
+    });
+    double far(int i) {
+      final dx = (i % c.cols - last % c.cols).toDouble(), dy = (i ~/ c.cols - last ~/ c.cols).toDouble();
+      return sqrt(dx * dx + dy * dy).roundToDouble();
+    }
+    for (var k = 1; k < order.length; k++) {
+      expect(far(order[k]), greaterThanOrEqualTo(far(order[k - 1])));
+    }
+    expect(c.outcome(NextAction.next).stars, 3);
     c.dispose();
   });
 

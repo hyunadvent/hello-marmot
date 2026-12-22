@@ -499,8 +499,41 @@ void main() {
       final g = real(['00', '00', '10'], sc: 0);
       g.open(g.startCell);
       final m = ix(g, 0, 2);
-      expect(only<MarmotFed>(g.setCookies(m, 1)).fed, [(m, 1)]);
-      expect(g.open(ix(g, 1, 2)).last, isA<GameCleared>());
+      final e = g.setCookies(m, 1);
+      expect(only<MarmotFed>(e).fed, [(m, 1)]);
+      expect(e.last, isA<GameCleared>());
+    });
+
+    test('마지막 마멋을 먹이면 남은 빈 칸이 모두 열리고 클리어', () {
+      final g = real(['0000', '0000', '2001']);
+      g.open(g.startCell);
+      final first = g.setCookies(ix(g, 0, 2), 2);
+      expect(first.whereType<RestOpened>(), isEmpty, reason: '아직 한 마리 남았다');
+      expect(g.isPlaying, isTrue);
+      final e = g.setCookies(ix(g, 3, 2), 1);
+      expect(only<RestOpened>(e).cells, [ix(g, 1, 2), ix(g, 2, 2)]);
+      expect(e.last, isA<GameCleared>());
+      expect(g.allEmptyOpened, isTrue);
+      expect(g.stars, 3);
+      expect(g.fedMarmots, {1: 1, 2: 1, 3: 0});
+    });
+
+    test('마지막 마멋이 도망가도 하트가 남았으면 남은 칸이 열리고 클리어, 하트가 0이면 실패', () {
+      final g = real(['0000', '0000', '2001']);
+      g.open(g.startCell);
+      g.setCookies(ix(g, 0, 2), 2);
+      final e = g.open(ix(g, 3, 2));
+      expect(e.whereType<RestOpened>().length, 1);
+      expect(e.last, isA<GameCleared>());
+      expect(g.stars, 2);
+
+      final f = real(['0000', '0000', '1011'], sc: 1);
+      f.open(f.startCell);
+      for (final c in [0, 2, 3]) {
+        f.open(ix(f, c, 2));
+      }
+      expect(f.isFailed, isTrue);
+      expect(f.stateOf(ix(f, 1, 2)), CellState.closed);
     });
 
     test('놓는 순간 판정: 맞게 다 먹이고 빈 칸을 다 열면 클리어(별 = 남은 하트)', () {

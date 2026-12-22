@@ -164,6 +164,7 @@ class _Board extends StatelessWidget {
                         eating: c.eating.contains(i),
                         fed: c.isFedAt(i),
                         revealDelay: c.revealOrder[i] ?? 0,
+                        sweep: c.sweeping.contains(i),
                         stepDir: (i % c.cols) < c.cols / 2 ? -1 : 1,
                       ),
                     ),
@@ -254,6 +255,7 @@ class CellTile extends StatefulWidget {
     required this.eating,
     this.fed = false,
     required this.revealDelay,
+    this.sweep = false,
     required this.stepDir,
   });
 
@@ -272,6 +274,9 @@ class CellTile extends StatefulWidget {
   /// 숫자로 확정돼 마멋이 나와 쌀과자를 먹은 닫힌 칸.
   final bool fed;
   final int revealDelay;
+
+  /// 마지막 마멋 뒤 저절로 열리는 칸: 덤불이 튀어 올라 사라지고 바닥이 통통 나타난다.
+  final bool sweep;
 
   /// 깨어난 마멋이 한 발씩 나아갈 쪽(−1 왼쪽, 1 오른쪽: 가까운 판 가장자리).
   final int stepDir;
@@ -312,6 +317,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     _syncPulse();
     if (old.state == CellState.closed && widget.state == CellState.opened) {
       _reveal.value = 0;
+      _reveal.duration = Duration(milliseconds: widget.sweep ? 440 : 240);
       final delay = min(widget.revealDelay * 14, 380);
       Future<void>.delayed(Duration(milliseconds: delay), () {
         if (mounted) _reveal.forward(from: 0);
@@ -349,6 +355,37 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     gaplessPlayback: true,
     filterQuality: FilterQuality.medium,
   );
+
+  /// 촤르르 열리는 한 칸: 덤불이 살짝 돌며 튀어 오르고, 바닥이 통통, 반짝이 하나.
+  Widget _sweepPop(double t, Widget floor, Widget bush) {
+    final s = widget.size;
+    final out = Curves.easeOutCubic.transform((t / 0.75).clamp(0.0, 1.0));
+    final side = (widget.row * 3 + widget.col).isEven ? 1.0 : -1.0;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Transform.scale(scale: 0.72 + 0.28 * Curves.easeOutBack.transform(t), child: floor),
+        if (out < 1)
+          Opacity(
+            opacity: 1 - out,
+            child: Transform.translate(
+              offset: Offset(side * s * 0.12 * out, -s * 0.5 * out),
+              child: Transform.rotate(
+                angle: side * 0.4 * out,
+                child: Transform.scale(scale: 1 + 0.12 * sin(pi * out) - 0.3 * out, child: bush),
+              ),
+            ),
+          ),
+        Positioned(
+          left: s * (0.5 + side * 0.22 - 0.2),
+          top: s * (0.12 - 0.3 * out),
+          width: s * 0.4,
+          height: s * 0.4,
+          child: Opacity(opacity: sin(pi * t), child: Image.asset(ArtAssets.sparkle)),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -434,6 +471,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         return AnimatedBuilder(
           animation: _reveal,
           builder: (context, child) {
+            if (widget.sweep && _reveal.value < 1) return _sweepPop(_reveal.value, child!, closedTile);
             final v = Curves.easeOut.transform(_reveal.value);
             return Stack(
               clipBehavior: Clip.none,

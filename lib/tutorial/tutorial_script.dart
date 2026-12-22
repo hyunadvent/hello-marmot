@@ -105,7 +105,6 @@ List<TutorialLine> tutorialScript(int step) {
       ];
     case 2:
       final a = at(0, 4), b = at(0, 5), mid = at(4, 4), one = at(0, 3), two = at(1, 4), two2 = at(3, 3);
-      final empties = {at(5, 4), at(4, 5), at(5, 5)};
       return [
         const TutorialLine('이번엔 마멋이 여러 마리야.\n숫자 여러 개를 이어 보면 자리를 찾을 수 있어.'),
         TutorialLine(
@@ -137,22 +136,9 @@ List<TutorialLine> tutorialScript(int step) {
           allow: _cookiesOn({mid}),
           done: (c) => c.cookiesAt(mid) == 1,
         ),
-        TutorialLine(
-          '주머니가 0이 됐지? 숨은 마멋을 다 먹였다는 뜻이야.\n그럼 남은 닫힌 칸은 모두 비어 있어!',
+        const TutorialLine(
+          '마지막 마멋까지 찾았더니 남은 칸이 촤르르!\n마멋을 모두 찾으면 빈 칸은 저절로 열리고 판을 깨.',
           pose: MarmotPose.victory,
-          target: _hud(HudSpot.pouch),
-        ),
-        TutorialLine(
-          '남은 빈 칸을 모두 눌러 열어 줘. 빈 칸을 다 열면 판을 깨!',
-          pose: MarmotPose.idle,
-          target: (c) {
-            for (final e in empties) {
-              if (c.stateAt(e) == CellState.closed) return TutorialTarget.cell(e);
-            }
-            return null;
-          },
-          allow: (input, c) => (input is OpenInput && empties.contains(input.cell)),
-          done: (c) => c.game?.isCleared ?? false,
         ),
         const TutorialLine('잘했어! 숫자를 이어 보고 주머니까지 보면\n마멋 자리를 다 찾을 수 있어. 2단계 끝!', pose: MarmotPose.victory, finish: true),
       ];

@@ -60,6 +60,7 @@ class AppAssets {
     Sfx.win: SoundAssets.win,
     Sfx.lose: SoundAssets.lose,
     Sfx.star: SoundAssets.star,
+    Sfx.sweep: SoundAssets.sweep,
   };
 
   static const bgmNormal = SoundAssets.bgmNormal;

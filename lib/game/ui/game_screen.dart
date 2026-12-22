@@ -194,7 +194,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   // ---- 일시정지 ----
 
   Future<void> _pause() async {
-    if (_leaving || _c.paused) return;
+    if (_leaving || _c.paused || _c.status == GameStatus.cleared) return; // 깨는 연출 중에는 멈추지 않는다
     setState(() => _menuCell = null);
     _c.pauseClock();
     while (true) {

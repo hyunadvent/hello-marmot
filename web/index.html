@@ -135,6 +135,26 @@
         },
         fail: function () { if (!gone) { clearInterval(timer); el.classList.add('failed'); } }
       };
+      // 진동(lib/services/haptic_web.dart 가 부른다). 무늬는 [떨림, 쉼, 떨림 …] ms.
+      // 아이폰 사파리는 vibrate 가 없어, 스위치 모양 체크박스를 눌러 나는 톡 느낌을 대신 쓴다(iOS 버전에 따라 안 될 수 있다).
+      var tick = null;
+      window.marmotHaptic = function (pattern) {
+        if (navigator.vibrate) { navigator.vibrate(pattern); return; }
+        if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+        if (!tick) {
+          tick = document.createElement('label');
+          tick.style.display = 'none';
+          tick.setAttribute('aria-hidden', 'true');
+          var box = document.createElement('input');
+          box.type = 'checkbox'; box.setAttribute('switch', '');
+          tick.appendChild(box); document.body.appendChild(tick);
+        }
+        var at = 0;
+        for (var i = 0; i < pattern.length; i += 2) {
+          if (at === 0) tick.click(); else setTimeout(function () { tick.click(); }, at);
+          at += pattern[i] + (pattern[i + 1] || 0);
+        }
+      };
       // 길게 누르기(쌀과자 메뉴) 때 안드로이드 크롬의 문맥 메뉴를 막는다. 글자 입력 칸은 그대로 둔다.
       document.addEventListener('contextmenu', function (e) {
         if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault();

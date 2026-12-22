@@ -84,6 +84,14 @@ class CellsOpened extends GameEvent {
   String toString() => 'CellsOpened($cells)';
 }
 
+/// 마지막 마멋까지 찾아서(먹였거나 도망감) 남은 빈 칸이 모두 저절로 열렸다. 바로 뒤에 [GameCleared]가 온다.
+class RestOpened extends GameEvent {
+  const RestOpened(this.cells);
+  final List<int> cells;
+  @override
+  String toString() => 'RestOpened($cells)';
+}
+
 /// 쌀과자 수가 바뀌었다(0 = 회수).
 class CookiesChanged extends GameEvent {
   const CookiesChanged(this.cell, this.from, this.to);

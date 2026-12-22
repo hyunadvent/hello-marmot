@@ -275,6 +275,24 @@ def bgm(bpm: float, fast: bool):
     return out
 
 
+def sfx_sweep():
+    """남은 칸이 촤르르 열림: 풀 스치는 소리 위로 빠르게 올라가는 마림바, 끝에 종."""
+    global rng
+    rng = np.random.default_rng(11)  # 다른 소리를 바꾸지 않게 따로 뽑는다
+    notes = (60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 88)
+    parts = []
+    for k, m in enumerate(notes):
+        t0 = k * 0.075
+        parts.append((t0, marimba(note_hz(m), 0.34, 0.55 + 0.03 * k)))
+        for j in range(3):
+            d = rng.uniform(0.025, 0.05)
+            parts.append((t0 + j * 0.022, bandpass(noise(d), 2500, 7500) * env(int(SR * d), 0.002, d * 0.4) * rng.uniform(0.35, 0.7)))
+    end = len(notes) * 0.075
+    for m, v in ((84, 0.5), (88, 0.4), (91, 0.4)):
+        parts.append((end, bell(note_hz(m), 0.6, v)))
+    return mix(end + 0.6, parts)
+
+
 def main() -> None:
     write("sfx_reveal", sfx_open())
     write("sfx_eat", sfx_feed())
@@ -290,6 +308,7 @@ def main() -> None:
     write("sfx_heart_lose", sfx_heart())
     write("bgm_normal", bgm(104, False), peak=0.6, fade=0)
     write("bgm_fast", bgm(140, True), peak=0.6, fade=0)
+    write("sfx_sweep", sfx_sweep(), fade=0.05)
 
 
 if __name__ == "__main__":
