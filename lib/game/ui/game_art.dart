@@ -29,7 +29,7 @@ class GameArt {
   static const hexAwake = '$_t/hex_awake.png';
   static const hexHole = '$_t/hex_hole.png';
   static const hexGlow = '$_t/hex_glow.png';
-  static String hexBushAt(int row, int col) => '$_t/hex_bush_${(row * 7 + col * 3) % 3}.png';
+  static String hexBushAt(int row, int col) => '$_t/hex_bush_${(row * 2 + col) % 3}.png';
 
   /// 육각형 판에서만 쓰는 그림(그 판에 들어갈 때 미리 읽는다).
   static const hexAll = [

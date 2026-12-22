@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -42,14 +43,13 @@ def round_poly(pts, r: float, n=8):
     return out
 
 
-def cell_pts(inset: float, lift: float = 0.0, r: float = 9.0):
-    """칸 육각형을 [inset]만큼 줄인 윤곽. [lift]만큼 아래쪽 세 꼭짓점을 끌어올린다(잔디 덩어리)."""
+def cell_pts(inset: float, r: float = 9.0):
+    """칸 육각형을 [inset]만큼 줄인 윤곽."""
     rad = H / 2 - inset * 2 / R3
     pts = []
     for i in range(6):
         a = math.radians(-90 + 60 * i)
-        y = CY + rad * math.sin(a)
-        pts.append((CX + rad * math.cos(a), y - (lift if i in (2, 3, 4) else 0)))
+        pts.append((CX + rad * math.cos(a), CY + rad * math.sin(a)))
     return round_poly(pts, r)
 
 
@@ -90,74 +90,99 @@ def sand(seed=3, alt=False) -> Canvas:
     return c
 
 
-def along(pts, step: float):
-    """윤곽을 [step] 간격으로 걷는다: (x, y, 바깥 방향 x, y)."""
-    out, left = [], 0.0
-    for i in range(len(pts)):
-        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % len(pts)]
-        d = math.hypot(x1 - x0, y1 - y0)
-        if d < 1e-6:
-            continue
-        while left <= d:
-            t = left / d
-            out.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, (y1 - y0) / d, -(x1 - x0) / d))
-            left += step
-        left -= d
-    return out
+# 잔디 윗면: 여섯 변이 같은 정육각형. 아래로 흙 두께만큼 그대로 밀어 내린 기둥 모양이다.
+TOP_R, TOP_CY, DEPTH = 51.5, 54.5, 8.5
 
 
-def bush(seed: int) -> Image.Image:
-    """닫힌 칸: 갈색 흙 받침 위에 얹힌 보송한 육각형 잔디 덩어리."""
-    rnd = random.Random(seed)
+def top_hex(shrink: float = 0.0):
+    """윗면 꼭짓점 여섯(맨 위부터 시계 방향). [shrink]는 변에서 안쪽으로 들어간 거리."""
+    rad = TOP_R - shrink * 2 / R3
+    return [(CX + rad * math.sin(math.radians(60 * i)), TOP_CY - rad * math.cos(math.radians(60 * i))) for i in range(6)]
+
+
+def bush(kind: int) -> Image.Image:
+    """닫힌 칸: 정육각형으로 깎은 잔디 뚜껑. 여섯 변마다 빛이 다른 비탈과 평평한 가운데 육각형이 있다.
+    [kind]마다 클로버·꽃이 다르다."""
+    rnd = random.Random(300 + kind * 7)
     c = Canvas(W, H, 4.0, 4)
     k = c.k
-    sm = mask_of(cell_pts(3.6))
-    xx, yy = grid(sm.shape)
-    c.img.alpha_composite(_mask_layer(ndimage.binary_dilation(sm, iterations=int(1.8 * k)), (98, 64, 38)))
+    # 흙 옆면
+    face = mask_of(round_poly(top_hex(), 5))
+    sm = face.copy()
+    for d in range(0, int(DEPTH * k) + 1, 8):
+        sm |= shifted(face, 0, d)
+    c.img.alpha_composite(_mask_layer(ndimage.binary_dilation(sm, iterations=int(1.7 * k)), (98, 64, 38)))
     c.img.alpha_composite(_mask_layer(sm, (164, 118, 78)))
-    c.img.alpha_composite(_field_layer(sm & ~shifted(sm, 0, -int(7 * k)), sm, (132, 90, 56), 1.4 * k, 0.9))
-    for x, y in ((18, 87), (27, 93), (39, 100), (61, 101), (72, 94), (83, 87)):
-        x, y = x + rnd.uniform(-3, 3), y + rnd.uniform(-1, 1)
-        c.ellipse(x, y, rnd.uniform(1.4, 2.4), rnd.uniform(0.7, 1.1), (138, 96, 60), None)
+    c.img.alpha_composite(_field_layer(sm & ~shifted(sm, 0, -int(3.4 * k)), sm, (128, 86, 54), 0.8 * k, 0.9))
 
-    outline = cell_pts(4.6, lift=17)
+    # 윗면 윤곽: 변은 곧게, 결만 살짝. 잔 풀은 꼭짓점을 피해 모서리가 또렷하게 남는다.
     g = Canvas(W, H, 4.0, 4)
-    g.poly(outline, (0, 0, 0), None)
-    for x, y, nx, ny in along(outline, 2.7):
-        if ny > 0.3:  # 아래 두 변: 흙 위로 늘어진 풀 끝
-            x += rnd.uniform(-0.5, 0.5)
-            g.poly([(x - 2.1, y - 1.5), (x + rnd.uniform(-0.9, 0.9), y + rnd.uniform(1.8, 5.0)), (x + 2.1, y - 1.5)], (0, 0, 0), None)
-        else:  # 나머지: 보송한 잔 혹
-            r = rnd.uniform(1.3, 2.4)
-            o = rnd.uniform(-0.7, 0.4)
-            g.ellipse(x + nx * o, y + ny * o, r, r * 0.95, (0, 0, 0), None)
+    g.poly(round_poly(top_hex(), 5), (0, 0, 0), None)
+    v = top_hex()
+    for i in range(6):
+        (x0, y0), (x1, y1) = v[i], v[(i + 1) % 6]
+        nx, ny = (y1 - y0) / TOP_R, -(x1 - x0) / TOP_R
+        for j in range(15):
+            t = 0.1 + 0.8 * (j + rnd.uniform(-0.2, 0.2)) / 14
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            if ny > 0.3:  # 아래 두 변: 흙 위로 늘어진 짧은 풀 끝
+                g.poly([(x - 1.7, y - 1), (x + rnd.uniform(-0.6, 0.6), y + rnd.uniform(1.8, 3.4)), (x + 1.7, y - 1)], (0, 0, 0), None)
+            else:
+                r = rnd.uniform(1.0, 1.5)
+                g.ellipse(x - nx * 0.5, y - ny * 0.5, r, r, (0, 0, 0), None)
     gm = np.array(g.img.getchannel("A")) > 128
-    c.img.alpha_composite(_mask_layer(ndimage.binary_dilation(gm, iterations=int(1.6 * k)), (104, 126, 58)))
-    c.img.alpha_composite(_mask_layer(gm, (184, 206, 114)))
-    # 아래 두 변을 따라 짙게, 왼쪽 위는 밝게
-    low = gm & ~shifted(gm, 0, -int(13 * k))
-    c.img.alpha_composite(_field_layer(low, gm, (138, 168, 80), 4.0 * k, 0.95))
-    c.img.alpha_composite(_field_layer(np.clip(1 - (xx * 0.7 / 100 + yy * 1.1 / 115) / 0.85, 0, 1), gm, (212, 230, 146), 5 * k, 0.7))
+    c.img.alpha_composite(_mask_layer(ndimage.binary_dilation(gm, iterations=int(1.6 * k)), (96, 120, 54)))
+    c.img.alpha_composite(_mask_layer(gm, (170, 196, 100)))
 
-    inner = ndimage.binary_erosion(gm, iterations=int(5 * k))
+    # 여섯 비탈: 바깥 육각형과 안쪽 육각형 사이. 왼쪽 위에서 빛이 온다.
+    slope = Canvas(W, H, 4.0, 4)
+    outer, inner = top_hex(-4), top_hex(9)
+    tones = [(190, 214, 120), (164, 192, 96), (134, 164, 76), (142, 172, 82), (180, 206, 110), (214, 232, 148)]
+    for i, col in enumerate(tones):
+        j = (i + 1) % 6
+        slope.poly([outer[i], outer[j], inner[j], inner[i]], col, None)
+    s = np.array(slope.img.filter(ImageFilter.GaussianBlur(0.5 * k)))
+    s[..., 3] = np.minimum(s[..., 3], np.array(_mask_layer(gm, (0, 0, 0)))[..., 3])
+    c.img.alpha_composite(Image.fromarray(s))
 
-    def spot(x0, x1, y0, y1):
-        while True:
-            x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
-            if inner[int(y * k), int(x * k)]:
+    # 평평한 가운데 육각형
+    flat = mask_of(round_poly(inner, 4))
+    xx, yy = grid(flat.shape)
+    c.img.alpha_composite(_mask_layer(flat, (188, 211, 118), 0.4 * k))
+    light = np.clip(1 - (xx * 0.7 / 100 + yy * 1.1 / 115) / 0.95, 0, 1)
+    c.img.alpha_composite(_field_layer(light, flat, (214, 232, 150), 5 * k, 0.8))
+    edge = round_poly(inner, 4)
+    c.line([p for p in edge if p[1] < TOP_CY - 20 and p[0] <= CX + 1], (226, 240, 168), 1.0)
+
+    # 잔디 결
+    room = ndimage.binary_erosion(flat, iterations=int(4 * k))
+    taken = []
+
+    def spot(gap: float):
+        for _ in range(400):
+            x, y = rnd.uniform(12, 88), rnd.uniform(12, 98)
+            if room[int(y * k), int(x * k)] and all(math.hypot(x - a, y - b) > gap for a, b in taken):
                 return x, y
+        return CX, TOP_CY
 
-    for _ in range(28):
-        x, y = spot(10, 90, 14, 84)
-        s = rnd.uniform(2.2, 3.4)
-        col = (204, 226, 140) if y < 46 else (150, 180, 92)
-        c.line([(x - s * 0.45, y - s), (x, y)], col, 0.7)
-        c.line([(x + s * 0.45, y - s * 1.05), (x, y)], col, 0.7)
-    for _ in range(10):
-        c.dot(*spot(14, 86, 14, 48), rnd.uniform(0.6, 1.0), (222, 238, 168))
-    clover(c, rnd.uniform(62, 74), rnd.uniform(29, 37), 6.6, rnd.uniform(0, 90), False, 1.0)
-    clover(c, rnd.uniform(20, 29), rnd.uniform(54, 64), 6.0, rnd.uniform(0, 90), False, 1.0)
-    tiny_flower(c, rnd.uniform(64, 78), rnd.uniform(60, 68), 2.8)
+    decor = [
+        [("clover", 62, 38, 7.0), ("flower", 36, 66, 3.2)],
+        [("flower", 38, 40, 3.2), ("flower", 45, 46, 2.5), ("clover", 63, 67, 6.4)],
+        [("clover", 37, 45, 6.4), ("clover", 47, 72, 5.4)],
+    ][kind]
+    taken += [(x, y) for _, x, y, _ in decor]
+    for _ in range(17):
+        x, y = spot(8)
+        taken.append((x, y))
+        t = rnd.uniform(2.4, 3.6)
+        col = (210, 230, 146) if y < 46 else (154, 184, 92)
+        c.line([(x - t * 0.45, y - t), (x, y)], col, 0.8)
+        c.line([(x + t * 0.45, y - t * 1.05), (x, y)], col, 0.8)
+    for what, x, y, r in decor:
+        if what == "clover":
+            clover(c, x, y, r, rnd.uniform(0, 90), False, 1.0)
+        else:
+            tiny_flower(c, x, y, r)
     return c.result()
 
 
@@ -235,9 +260,9 @@ def board() -> Image.Image:
 
 
 JOBS = {
-    "bush_0": lambda: save_multi(bush(300), "tiles/hex_bush_0", TILE_H),
-    "bush_1": lambda: save_multi(bush(307), "tiles/hex_bush_1", TILE_H),
-    "bush_2": lambda: save_multi(bush(314), "tiles/hex_bush_2", TILE_H),
+    "bush_0": lambda: save_multi(bush(0), "tiles/hex_bush_0", TILE_H),
+    "bush_1": lambda: save_multi(bush(1), "tiles/hex_bush_1", TILE_H),
+    "bush_2": lambda: save_multi(bush(2), "tiles/hex_bush_2", TILE_H),
     "sand": lambda: save_multi(sand(3).result(), "tiles/hex_sand", TILE_H),
     "sand_alt": lambda: save_multi(sand(9, True).result(), "tiles/hex_sand_alt", TILE_H),
     "hole": lambda: save_multi(hole(), "tiles/hex_hole", TILE_H),
@@ -251,11 +276,11 @@ def job(name: str) -> None:
     JOBS[name]()
 
 
-def main() -> None:
+def main(pick: str = "") -> None:
     with ProcessPoolExecutor(5) as ex:
-        list(ex.map(job, JOBS))
+        list(ex.map(job, [n for n in JOBS if pick in n]))
     print("육각형 판 그림 완료")
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:2])
