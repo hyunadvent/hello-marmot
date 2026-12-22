@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../app/app_constants.dart';
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
-import '../game/engine/engine.dart' show stageSpecs;
 import '../game/game_contract.dart';
 import '../services/save_service.dart';
 import 'game_flow.dart';
+import 'map_scenery.dart';
 
 /// 스테이지 지도: 잔디밭 위 징검다리 돌 1~20을 세로로 이어 올라가는 길.
 class StageMapScreen extends StatefulWidget {
@@ -21,8 +21,10 @@ class StageMapScreen extends StatefulWidget {
 class _StageMapScreenState extends State<StageMapScreen> {
   static const double _rowH = 112;
   static const double _pad = 70;
+  static const double _topPad = 210; // 맨 위 큰 숲이 넉넉히 보이게
   late final ScrollController _scroll;
   int _cur = 0;
+  late final ValueNotifier<MapZone> _zone;
 
   static double _offsetOf(int stage) => math.max(0, (stage - 3) * _rowH);
 
@@ -31,6 +33,8 @@ class _StageMapScreenState extends State<StageMapScreen> {
     super.initState();
     _cur = SaveService.instance.data.currentStage;
     _scroll = ScrollController(initialScrollOffset: _offsetOf(_cur));
+    _zone = ValueNotifier(MapZone.of(_cur));
+    _scroll.addListener(_watchZone);
     SaveService.instance.addListener(_followStage);
   }
 
@@ -38,7 +42,14 @@ class _StageMapScreenState extends State<StageMapScreen> {
   void dispose() {
     SaveService.instance.removeListener(_followStage);
     _scroll.dispose();
+    _zone.dispose();
     super.dispose();
+  }
+
+  /// 화면 가운데에 보이는 구역을 바탕색에 알린다.
+  void _watchZone() {
+    final mid = _scroll.offset + _scroll.position.viewportDimension / 2;
+    _zone.value = MapZone.of(((mid - _pad) / _rowH + 1.5).floor().clamp(1, AppConstants.stageCount));
   }
 
   /// 새 돌이 열리면 그 돌이 보이게 부드럽게 올라간다.
@@ -99,7 +110,8 @@ class _StageMapScreenState extends State<StageMapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: MeadowBackdrop(
+      body: ZoneBackdrop(
+        zone: _zone,
         child: SafeArea(
           child: ListenableBuilder(
             listenable: SaveService.instance,
@@ -171,11 +183,6 @@ class _StageMapScreenState extends State<StageMapScreen> {
                           color: Wood.meadowColor,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: const Color(0xFF9C7048), width: 1.5),
-                          image: const DecorationImage(
-                            image: AssetImage(Wood.meadow),
-                            fit: BoxFit.cover,
-                            alignment: Alignment.center,
-                          ),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: SingleChildScrollView(
@@ -184,29 +191,35 @@ class _StageMapScreenState extends State<StageMapScreen> {
                           child: LayoutBuilder(
                             builder: (context, c) {
                               final w = c.maxWidth;
-                              final h = _pad * 2 + _rowH * (AppConstants.stageCount - 1);
+                              final h = _pad + _topPad + _rowH * (AppConstants.stageCount - 1);
+                              double yOf(double stage) => h - _pad - (stage - 1) * _rowH;
                               // 돌 i의 중심: 아래(1)에서 위(마지막)로.
-                              Offset center(int i) => Offset(w / 2 + _dx(i) * (w / 2 - 56), h - _pad - (i - 1) * _rowH);
+                              Offset center(int i) => Offset(w / 2 + _dx(i) * (w / 2 - 58), yOf(i.toDouble()));
                               return SizedBox(
                                 height: h,
                                 width: w,
                                 child: Stack(
                                   clipBehavior: Clip.none,
                                   children: [
-                                    ..._scatter(w, h),
+                                    Positioned.fill(child: MapScenery(width: w, height: h, yOf: yOf)),
                                     Positioned.fill(
-                                      child: CustomPaint(
-                                        painter: _PathPainter([
-                                          for (var i = 1; i <= AppConstants.stageCount; i++) center(i),
-                                        ]),
+                                      child: MapPebbles(
+                                        points: [for (var i = 1; i <= AppConstants.stageCount; i++) center(i)],
                                       ),
+                                    ),
+                                    const Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      top: 60,
+                                      height: 260,
+                                      child: IgnorePointer(child: Fireflies()),
                                     ),
                                     for (var i = 1; i <= AppConstants.stageCount; i++)
                                       Positioned(
-                                        left: center(i).dx - 46,
-                                        top: center(i).dy - 36,
-                                        width: 92,
-                                        height: 96,
+                                        left: center(i).dx - _Stone.width / 2,
+                                        top: center(i).dy - 40,
+                                        width: _Stone.width,
+                                        height: 90,
                                         child: _Stone(
                                           stage: i,
                                           stars: d.stageStars[i] ?? 0,
@@ -218,18 +231,17 @@ class _StageMapScreenState extends State<StageMapScreen> {
                                         ),
                                       ),
                                     // 지역 이름 푯말(돌에서 넓은 쪽 옆).
-                                    for (final s in stageSpecs)
-                                      if (s.label.isNotEmpty)
-                                        Positioned(
-                                          left: _dx(s.stage) < 0 ? center(s.stage).dx + 50 : null,
-                                          right: _dx(s.stage) < 0 ? null : w - center(s.stage).dx + 50,
-                                          top: center(s.stage).dy - 22,
-                                          child: IgnorePointer(child: _AreaSign(s.label)),
-                                        ),
+                                    for (final z in MapZone.values)
+                                      Positioned(
+                                        left: _dx(z.first) < 0 ? center(z.first).dx + 54 : null,
+                                        right: _dx(z.first) < 0 ? null : w - center(z.first).dx + 54,
+                                        top: center(z.first).dy - 26,
+                                        child: IgnorePointer(child: _AreaSign(z.label)),
+                                      ),
                                     // 지금 갈 돌 옆에서 기다리는 마멋.
                                     if (!allDone)
                                       Positioned(
-                                        left: _dx(cur) < 0 ? center(cur).dx - 90 : center(cur).dx + 34,
+                                        left: _dx(cur) < 0 ? center(cur).dx - 94 : center(cur).dx + 38,
                                         top: center(cur).dy - 42,
                                         width: 56,
                                         child: const IgnorePointer(
@@ -242,7 +254,7 @@ class _StageMapScreenState extends State<StageMapScreen> {
                                     if (allDone || cur < AppConstants.stageCount)
                                       Positioned(
                                         left: center(AppConstants.stageCount).dx - 100,
-                                        top: 6,
+                                        top: center(AppConstants.stageCount).dy - 92,
                                         child: MarmotSprite(
                                           pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
                                           height: 56,
@@ -264,36 +276,6 @@ class _StageMapScreenState extends State<StageMapScreen> {
         ),
       ),
     );
-  }
-
-  /// 길 둘레 장식(새싹·클로버·민들레·버섯·잔디). 같은 자리에 늘 같게.
-  List<Widget> _scatter(double w, double h) {
-    final rnd = math.Random(11);
-    const kinds = [
-      Wood.decoClover,
-      Wood.decoGrass,
-      Wood.decoDandelion,
-      Wood.decoSprout,
-      Wood.decoGrass,
-      Wood.decoMushrooms,
-    ];
-    const sizes = [26.0, 16.0, 30.0, 26.0, 14.0, 28.0];
-    final out = <Widget>[];
-    final n = (h / 70).round();
-    for (var i = 0; i < n; i++) {
-      final k = rnd.nextInt(kinds.length);
-      // 돌 길(가운데 띠)을 피해 양옆에 둔다.
-      final side = rnd.nextBool();
-      final x = side ? rnd.nextDouble() * (w * 0.22) : w * 0.78 + rnd.nextDouble() * (w * 0.22 - 30);
-      out.add(
-        Positioned(
-          left: x,
-          top: rnd.nextDouble() * (h - 40),
-          child: IgnorePointer(child: Image.asset(kinds[k], height: sizes[k])),
-        ),
-      );
-    }
-    return out;
   }
 
   Future<void> _tapStone(int stage, bool open) async {
@@ -396,59 +378,107 @@ class _AreaSign extends StatelessWidget {
 
 enum _StoneState { cleared, current, locked }
 
-class _Stone extends StatelessWidget {
+class _Stone extends StatefulWidget {
   const _Stone({required this.stage, required this.stars, required this.state, required this.onTap});
   final int stage;
   final int stars;
   final _StoneState state;
   final VoidCallback onTap;
 
+  static const double width = 100, height = 78;
+
+  @override
+  State<_Stone> createState() => _StoneState2();
+}
+
+class _StoneState2 extends State<_Stone> {
+  bool _down = false;
+
+  // 숫자 색: 윗면이 밝은 돌에는 짙은 갈색, 이끼 돌에는 짙은 초록.
+  static Color _ink(MapZone z) => switch (z) {
+    MapZone.sprout => const Color(0xFF56683A),
+    MapZone.field => const Color(0xFF7C4E20),
+    MapZone.woods => const Color(0xFF6A3F20),
+    MapZone.forest => const Color(0xFF34564A),
+    _ => const Color(0xFF6A5038),
+  };
+
   @override
   Widget build(BuildContext context) {
-    final asset = switch (state) {
-      _StoneState.cleared => Wood.stoneCleared,
-      _StoneState.current => Wood.stoneOpen,
-      _StoneState.locked => Wood.stoneLocked,
-    };
-    const w = 86.0, h = w * 50 / 70;
+    final zone = MapZone.of(widget.stage);
+    final locked = widget.state == _StoneState.locked;
+    final asset = zone.stone(switch (widget.state) {
+      _StoneState.cleared => 'cleared',
+      _StoneState.current => 'open',
+      _StoneState.locked => 'locked',
+    });
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Column(
-        children: [
-          SizedBox(
-            width: w,
-            height: h,
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                if (state == _StoneState.current)
-                  const Positioned(left: -10, right: -10, top: -8, bottom: -8, child: _Glow()),
-                Positioned.fill(child: Image.asset(asset, gaplessPlayback: true)),
-                // 숫자는 윗면 가운데(세로 46%).
-                Align(
-                  alignment: const Alignment(0, -0.16),
-                  child:
-                      state == _StoneState.locked
-                          ? Image.asset(Wood.lock, width: 26, height: 26)
-                          : Text(
-                            '$stage',
-                            style: TextStyle(
-                              color: state == _StoneState.current ? const Color(0xFF6E4A2C) : const Color(0xFF7A6250),
-                              fontSize: 26,
-                              height: 1,
-                              shadows: const [Shadow(color: Color(0xAAFFFFFF), offset: Offset(0, 1.5))],
-                            ),
-                          ),
-                ),
-              ],
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.94 : 1,
+        duration: const Duration(milliseconds: 90),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (widget.state == _StoneState.current)
+              const Positioned(left: 2, right: 2, top: 4, height: 62, child: _Glow()),
+            Positioned(
+              left: 0,
+              top: 0,
+              width: _Stone.width,
+              height: _Stone.height,
+              child: Image.asset(asset, fit: BoxFit.fill, gaplessPlayback: true),
             ),
-          ),
-          const SizedBox(height: 4),
-          if (state != _StoneState.locked) StarRow(filled: stars, size: 22),
-        ],
+            // 숫자는 윗면 가운데(그림 높이 78 중 33).
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 13,
+              height: 40,
+              child: Center(
+                child:
+                    locked
+                        ? Image.asset(Wood.lock, width: 27, height: 27)
+                        : Text(
+                          '${widget.stage}',
+                          style: TextStyle(
+                            color: _ink(zone),
+                            fontSize: 28,
+                            height: 1,
+                            shadows: const [Shadow(color: Color(0xCCFFFFFF), offset: Offset(0, 1.6))],
+                          ),
+                        ),
+              ),
+            ),
+            if (!locked)
+              Positioned(left: 0, right: 0, top: 64, child: Center(child: _StonePlate(stars: widget.stars))),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// 돌 앞면에 걸린 별 명패. 어느 구역 바탕에서도 별이 또렷하다.
+class _StonePlate extends StatelessWidget {
+  const _StonePlate({required this.stars});
+  final int stars;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 1, 6, 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFCF3DC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Wood.outline, width: 1.6),
+        boxShadow: const [BoxShadow(color: Color(0x66503820), offset: Offset(0, 2))],
+      ),
+      child: StarRow(filled: stars, size: 17),
     );
   }
 }
@@ -481,43 +511,13 @@ class _GlowState extends State<_Glow> with SingleTickerProviderStateMixin {
               borderRadius: const BorderRadius.all(Radius.elliptical(60, 40)),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFFFFE38A).withValues(alpha: 0.55 + _c.value * 0.4),
-                  blurRadius: 14 + _c.value * 8,
-                  spreadRadius: 2,
+                  color: const Color(0xFFFFE169).withValues(alpha: 0.55 + _c.value * 0.4),
+                  blurRadius: 16 + _c.value * 8,
+                  spreadRadius: 5 + _c.value * 3,
                 ),
               ],
             ),
           ),
     );
   }
-}
-
-class _PathPainter extends CustomPainter {
-  _PathPainter(this.points);
-  final List<Offset> points;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 징검다리 사이를 잇는 모래 발자국(옅은 갈색 테).
-    final fill = Paint()..color = const Color(0xFFE8C894);
-    final edge =
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = const Color(0xFFB08458);
-    for (var i = 0; i < points.length - 1; i++) {
-      final a = points[i];
-      final b = points[i + 1];
-      const dots = 5;
-      for (var k = 1; k < dots; k++) {
-        final p = Offset.lerp(a, b, k / dots)!;
-        final r = Rect.fromCenter(center: p, width: k.isOdd ? 13 : 10, height: k.isOdd ? 9 : 7);
-        canvas.drawOval(r, fill);
-        canvas.drawOval(r, edge);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PathPainter old) => false;
 }

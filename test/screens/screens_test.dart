@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/app/app.dart';
 import 'package:hello_marmot/game/game_contract.dart';
 import 'package:hello_marmot/screens/lobby_screen.dart';
 import 'package:hello_marmot/screens/settings_screen.dart';
+import 'package:hello_marmot/game/engine/engine.dart' show stageSpecs;
+import 'package:hello_marmot/screens/map_scenery.dart';
 import 'package:hello_marmot/screens/stage_map_screen.dart';
 import 'package:hello_marmot/services/audio_service.dart';
 import 'package:hello_marmot/services/loading_task.dart';
@@ -77,6 +81,33 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Icons.lock_rounded), findsWidgets);
     expect(find.text('1'), findsOneWidget);
+  });
+
+  test('지도 구역: 표지판이 서는 돌부터 구역이 바뀌고, 엔진의 이름표와 같다', () {
+    expect([for (final i in [1, 4, 5, 7, 8, 10, 11, 19, 20]) MapZone.of(i)], [
+      MapZone.meadow, MapZone.meadow, MapZone.sprout, MapZone.sprout, MapZone.field,
+      MapZone.field, MapZone.woods, MapZone.woods, MapZone.forest, //
+    ]);
+    for (final s in stageSpecs.where((s) => s.label.isNotEmpty)) {
+      expect((MapZone.of(s.stage).label, MapZone.of(s.stage).first), (s.label, s.stage));
+    }
+    for (final p in MapZone.images) {
+      expect(File(p).existsSync(), true, reason: p);
+    }
+  });
+
+  testWidgets('스테이지 지도: 구역 표지판이 모두 있고, 좁은 화면에서도 넘치지 않는다', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: const StageMapScreen()));
+    await tester.pump();
+    for (final z in MapZone.values) {
+      expect(find.text(z.label), findsOneWidget);
+    }
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 1500));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('설정: 스위치가 저장에 반영되고 초기화는 확인을 거친다', (tester) async {

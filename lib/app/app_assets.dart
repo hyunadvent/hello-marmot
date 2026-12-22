@@ -2,6 +2,7 @@ import '../art/art_assets.dart';
 import '../art/marmot_sprite.dart';
 import '../art/sound_assets.dart';
 import '../game/ui/game_art.dart';
+import '../screens/map_scenery.dart';
 import '../services/audio_service.dart';
 import 'widgets/wood.dart';
 
@@ -34,9 +35,7 @@ class AppAssets {
     Wood.starEmpty,
     Wood.lock,
     Wood.frame,
-    Wood.stoneOpen,
-    Wood.stoneLocked,
-    Wood.stoneCleared,
+    ...MapZone.images,
     ArtAssets.heartFull,
     ArtAssets.heartEmpty,
     ArtAssets.sparkle,

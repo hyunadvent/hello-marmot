@@ -37,9 +37,6 @@ class Wood {
   static const starFull = 'assets/images/ui/star_full.png';
   static const starEmpty = 'assets/images/ui/star_empty.png';
   static const lock = 'assets/images/ui/lock.png';
-  static const stoneOpen = 'assets/images/ui/stone_open.png';
-  static const stoneLocked = 'assets/images/ui/stone_locked.png';
-  static const stoneCleared = 'assets/images/ui/stone_cleared.png';
   static const decoSprout = 'assets/images/ui/deco_sprout.png';
   static const decoMushrooms = 'assets/images/ui/deco_mushrooms.png';
   static const decoClover = 'assets/images/ui/deco_clover.png';

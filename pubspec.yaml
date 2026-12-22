@@ -22,6 +22,7 @@ flutter:
   assets:
     - assets/images/marmot/
     - assets/images/hello/
+    - assets/images/map/
     - assets/images/tiles/
     - assets/images/ui/
     - assets/images/bg/
