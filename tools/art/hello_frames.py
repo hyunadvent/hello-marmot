@@ -2,7 +2,7 @@
 
 캐릭터 시트의 '대표 손흔들기' 그림을 밑그림으로 쓴다. 팔·꼬리·눈·입을 따로 오려
 가려졌던 몸통 선과 털을 메워 그리고, 동작마다 팔 각도·손목·눈·입·몸 기울기를 바꿔 한 장씩 완성한다.
-첫 프레임(w00)은 원래 그림과 자세가 같아 첫 화면(web/splash/marmot.webp)에서 끊김 없이 이어진다.
+첫 프레임(w00)은 원래 그림과 자세가 같아 첫 화면(web/index.html)에서 끊김 없이 이어진다.
 실행: python tools/art/hello_frames.py (먼저 cut_sheet.py)
 확인용 시트: tools/art/build/hello_sheet.png
 """

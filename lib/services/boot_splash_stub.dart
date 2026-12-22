@@ -4,4 +4,7 @@ class BootSplash {
 
   static bool get active => false;
   static void done() {}
+
+  /// 첫 화면이 다 걷힌 때.
+  static Future<void> get cleared async {}
 }

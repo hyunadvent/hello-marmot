@@ -6,6 +6,8 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <!-- Flutter가 켜질 때 넣는 값과 같다. 없으면 휴대폰이 첫 화면을 PC 너비(980px)로 그렸다가 앱이 켜질 때 크기가 튄다. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>헬로우 마멋</title>
   <meta name="description" content="헬로우 마멋 - 킁킁 숫자로 숨은 마멋을 찾아 쌀과자를 주는 퍼즐">
   <meta name="theme-color" content="#C9D68B">
@@ -30,7 +32,8 @@
     첫 화면 그림을 가장 먼저, 나머지는 미리 한꺼번에 받게 한다.
   -->
   <link rel="preload" href="splash/logo.webp" as="image" fetchpriority="high">
-  <link rel="preload" href="splash/marmot.webp" as="image" fetchpriority="high">
+  <link rel="preload" imagesrcset="assets/assets/images/hello/w00.webp 1x, assets/assets/images/hello/2.0x/w00.webp 2x, assets/assets/images/hello/3.0x/w00.webp 3x" as="image" fetchpriority="high">
+  <link rel="preload" imagesrcset="assets/assets/images/bg/game_meadow.webp 1x, assets/assets/images/bg/2.0x/game_meadow.webp 2x, assets/assets/images/bg/3.0x/game_meadow.webp 3x" as="image" fetchpriority="high">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preload" href="main.dart.js" as="script">
   <link rel="preload" href="assets/FontManifest.json" as="fetch" crossorigin>
@@ -44,24 +47,34 @@
     body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
     #splash {
       position: fixed; inset: 0; z-index: 10; background: #C9D68B; overflow: hidden;
-      background-size: cover; background-position: center;
       display: flex; justify-content: center; transition: opacity .35s ease-out;
       -webkit-user-select: none; user-select: none;
     }
     #splash.bye { opacity: 0; pointer-events: none; }
-    /* 자리는 lib/screens/title_screen.dart 와 같다(앱이 뜰 때 그림이 튀지 않게). */
-    #splash .col { width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; align-items: center; }
+    /*
+      자리·배경·그림은 lib/screens/title_screen.dart, 넓은 화면은 lib/app/widgets/phone_frame.dart 와 똑같다.
+      걷힐 때 아무것도 움직이지 않아 보이려면 한쪽을 바꿀 때 다른 쪽도 함께 고친다.
+    */
+    #splash .meadow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+    #splash .meadow.on { opacity: 1; }
+    #splash .far, #splash .dim { display: none; }
+    #splash .panel { position: relative; width: 100%; height: 100%; background: #C9D68B; }
+    @media (min-width: 520.02px) {
+      #splash .far, #splash .dim { display: block; }
+      #splash .dim { position: absolute; inset: 0; background: #4C3A1E2E; }
+      #splash .panel { width: 480px; box-shadow: 0 0 28px 2px #3F2E1A55; }
+    }
+    #splash .col { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; }
     #splash .f2 { flex: 2; } #splash .f3 { flex: 3; }
-    #splash .logo { width: calc(100% - 24px); max-width: 440px; aspect-ratio: 931 / 220; display: block; }
+    #splash .logo { width: calc(100% - 24px); max-width: 440px; aspect-ratio: 931 / 220; display: block; flex: none; }
     #splash .stage { position: relative; height: 236px; width: 330px; flex: none; }
     #splash .shadow { position: absolute; left: 70px; bottom: 2px; width: 170px; height: 26px; border-radius: 50px; background: #5E7A2E33; }
-    #splash .marmot {
-      position: absolute; bottom: 10px; left: 50%; height: 220px; margin-left: -133px; width: 265px; object-fit: contain;
-      transform-origin: 50% 100%; animation: breathe 2.6s ease-in-out infinite;
-    }
-    @keyframes breathe { 50% { transform: scale(1.012, .982); } }
+    /* 장식 크기는 타이틀에서 실제로 보이는 크기(Flutter는 상자보다 작은 그림을 늘리지 않는다) */
+    #splash .stage img { position: absolute; }
+    /* HelloMarmot(height: 220)의 첫 프레임 w00 과 같은 그림·같은 자리 */
+    #splash .marmot { bottom: 10px; left: 63.14px; width: 198px; height: 220px; }
     #splash .track {
-      width: 220px; height: 18px; padding: 3px; box-sizing: content-box; flex: none; margin: 11px 0;
+      width: 220px; height: 18px; padding: 3px; box-sizing: content-box; flex: none; margin: 13px 0;
       background: #E6CB98; border: 2px solid #62402A; border-radius: 14px; box-shadow: 0 3px 0 #966C46;
     }
     #splash .fill {
@@ -80,16 +93,29 @@
 </head>
 <body>
   <div id="splash" role="status" aria-label="헬로우 마멋을 불러오는 중">
+    <img class="meadow far" srcset="assets/assets/images/bg/game_meadow.webp 1x, assets/assets/images/bg/2.0x/game_meadow.webp 2x, assets/assets/images/bg/3.0x/game_meadow.webp 3x" alt="" draggable="false" onload="this.classList.add('on')">
+    <div class="dim"></div>
+    <div class="panel">
+    <img class="meadow" srcset="assets/assets/images/bg/game_meadow.webp 1x, assets/assets/images/bg/2.0x/game_meadow.webp 2x, assets/assets/images/bg/3.0x/game_meadow.webp 3x" alt="" draggable="false" onload="this.classList.add('on')">
     <div class="col">
       <div class="f3"></div>
       <img class="logo" src="splash/logo.webp" alt="헬로우 마멋" draggable="false">
       <div class="f2"></div>
-      <div class="stage"><div class="shadow"></div><img class="marmot" src="splash/marmot.webp" alt="" draggable="false"></div>
+      <div class="stage">
+        <div class="shadow"></div>
+        <img class="marmot" srcset="assets/assets/images/hello/w00.webp 1x, assets/assets/images/hello/2.0x/w00.webp 2x, assets/assets/images/hello/3.0x/w00.webp 3x" alt="" draggable="false">
+        <img style="left:9.9px;bottom:9px;width:44px;height:40px" srcset="assets/assets/images/ui/deco_mushrooms.png 1x, assets/assets/images/ui/2.0x/deco_mushrooms.png 2x, assets/assets/images/ui/3.0x/deco_mushrooms.png 3x" alt="" draggable="false">
+        <img style="left:72.33px;bottom:5px;width:30px;height:18px" srcset="assets/assets/images/ui/deco_grass.png 1x, assets/assets/images/ui/2.0x/deco_grass.png 2x, assets/assets/images/ui/3.0x/deco_grass.png 3x" alt="" draggable="false">
+        <img style="right:20.4px;bottom:20px;width:26px;height:40px" srcset="assets/assets/images/ui/deco_dandelion.png 1x, assets/assets/images/ui/2.0x/deco_dandelion.png 2x, assets/assets/images/ui/3.0x/deco_dandelion.png 3x" alt="" draggable="false">
+        <img style="right:66.4px;bottom:2px;width:36px;height:30px" srcset="assets/assets/images/ui/deco_clover.png 1x, assets/assets/images/ui/2.0x/deco_clover.png 2x, assets/assets/images/ui/3.0x/deco_clover.png 3x" alt="" draggable="false">
+        <img style="left:30px;top:40px;width:30px;height:34px" srcset="assets/assets/images/ui/deco_sprout.png 1x, assets/assets/images/ui/2.0x/deco_sprout.png 2x, assets/assets/images/ui/3.0x/deco_sprout.png 3x" alt="" draggable="false">
+      </div>
       <div class="f2"></div>
       <div class="track"><div class="fill"></div></div>
       <div class="err">게임을 불러오지 못했어요.<br>인터넷 연결을 확인해 주세요.<br><button type="button" onclick="location.reload()">다시 시도</button></div>
       <div class="f2"></div>
       <div class="foot"></div>
+    </div>
     </div>
   </div>
   <script>
@@ -105,7 +131,7 @@
         done: function () {
           if (gone) return;
           gone = true; clearInterval(timer); now = 1; draw();
-          setTimeout(function () { el.classList.add('bye'); setTimeout(function () { el.remove(); }, 400); }, 140);
+          setTimeout(function () { el.classList.add('bye'); setTimeout(function () { el.remove(); }, 400); }, 200);
         },
         fail: function () { if (!gone) { clearInterval(timer); el.classList.add('failed'); } }
       };

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../services/boot_splash.dart';
+
 /// 프레임 하나: (그림 이름, 보여 줄 ms).
 typedef _Beat = (String, int);
 
@@ -79,6 +81,7 @@ class _HelloMarmotState extends State<HelloMarmot> {
   Future<void> _load() async {
     var ok = true;
     await Future.wait([for (final p in _images.values) precacheImage(p, context, onError: (_, __) => ok = false)]);
+    await BootSplash.cleared; // 첫 화면의 같은 그림과 겹쳐 있는 동안은 가만히 있는다.
     if (mounted && ok) _timer = Timer(const Duration(milliseconds: 350), _next);
   }
 

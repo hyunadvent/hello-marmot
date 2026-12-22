@@ -75,21 +75,30 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
                 const Spacer(flex: 2),
                 const _MarmotStage(),
                 const Spacer(flex: 2),
-                FadeTransition(
-                  opacity: Tween(begin: 0.35, end: 1.0).animate(_blink),
-                  child: const WoodBox(
-                    radius: 26,
-                    depth: 4,
-                    padding: EdgeInsets.fromLTRB(26, 8, 26, 10),
-                    child: Text('화면을 터치하세요', style: TextStyle(color: Wood.text, fontSize: 21, height: 1.1)),
+                // 높이를 못박아 글꼴에 따라 위 그림들의 자리가 달라지지 않게 한다(첫 화면 막대 자리와 같은 54).
+                SizedBox(
+                  height: 54,
+                  child: OverflowBox(
+                    maxHeight: double.infinity,
+                    child: FadeTransition(
+                      opacity: Tween(begin: 0.35, end: 1.0).animate(_blink),
+                      child: const WoodBox(
+                        radius: 26,
+                        depth: 4,
+                        padding: EdgeInsets.fromLTRB(26, 8, 26, 10),
+                        child: Text('화면을 터치하세요', style: TextStyle(color: Wood.text, fontSize: 21, height: 1.1)),
+                      ),
+                    ),
                   ),
                 ),
                 const Spacer(flex: 2),
-                Text(
-                  '${AppConstants.appName} 베타 0.1.0',
-                  style: const TextStyle(color: Color(0xFFFFF8EA), fontSize: 15, shadows: Wood.outlineShadows),
+                SizedBox(
+                  height: 30,
+                  child: Text(
+                    '${AppConstants.appName} 베타 0.1.0',
+                    style: const TextStyle(color: Color(0xFFFFF8EA), fontSize: 15, shadows: Wood.outlineShadows),
+                  ),
                 ),
-                const SizedBox(height: 10),
               ],
             ),
           ),
