@@ -4,7 +4,7 @@
 - 작은(1): 한 손에 1개
 - 중간(2): 양손에 1개씩
 - 큰(3): 양손 + 입에 1개
-배에는 무게 숫자(1·2·3)를 크게 써서 한눈에 알아보게 한다.
+배에는 무게 숫자(1·2·3)를 배 안에 들어오는 크기로 쓴다.
 실행: python tools/art/fed_marmots.py (assemble_marmots.py 다음. 색 바꾸기를 여기서 직접 한다)
 """
 from __future__ import annotations
@@ -80,12 +80,37 @@ def _belly(img: Image.Image) -> tuple[float, float, float]:
     return float(xs.mean()), float(ys.mean()), float(ys.max() - ys.min()) / 2
 
 
+# 숫자 글꼴 크기(정사각 한 변 비율). 배가 작은 덩치일수록 조금 작다.
+NUM = {1: 0.195, 2: 0.205, 3: 0.215}
+
+
+def _inside(img: Image.Image, cx: float, cy: float, box) -> tuple[float, float]:
+    """숫자(테두리 포함)가 몸 외곽선 안에 다 들어오는 가장 가까운 자리."""
+    body = np.asarray(img)[..., 3] > 200
+    lab, k = ndimage.label(body)
+    body = lab == int(np.argmax(ndimage.sum(body, lab, range(1, k + 1)))) + 1
+    body = ndimage.binary_erosion(body, iterations=max(2, round(max(img.size) * 0.014)))  # 외곽선 두께만큼 안쪽
+    l, t, r, b = (int(round(v)) for v in box)
+    ii = np.pad(body.astype(np.int64).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    h, w = body.shape
+    ys, xs = np.mgrid[-t:h - b, -l:w - r]
+    full = ii[ys + b, xs + r] - ii[ys + t, xs + r] - ii[ys + b, xs + l] + ii[ys + t, xs + l] == (r - l) * (b - t)
+    if not full.any():
+        print("  숫자가 몸 안에 다 안 들어감")
+        return cx, cy
+    d = np.where(full, (xs - cx) ** 2 + (ys - cy) ** 2, np.inf)
+    i = np.unravel_index(int(np.argmin(d)), d.shape)
+    return (cx, cy) if d[i] <= 1 else (float(xs[i]), float(ys[i]))
+
+
 def _number(img: Image.Image, n: int, cx: float, cy: float, size: int) -> None:
     """배에 무게 숫자: 진한 갈색 글자 + 크림 테두리."""
     f = ImageFont.truetype(str(FONT), size)
     d = ImageDraw.Draw(img)
+    st = max(3, size // 9)
+    cx, cy = _inside(img, cx, cy, d.textbbox((0, 0), str(n), font=f, anchor="mm", stroke_width=st))
     d.text((cx, cy), str(n), font=f, anchor="mm", fill=OUTLINE + (255,),
-           stroke_width=max(3, size // 8), stroke_fill=(255, 248, 232, 255))
+           stroke_width=st, stroke_fill=(255, 248, 232, 255))
 
 
 def _body(size: str, n: int) -> tuple[Image.Image, tuple[float, float, float]]:
@@ -134,14 +159,13 @@ def _square(out: Image.Image) -> Image.Image:
     return sq
 
 
-def _num_px(out: Image.Image) -> int:
-    # 덩치와 상관없이 같은 크기(작은 칸에서도 읽히게)
-    return int(max(out.size) * 0.27)
+def _num_px(out: Image.Image, n: int) -> int:
+    return int(max(out.size) * NUM[n])
 
 
 def fed(size: str, n: int) -> Image.Image:
     out, (bx, by, bry) = _body(size, n)
-    _number(out, n, bx, by - bry * 0.1, _num_px(out))
+    _number(out, n, bx, by - bry * 0.1, _num_px(out, n))
     return _square(out)
 
 

@@ -10,12 +10,14 @@
 """
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from common import ROOT, save_multi
-from fed_marmots import FED_H, SIZES, _number
+from common import BUILD, ROOT, save_multi
+from fed_marmots import FED_H, NUM, SIZES, _number
 from tint_sizes import TINT, tint
 
 SHEET = ROOT / "tools/art/source/fed_frames_sheet.webp"
@@ -112,20 +114,33 @@ def _shape(img: Image.Image, size: str, belly: tuple[float, float]) -> tuple[Ima
     return out, (dx + bx * sx, dy + by * sy)
 
 
-def frame(cell: Image.Image, size: str, n: int) -> Image.Image:
+def frame(cell: Image.Image, size: str, n: int, name: str = "") -> Image.Image:
     sq, belly = _place(cell)
     sq, (bx, by) = _shape(sq, size, belly)
     if size in TINT:
         sq = tint(sq, size)
-    _number(sq, n, bx, by, int(SIDE * 0.27))
+    if name == "r_side1":  # 배가 안 보이는 엎드린 자세: 얼굴 대신 몸통 가운데에 쓴다
+        x0, y0, x1, y1 = _main_bbox(sq)
+        bx, by = x0 + (x1 - x0) * 0.44, y0 + (y1 - y0) * 0.56
+    _number(sq, n, bx, by, int(SIDE * NUM[n]))
     return sq
 
 
+def _bake(i: int) -> None:
+    cells, s = _cells(), SIZES[i]
+    check = Image.new("RGB", (1200, 1000), (122, 170, 92))
+    for j, name in enumerate(FRAMES):
+        im = frame(cells[name], s, i + 1, name)
+        save_multi(im, f"marmot/fed_{s}_{name}", FED_H)
+        im = im.resize((200, 200), Image.LANCZOS)
+        check.paste(im, (j % 6 * 200, j // 6 * 200), im)
+    BUILD.mkdir(parents=True, exist_ok=True)
+    check.save(BUILD / f"check_fed_{s}.png")
+
+
 def main() -> None:
-    cells = _cells()
-    for i, s in enumerate(SIZES):
-        for name in FRAMES:
-            save_multi(frame(cells[name], s, i + 1), f"marmot/fed_{s}_{name}", FED_H)
+    with ProcessPoolExecutor(3) as ex:
+        list(ex.map(_bake, range(len(SIZES))))
     print(f"fed 프레임 완료({len(FRAMES)}장 × {len(SIZES)}덩치)")
 
 
