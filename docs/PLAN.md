@@ -23,7 +23,7 @@
 - **테스트 경로**: 규칙 엔진은 순수 Dart `flutter test`. 화면은 `flutter build web` 결과를 미리보기 브라우저에서 390×844 세로 창으로 실제 플레이. 마지막에 Android 실기 또는 에뮬레이터 확인(있으면).
 - 패키지: `shared_preferences`(저장), `audioplayers`(소리). 진동은 Flutter 기본 `HapticFeedback`.
 - 광고: 베타는 가짜 광고(3초 화면) 뒤에 `AdService` 인터페이스만 둔다. 실제 광고 SDK는 출시 단계.
-- 저장소: `hello-marmot`에 자체 git(main). 커밋은 작업마다, push는 요청 시에만.
+- 저장소: `hello-marmot`에 자체 git(main). 작업이 끝날 때마다 커밋과 push를 자동으로 한다.
 
 ## 3. 화면 구성
 
