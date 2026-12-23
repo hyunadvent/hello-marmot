@@ -8,6 +8,23 @@ import 'dart:math';
 
 import 'board.dart';
 import 'solver.dart';
+import 'stream.dart';
+
+/// 판에 더하는 새 규칙(스테이지 41부터). 아무것도 없으면 예전 규칙 그대로.
+class BoardRules {
+  const BoardRules({this.stream = 0, this.fog = 0, this.pairs = false});
+
+  /// 냇물 길이(지나는 칸 사이 면의 수).
+  final int stream;
+
+  /// 안개 숫자 수.
+  final int fog;
+
+  /// 모든 마멋이 둘씩 짝꿍.
+  final bool pairs;
+
+  bool get isPlain => stream == 0 && fog == 0 && !pairs;
+}
 
 /// 판 생성 요청. isolate(`compute`)로 넘길 수 있게 단순한 값만 담는다.
 class GenerateRequest {
@@ -25,6 +42,7 @@ class GenerateRequest {
     this.maxRestarts = 400,
     this.maxRepairs = 120,
     this.hexSize = 0,
+    this.rules = const BoardRules(),
   });
 
   final int cols;
@@ -44,6 +62,8 @@ class GenerateRequest {
   /// 한 번 놓은 판을 고쳐 보는 최대 횟수.
   final int maxRepairs;
 
+  final BoardRules rules;
+
   /// 0보다 크면 이 크기(가장 긴 줄의 칸 수)의 육각형 판([cols]·[rows]는 쓰지 않음).
   final int hexSize;
 }
@@ -59,6 +79,7 @@ class GenerateResult {
 
 /// 조건에 맞고 검사기를 통과하는 판을 만든다. 끝내 못 만들면 [StateError].
 GenerateResult generatePuzzle(GenerateRequest req) {
+  if (!req.rules.isPlain) return _generateWithRules(req);
   final layout = req.hexSize > 0 ? BoardLayout.hex(req.hexSize) : BoardLayout(req.cols, req.rows);
   final start = layout.index(req.startCol, req.startRow);
   final safe = layout.zoneAround(start);
@@ -98,6 +119,115 @@ GenerateResult generatePuzzle(GenerateRequest req) {
     }
   }
   throw StateError('판 생성 실패: ${req.cols}×${req.rows} ${req.small}:${req.medium}:${req.large}');
+}
+
+/// 새 규칙이 있는 판: 물길을 내고, 짝을 지어 놓고, 풀리는 판을 찾은 뒤 풀이가 깨지지 않는 숫자에만 안개를 씌운다.
+/// 짝꿍 판은 고치면 짝이 깨지므로 고치지 않고 새로 놓는다.
+GenerateResult _generateWithRules(GenerateRequest req) {
+  final rules = req.rules;
+  final base = req.hexSize > 0 ? BoardLayout.hex(req.hexSize) : BoardLayout(req.cols, req.rows);
+  final start = base.index(req.startCol, req.startRow);
+  final rnd = Random(req.seed);
+  final kinds = [
+    for (var i = 0; i < req.small; i++) 1,
+    for (var i = 0; i < req.medium; i++) 2,
+    for (var i = 0; i < req.large; i++) 3,
+  ];
+  if (rules.pairs && kinds.length.isOdd) throw ArgumentError('짝꿍 판은 마멋 수가 짝수여야 합니다');
+  var totalRepairs = 0;
+  for (var restart = 0; restart < req.maxRestarts * (rules.pairs ? 20 : 1); restart++) {
+    var layout = base;
+    if (rules.stream > 0) {
+      final s = randomStream(base, rules.stream, rnd);
+      if (s == null) continue;
+      layout = base.withStream(s);
+    }
+    final safe = base.zoneAround(start);
+    kinds.shuffle(rnd);
+    final spots = rules.pairs ? _pairSpots(layout, safe, kinds.length ~/ 2, rnd) : _anySpots(layout, safe, kinds.length, rnd);
+    if (spots == null) continue;
+    final weights = List<int>.filled(layout.length, 0);
+    for (final (i, c) in spots.indexed) {
+      weights[c] = kinds[i];
+    }
+    for (var repair = 0; repair <= (rules.pairs ? 0 : req.maxRepairs); repair++) {
+      Puzzle make(Map<int, int> fog) => Puzzle(
+        layout: layout,
+        weights: weights,
+        start: start,
+        parSeconds: req.parSeconds,
+        name: req.name,
+        fog: fog,
+        pairs: rules.pairs,
+      );
+      final plain = make(const {});
+      final report = solvePuzzle(plain);
+      if (report.solved) {
+        if (rules.fog == 0) return GenerateResult(plain, restart, totalRepairs, report);
+        final foggy = _addFog(plain, make, rules.fog, rnd);
+        if (foggy != null) return GenerateResult(foggy.$1, restart, totalRepairs, foggy.$2);
+        break;
+      }
+      totalRepairs++;
+      if (!_repair(weights, layout, safe, report, rnd)) break;
+    }
+  }
+  throw StateError('판 생성 실패: ${req.cols}×${req.rows} ${req.small}:${req.medium}:${req.large} (새 규칙)');
+}
+
+List<int>? _anySpots(BoardLayout layout, Set<int> safe, int count, Random rnd) {
+  final free = [
+    for (var i = 0; i < layout.length; i++)
+      if (!safe.contains(i)) i,
+  ]..shuffle(rnd);
+  return free.length < count ? null : free.sublist(0, count);
+}
+
+/// 서로 닿지 않는 이웃 두 칸씩 [pairs]쌍. 자리가 모자라면 null.
+List<int>? _pairSpots(BoardLayout layout, Set<int> safe, int pairs, Random rnd) {
+  final blocked = {...safe};
+  final out = <int>[];
+  final order = [for (var i = 0; i < layout.length; i++) i]..shuffle(rnd);
+  for (final a in order) {
+    if (blocked.contains(a)) continue;
+    final mates = [
+      for (final n in layout.neighbors[a])
+        if (!blocked.contains(n)) n,
+    ];
+    if (mates.isEmpty) continue;
+    final b = mates[rnd.nextInt(mates.length)];
+    out
+      ..add(a)
+      ..add(b);
+    blocked
+      ..addAll(layout.zoneAround(a))
+      ..addAll(layout.zoneAround(b));
+    if (out.length == pairs * 2) return out;
+  }
+  return null;
+}
+
+/// 숫자 [count]개에 안개를 씌운다. 씌울 때마다 가정 검사까지로 끝까지 풀리는지 다시 확인한다.
+(Puzzle, SolveReport)? _addFog(Puzzle plain, Puzzle Function(Map<int, int>) make, int count, Random rnd) {
+  final cells = [
+    for (var i = 0; i < plain.layout.length; i++)
+      if (plain.weights[i] == 0 && plain.sniff(i) > 0) i,
+  ]..shuffle(rnd);
+  final fog = <int, int>{};
+  (Puzzle, SolveReport)? best;
+  for (final c in cells) {
+    final s = plain.sniff(c);
+    // 안개끼리 붙으면 답답하니 떨어뜨린다.
+    if (plain.layout.neighbors[c].any(fog.containsKey)) continue;
+    final low = s == 1 || rnd.nextBool() ? s : s - 1;
+    final p = make({...fog, c: low});
+    final r = solvePuzzle(p, useExhaustive: false);
+    if (!r.solved) continue;
+    fog[c] = low;
+    best = (p, r);
+    if (fog.length == count) return best;
+  }
+  return null;
 }
 
 /// 막힌 판을 조금 바꾼다. 바꿀 수 없으면 false.

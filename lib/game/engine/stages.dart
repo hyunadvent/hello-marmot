@@ -2,6 +2,7 @@
 library;
 
 import 'board.dart';
+import 'generator.dart' show BoardRules;
 import 'stage_data.dart';
 
 /// 스테이지 한 판의 조건(생성 스크립트와 앱이 같이 쓴다).
@@ -55,9 +56,9 @@ class StageSpec {
 /// - 21~40: 육각형 판. 21~25는 크기 5(19칸), 26~40은 크기 6(27칸).
 ///   21~30은 작은 마멋만, 31~35는 중간 마멋 한 마리, 36~40은 중간 마멋 두 마리가 섞인다.
 ///   새 조건이 시작되는 판(21·26·31·36)은 조금 쉽게 시작해 다섯 판에 걸쳐 어려워진다.
-/// - 41~100: 네모 판과 육각형 판을 다섯 판쯤씩 번갈아 하며 칸 수와 중간 마멋을 조금씩 늘린다.
-///   칸이 너무 작아지지 않게 가로는 8칸까지만 쓰고 세로와 육각형 크기를 키운다
-///   (네모 8×9 → 8×10 → 8×11, 육각형 크기 7(37칸) → 8(48칸)).
+/// - 41~100: 네모 판과 육각형 판을 다섯 판쯤씩 번갈아 하며, 스무 판쯤마다 새 규칙([stageRules])을 하나씩 배운다.
+///   41 냇물 · 61 짝꿍 · 81 안개. 배우는 판은 작게 시작하고, 사이에는 익숙한 규칙과 섞는다.
+///   칸이 너무 작아지지 않게 가로는 8칸까지만 쓴다(네모 8×11, 육각형 크기 8(48칸)까지).
 ///   큰 마멋(무게 3)은 마지막 90~100판에만: 90~97은 한 마리, 98~100은 두 마리.
 const List<StageSpec> stageSpecs = [
   // 네모: 단계, 가로, 세로, 작은, 중간, 큰, 기준 시간(초), 이름
@@ -102,80 +103,155 @@ const List<StageSpec> stageSpecs = [
   StageSpec.hex(38, 6, 7, 2, 0, 210),
   StageSpec.hex(39, 6, 7, 2, 0, 220),
   StageSpec.hex(40, 6, 8, 2, 0, 230),
-  // 네모와 육각형을 번갈아
-  // 41~45: 8×9
-  StageSpec(41, 8, 9, 11, 2, 0, 235, '새벽 호수'),
-  StageSpec(42, 8, 9, 12, 2, 0, 238),
-  StageSpec(43, 8, 9, 12, 2, 0, 241),
-  StageSpec(44, 8, 9, 13, 2, 0, 244),
-  StageSpec(45, 8, 9, 13, 2, 0, 247),
-  // 46~50: 육각형 크기 7
-  StageSpec.hex(46, 7, 8, 2, 0, 250),
-  StageSpec.hex(47, 7, 8, 2, 0, 253),
-  StageSpec.hex(48, 7, 9, 2, 0, 256),
-  StageSpec.hex(49, 7, 9, 2, 0, 259),
-  StageSpec.hex(50, 7, 10, 2, 0, 262),
-  // 51~55: 8×9
+  // 41~45: 냇물 배우기(네모)
+  StageSpec(41, 8, 8, 8, 1, 0, 235, '새벽 호수'),
+  StageSpec(42, 8, 8, 9, 1, 0, 238),
+  StageSpec(43, 8, 8, 9, 2, 0, 241),
+  StageSpec(44, 8, 9, 10, 2, 0, 244),
+  StageSpec(45, 8, 9, 11, 2, 0, 247),
+  // 46~50: 냇물이 흐르는 육각형
+  StageSpec.hex(46, 7, 7, 1, 0, 250),
+  StageSpec.hex(47, 7, 7, 2, 0, 253),
+  StageSpec.hex(48, 7, 8, 2, 0, 256),
+  StageSpec.hex(49, 7, 8, 2, 0, 259),
+  StageSpec.hex(50, 7, 9, 2, 0, 262),
+  // 51~55: 쉬어 가기. 예전 규칙과 냇물을 번갈아
   StageSpec(51, 8, 9, 11, 3, 0, 265, '단풍 골짜기'),
   StageSpec(52, 8, 9, 12, 3, 0, 268),
   StageSpec(53, 8, 9, 12, 3, 0, 271),
   StageSpec(54, 8, 9, 13, 3, 0, 274),
   StageSpec(55, 8, 9, 13, 3, 0, 277),
-  // 56~60: 육각형 크기 7
+  // 56~60: 육각형, 예전 규칙과 냇물
   StageSpec.hex(56, 7, 8, 3, 0, 280),
   StageSpec.hex(57, 7, 8, 3, 0, 283),
   StageSpec.hex(58, 7, 9, 3, 0, 286),
   StageSpec.hex(59, 7, 9, 3, 0, 289),
   StageSpec.hex(60, 7, 10, 3, 0, 292),
-  // 61~65: 8×10
-  StageSpec(61, 8, 10, 13, 3, 0, 295, '눈꽃 마을'),
-  StageSpec(62, 8, 10, 13, 3, 0, 298),
-  StageSpec(63, 8, 10, 14, 3, 0, 301),
-  StageSpec(64, 8, 10, 14, 3, 0, 304),
-  StageSpec(65, 8, 10, 15, 3, 0, 307),
-  // 66~70: 육각형 크기 8
-  StageSpec.hex(66, 8, 10, 3, 0, 310),
-  StageSpec.hex(67, 8, 10, 3, 0, 313),
-  StageSpec.hex(68, 8, 11, 3, 0, 316),
-  StageSpec.hex(69, 8, 11, 3, 0, 319),
-  StageSpec.hex(70, 8, 12, 3, 0, 322),
-  // 71~75: 8×10
-  StageSpec(71, 8, 10, 13, 4, 0, 325, '벚꽃 동산'),
-  StageSpec(72, 8, 10, 13, 4, 0, 328),
-  StageSpec(73, 8, 10, 14, 4, 0, 331),
-  StageSpec(74, 8, 10, 14, 4, 0, 334),
-  StageSpec(75, 8, 10, 15, 4, 0, 337),
-  // 76~80: 육각형 크기 8
-  StageSpec.hex(76, 8, 10, 4, 0, 340),
-  StageSpec.hex(77, 8, 10, 4, 0, 343),
-  StageSpec.hex(78, 8, 11, 4, 0, 346),
-  StageSpec.hex(79, 8, 11, 4, 0, 349),
-  StageSpec.hex(80, 8, 12, 4, 0, 352),
-  // 81~85: 8×11
-  StageSpec(81, 8, 11, 14, 4, 0, 355, '구름 나라'),
-  StageSpec(82, 8, 11, 15, 4, 0, 358),
-  StageSpec(83, 8, 11, 15, 4, 0, 361),
-  StageSpec(84, 8, 11, 16, 4, 0, 364),
-  StageSpec(85, 8, 11, 16, 4, 0, 367),
-  // 86~89: 육각형 크기 8
-  StageSpec.hex(86, 8, 10, 5, 0, 370),
-  StageSpec.hex(87, 8, 10, 5, 0, 373),
-  StageSpec.hex(88, 8, 11, 5, 0, 376),
-  StageSpec.hex(89, 8, 11, 5, 0, 379),
-  // 90~94: 8×11
-  StageSpec(90, 8, 11, 14, 4, 1, 382, '무지개 정원'),
+  // 61~65: 짝꿍 배우기(네모)
+  StageSpec(61, 8, 8, 6, 0, 0, 295, '눈꽃 마을'),
+  StageSpec(62, 8, 8, 8, 0, 0, 298),
+  StageSpec(63, 8, 9, 8, 2, 0, 301),
+  StageSpec(64, 8, 9, 8, 2, 0, 304),
+  StageSpec(65, 8, 10, 9, 3, 0, 307),
+  // 66~70: 짝꿍 육각형
+  StageSpec.hex(66, 7, 6, 0, 0, 310),
+  StageSpec.hex(67, 7, 4, 2, 0, 313),
+  StageSpec.hex(68, 8, 6, 2, 0, 316),
+  StageSpec.hex(69, 8, 6, 2, 0, 319),
+  StageSpec.hex(70, 8, 7, 3, 0, 322),
+  // 71~75: 예전 규칙 · 냇물 · 짝꿍 섞기
+  StageSpec(71, 8, 10, 13, 3, 0, 325, '벚꽃 동산'),
+  StageSpec(72, 8, 10, 13, 3, 0, 328),
+  StageSpec(73, 8, 10, 9, 3, 0, 331),
+  StageSpec(74, 8, 10, 13, 4, 0, 334),
+  StageSpec(75, 8, 10, 14, 4, 0, 337),
+  // 76~80: 육각형으로 섞기
+  StageSpec.hex(76, 8, 10, 3, 0, 340),
+  StageSpec.hex(77, 8, 7, 3, 0, 343),
+  StageSpec.hex(78, 8, 10, 3, 0, 346),
+  StageSpec.hex(79, 8, 11, 3, 0, 349),
+  StageSpec.hex(80, 8, 11, 4, 0, 352),
+  // 81~85: 안개 숫자 배우기(네모)
+  StageSpec(81, 8, 8, 9, 1, 0, 355, '구름 나라'),
+  StageSpec(82, 8, 9, 11, 2, 0, 358),
+  StageSpec(83, 8, 10, 13, 3, 0, 361),
+  StageSpec(84, 8, 10, 13, 4, 0, 364),
+  StageSpec(85, 8, 11, 15, 4, 0, 367),
+  // 86~89: 안개 낀 육각형
+  StageSpec.hex(86, 7, 8, 2, 0, 370),
+  StageSpec.hex(87, 8, 10, 3, 0, 373),
+  StageSpec.hex(88, 8, 10, 4, 0, 376),
+  StageSpec.hex(89, 8, 11, 4, 0, 379),
+  // 90~94: 큰 마멋 등장 + 배운 규칙 모두
+  StageSpec(90, 8, 10, 12, 3, 1, 382, '무지개 정원'),
   StageSpec(91, 8, 11, 14, 4, 1, 385),
-  StageSpec(92, 8, 11, 15, 4, 1, 388),
-  StageSpec(93, 8, 11, 15, 4, 1, 391),
-  StageSpec(94, 8, 11, 16, 4, 1, 394),
-  // 95~100: 육각형 크기 8
+  StageSpec(92, 8, 11, 14, 4, 1, 388),
+  StageSpec(93, 8, 11, 9, 2, 1, 391),
+  StageSpec(94, 8, 11, 15, 4, 1, 394),
+  // 95~100: 육각형 마무리
   StageSpec.hex(95, 8, 10, 4, 1, 397),
-  StageSpec.hex(96, 8, 11, 4, 1, 400),
-  StageSpec.hex(97, 8, 11, 4, 1, 403),
+  StageSpec.hex(96, 8, 6, 3, 1, 400),
+  StageSpec.hex(97, 8, 10, 4, 1, 403),
   StageSpec.hex(98, 8, 10, 4, 2, 406),
-  StageSpec.hex(99, 8, 11, 4, 2, 409),
+  StageSpec.hex(99, 8, 10, 4, 2, 409),
   StageSpec.hex(100, 8, 11, 4, 2, 412),
 ];
+
+/// 스테이지마다 더하는 새 규칙. 여기 없으면 예전 규칙 그대로다.
+/// 스무 판쯤마다 하나씩, 작은 판에서 배우고 → 익숙한 규칙과 섞고 → 마지막 구역에서 모두 만난다.
+const Map<int, BoardRules> stageRules = {
+  // 새벽 호수: 냇물
+  41: BoardRules(stream: 5),
+  42: BoardRules(stream: 6),
+  43: BoardRules(stream: 6),
+  44: BoardRules(stream: 7),
+  45: BoardRules(stream: 8),
+  46: BoardRules(stream: 7),
+  47: BoardRules(stream: 8),
+  48: BoardRules(stream: 8),
+  49: BoardRules(stream: 9),
+  50: BoardRules(stream: 10),
+  53: BoardRules(stream: 8),
+  55: BoardRules(stream: 9),
+  57: BoardRules(stream: 9),
+  60: BoardRules(stream: 7),
+  // 눈꽃 마을: 짝꿍
+  61: BoardRules(pairs: true),
+  62: BoardRules(pairs: true),
+  63: BoardRules(pairs: true),
+  64: BoardRules(pairs: true),
+  65: BoardRules(pairs: true),
+  66: BoardRules(pairs: true),
+  67: BoardRules(pairs: true),
+  68: BoardRules(pairs: true),
+  69: BoardRules(pairs: true),
+  70: BoardRules(pairs: true),
+  72: BoardRules(stream: 9),
+  73: BoardRules(pairs: true),
+  75: BoardRules(stream: 10),
+  77: BoardRules(pairs: true),
+  78: BoardRules(stream: 9),
+  80: BoardRules(stream: 9),
+  // 구름 나라: 안개
+  81: BoardRules(fog: 4),
+  82: BoardRules(fog: 5),
+  83: BoardRules(fog: 6),
+  84: BoardRules(fog: 7),
+  85: BoardRules(fog: 8),
+  86: BoardRules(fog: 4),
+  87: BoardRules(fog: 5),
+  88: BoardRules(fog: 6),
+  89: BoardRules(fog: 6),
+  // 무지개 정원: 모두 섞기
+  91: BoardRules(stream: 10),
+  92: BoardRules(fog: 7),
+  93: BoardRules(pairs: true),
+  94: BoardRules(stream: 9, fog: 5),
+  96: BoardRules(pairs: true),
+  97: BoardRules(fog: 6),
+  98: BoardRules(stream: 9),
+  99: BoardRules(pairs: true, fog: 4),
+  100: BoardRules(stream: 8, fog: 4),
+};
+
+BoardRules rulesOf(int stage) => stageRules[stage] ?? const BoardRules();
+
+/// 새 규칙의 종류(소개 팝업·표시용).
+enum RuleKind { stream, pairs, fog }
+
+/// 그 스테이지에 쓰이는 새 규칙들.
+List<RuleKind> ruleKindsOf(int stage) {
+  final r = rulesOf(stage);
+  return [if (r.stream > 0) RuleKind.stream, if (r.pairs) RuleKind.pairs, if (r.fog > 0) RuleKind.fog];
+}
+
+/// 그 스테이지에서 처음 나오는 새 규칙. 없으면 null.
+RuleKind? newRuleAt(int stage) {
+  for (final k in ruleKindsOf(stage)) {
+    if (!stageRules.keys.any((s) => s < stage && ruleKindsOf(s).contains(k))) return k;
+  }
+  return null;
+}
 
 int get stageCount => stageSpecs.length;
 
@@ -194,7 +270,17 @@ int? newWeightAt(int stage) {
 
 /// 미리 생성해 저장한 판 한 개(생성 파일 `stage_data.dart`가 이 모양으로 담는다).
 class StoredBoard {
-  const StoredBoard(this.id, this.rows, this.startCol, this.startRow, this.parSeconds, {this.hex = false});
+  const StoredBoard(
+    this.id,
+    this.rows,
+    this.startCol,
+    this.startRow,
+    this.parSeconds, {
+    this.hex = false,
+    this.stream = const [],
+    this.fog = const {},
+    this.pairs = false,
+  });
   final int id;
   final List<String> rows;
   final int startCol;
@@ -204,8 +290,22 @@ class StoredBoard {
   /// 육각형 판(행 길이가 가운데로 갈수록 길어진다).
   final bool hex;
 
-  Puzzle toPuzzle(String name) =>
-      Puzzle.fromRows(rows, startCol: startCol, startRow: startRow, parSeconds: parSeconds, name: name, hex: hex);
+  /// 냇물이 지나는 면, 안개 숫자(칸 → 낮은 쪽 값), 짝꿍 판인지.
+  final List<(int, int)> stream;
+  final Map<int, int> fog;
+  final bool pairs;
+
+  Puzzle toPuzzle(String name) => Puzzle.fromRows(
+    rows,
+    startCol: startCol,
+    startRow: startRow,
+    parSeconds: parSeconds,
+    name: name,
+    hex: hex,
+    stream: stream,
+    fog: fog,
+    pairs: pairs,
+  );
 }
 
 /// 스테이지 판(1부터). 없는 번호면 [RangeError].

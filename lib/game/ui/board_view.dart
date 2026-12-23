@@ -13,6 +13,7 @@ import '../engine/engine.dart';
 import 'game_art.dart';
 import 'game_controller.dart';
 import 'hurt_fx.dart';
+import 'stream_view.dart';
 
 /// 칸 기준 크기(pt). 판은 항상 화면에 통째로 맞추므로 큰 판은 이보다 작아질 수 있다.
 const double kMinCellSize = 44;
@@ -187,6 +188,7 @@ class _Board extends StatelessWidget {
                         state: c.stateAt(i),
                         cookies: c.cookiesAt(i),
                         number: c.numberAt(i),
+                        fog: c.fogAt(i),
                         dim: dim && c.remainingAt(i) == 0,
                         weight: c.weightAt(i),
                         timer: c.timerAt(i),
@@ -198,6 +200,18 @@ class _Board extends StatelessWidget {
                         stepDir: leftHalf(i) ? -1 : 1,
                       ),
                     ),
+                  ),
+                if (l.stream.isNotEmpty) Positioned.fill(child: StreamView(layout: l, cellSize: cs)),
+                // 둘 다 찾은 짝꿍 사이의 하트.
+                for (final (a, b) in c.fedPairs)
+                  Positioned.fromRect(
+                    key: ValueKey('pair$a-$b'),
+                    rect: Rect.fromCenter(
+                      center: Offset.lerp(rectOf(a).center, rectOf(b).center, 0.5)!,
+                      width: cs * 0.36,
+                      height: cs * 0.36,
+                    ),
+                    child: const PairHeart(),
                   ),
                 // 깨어난 마멋 머리 위 남은 턴.
                 for (final e in c.timers.entries)
@@ -238,6 +252,22 @@ class _Board extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 짝꿍 둘을 다 찾으면 사이에 톡 튀어나오는 하트.
+class PairHeart extends StatelessWidget {
+  const PairHeart({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 520),
+      curve: Curves.elasticOut,
+      builder: (_, k, child) => Transform.scale(scale: k, child: child),
+      child: Image.asset(ArtAssets.heartFull, gaplessPlayback: true),
+    ),
+  );
 }
 
 /// 판 모서리 장식(새싹·버섯·클로버·잔디). 판 밖으로 살짝 걸친다.
@@ -299,6 +329,7 @@ class CellTile extends StatefulWidget {
     required this.state,
     required this.cookies,
     required this.number,
+    this.fog,
     required this.dim,
     required this.weight,
     required this.timer,
@@ -320,6 +351,9 @@ class CellTile extends StatefulWidget {
   final CellState state;
   final int cookies;
   final int? number;
+
+  /// 안개 숫자의 낮은 쪽 값. "2~3"처럼 두 값으로 보인다.
+  final int? fog;
   final bool dim;
   final int weight;
   final int? timer;
@@ -546,7 +580,8 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
         );
       case CellState.opened:
         final alt = (widget.row + widget.col).isOdd;
-        final n = widget.number ?? 0;
+        final fog = widget.fog;
+        final n = fog ?? widget.number ?? 0;
         return AnimatedBuilder(
           animation: _reveal,
           builder: (context, child) {
@@ -566,6 +601,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
               alt
                   ? _ground(GameArt.sandAt(1, 0), GameArt.hexSandAlt)
                   : _ground(GameArt.sand, GameArt.hexSand),
+              if (fog != null) _ground(GameArt.fog, GameArt.hexFog),
               if (n > 0)
                 Positioned.fill(
                   child: Center(
@@ -573,10 +609,10 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                       duration: const Duration(milliseconds: 200),
                       opacity: widget.dim ? 0.3 : 1,
                       child: Text(
-                        '$n',
+                        fog == null ? '$n' : '$n~${n + 1}',
                         style: TextStyle(
                           fontFamily: 'Jua',
-                          fontSize: s * 0.6,
+                          fontSize: s * (fog == null ? 0.6 : 0.4),
                           height: 1.0,
                           color: sniffColor(n),
                           shadows: const [Shadow(color: Color(0x80FFF4DC), offset: Offset(0, 1.5))],

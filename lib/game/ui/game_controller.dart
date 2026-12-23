@@ -98,21 +98,41 @@ class GameController extends ChangeNotifier {
   /// 마멋 무게(드러난 칸에서만 의미가 있다).
   int weightAt(int cell) => _game?.puzzle.weights[cell] ?? 0;
 
-  int? numberAt(int cell) => _vState[cell] == CellState.opened ? _game?.puzzle.sniff(cell) : null;
+  /// 연 칸의 숫자. 안개 숫자 칸은 값을 알려 주지 않는다(null, [fogAt]을 쓴다).
+  int? numberAt(int cell) => fogAt(cell) == null && _vState[cell] == CellState.opened ? _game?.puzzle.sniff(cell) : null;
+
+  /// 연 칸이 안개 숫자면 낮은 쪽 값(실제는 이 값이거나 1 크다).
+  int? fogAt(int cell) => _vState[cell] == CellState.opened ? _game?.puzzle.fog[cell] : null;
+
+  /// 짝꿍 판인지(마멋이 꼭 둘씩 붙어 있다).
+  bool get pairs => _game?.puzzle.pairs ?? false;
+
+  /// 둘 다 찾은(쌀과자를 먹은) 짝꿍들. 사이에 하트를 그린다.
+  List<(int, int)> get fedPairs => [
+    if (pairs)
+      for (final a in _vFed)
+        for (final b in layout.neighbors[a])
+          if (a < b && _vFed.contains(b)) (a, b),
+  ];
 
   /// 남은 무게(숫자 − 주변 쌀과자 − 주변 드러난 마멋 무게).
   int? remainingAt(int cell) {
-    final n = numberAt(cell);
+    final low = fogAt(cell);
+    final n = low ?? numberAt(cell);
     if (n == null) return null;
     var r = n;
+    var hidden = false; // 아직 모르는 닫힌 칸이 남았는지
     for (final c in layout.neighbors[cell]) {
       final s = _vState[c];
       if (s == CellState.closed) {
         r -= _vCookies[c];
+        if (!_vFed.contains(c)) hidden = true;
       } else if (s != CellState.opened) {
         r -= weightAt(c);
       }
     }
+    // 안개 숫자는 화면만 보고도 다 찾았다고 알 수 있을 때만 0(높은 값까지 찾았거나 닫힌 칸이 없을 때).
+    if (low != null) return r == -1 || !hidden ? 0 : null;
     return r;
   }
 

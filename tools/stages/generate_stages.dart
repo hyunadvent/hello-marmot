@@ -1,6 +1,6 @@
 // 스테이지 판(1~100)을 미리 생성해 lib/game/engine/stage_data.dart 로 저장한다.
 //
-// 실행: dart run tools/stages/generate_stages.dart
+// 실행: dart run tools/stages/generate_stages.dart [처음 끝]
 // 판마다 시드를 바꿔 후보 여러 개를 만들고(모두 풀이 검사기 통과), 그 판에 정한
 // 추리 수준(_tierRule)에 맞는 후보 중 추리 단계 수가 목표(_targetSteps)에 가장 가까운 판을 고른다.
 // - 숫자 이어 보기(chain)까지만: 1~8판, 그리고 중간 마멋이 처음 나오는 11~12판
@@ -35,6 +35,9 @@ enum _Rule { chainOnly, either, needContradiction }
 _Rule _tierRule(int stage) {
   if (stage > 40) {
     final at = stage - _groups.lastWhere((g) => g <= stage);
+    // 새 규칙을 배우는 묶음과 짝꿍 판은 숫자 이어 보기 위주로 편하게.
+    if (rulesOf(stage).pairs) return at < 3 ? _Rule.chainOnly : _Rule.either;
+    if (stage < 46 || (stage > 80 && stage < 86)) return at < 2 ? _Rule.chainOnly : _Rule.either;
     if (stageSpecs[stage - 1].isHex) return at < 2 ? _Rule.chainOnly : _Rule.needContradiction;
     if (at == 0) return stage < 61 ? _Rule.chainOnly : _Rule.either;
     return at == 1 ? _Rule.either : _Rule.needContradiction;
@@ -52,18 +55,18 @@ const _targetSteps = <int>[
   5, 6, 7, 7, 8, // 26~30
   5, 6, 7, 7, 8, // 31~35
   6, 7, 7, 7, 8, // 36~40
-  7, 8, 9, 10, 11, // 41~45 네모
+  6, 7, 8, 8, 9, // 41~45 네모(냇물)
   6, 7, 7, 8, 8, // 46~50 육각형
   8, 9, 10, 11, 12, // 51~55 네모
   6, 7, 7, 8, 8, // 56~60 육각형
-  8, 9, 11, 12, 13, // 61~65 네모
-  7, 8, 8, 9, 10, // 66~70 육각형
-  9, 10, 11, 12, 13, // 71~75 네모
-  7, 8, 9, 9, 10, // 76~80 육각형
-  9, 11, 12, 13, 14, // 81~85 네모
-  8, 9, 9, 10, // 86~89 육각형
-  10, 11, 12, 13, 14, // 90~94 네모
-  7, 8, 9, 9, 10, 11, // 95~100 육각형
+  5, 6, 7, 8, 9, // 61~65 네모(짝꿍)
+  5, 5, 6, 7, 7, // 66~70 육각형(짝꿍)
+  9, 10, 10, 11, 12, // 71~75 네모
+  7, 8, 8, 9, 10, // 76~80 육각형
+  7, 9, 10, 11, 12, // 81~85 네모(안개)
+  7, 8, 9, 9, // 86~89 육각형(안개)
+  9, 10, 11, 11, 12, // 90~94 네모
+  7, 8, 8, 9, 9, 10, // 95~100 육각형
 ];
 
 bool _fits(_Rule rule, DeductionTier tier) => switch (rule) {
@@ -72,12 +75,21 @@ bool _fits(_Rule rule, DeductionTier tier) => switch (rule) {
   _Rule.needContradiction => tier == DeductionTier.contradiction,
 };
 
-Future<void> main() async {
+/// 새 규칙 판은 물길·짝 자리가 나쁘면 끝내 안 풀리므로, 조금 해 보고 안 되면 다음 씨앗으로 넘어간다.
+const restartsWithRules = 6;
+
+Future<void> main(List<String> args) async {
+  // 인자(예: 41 100)를 주면 그 범위만 새로 만들고 나머지는 지금 파일의 것을 그대로 둔다.
+  final file = File('lib/game/engine/stage_data.dart');
+  final from = args.isEmpty ? 1 : int.parse(args[0]);
+  final to = args.length < 2 ? (args.isEmpty ? stageSpecs.length : from) : int.parse(args[1]);
+  final old =
+      args.isEmpty ? const <String>[] : file.readAsStringSync().split(RegExp(r'(?=  // 스테이지 \d+:)')).skip(1).toList();
   // 판마다 씨앗이 따로라 동시에 만들어도 결과가 같다.
-  final done = List<String>.filled(stageSpecs.length, '');
-  var next = 0;
+  final done = [for (var i = 0; i < stageSpecs.length; i++) i < old.length ? old[i].replaceAll('\n];\n', '\n') : ''];
+  var next = from - 1;
   Future<void> worker() async {
-    while (next < stageSpecs.length) {
+    while (next < to) {
       final i = next++;
       final (code, log) = await Isolate.run(() => _makeStage(stageSpecs[i]));
       done[i] = code;
@@ -95,12 +107,13 @@ Future<void> main() async {
         ..writeln('const List<StoredBoard> storedStages = [');
   done.forEach(out.write);
   out.writeln('];');
-  File('lib/game/engine/stage_data.dart').writeAsStringSync(out.toString());
+  file.writeAsStringSync(out.toString());
   stdout.writeln('저장: lib/game/engine/stage_data.dart');
 }
 
 /// 판 하나를 골라 (코드, 기록 한 줄)로 돌려준다.
 (String, String) _makeStage(StageSpec s) {
+  final rules = rulesOf(s.stage);
   final out = StringBuffer();
   final sw = Stopwatch()..start();
   GenerateResult? best;
@@ -132,20 +145,27 @@ Future<void> main() async {
       sc = 1 + rnd.nextInt(s.cols - 2);
       sr = 1 + rnd.nextInt(s.rows - 2);
     }
-    final r = generatePuzzle(
-      GenerateRequest(
-        cols: s.cols,
-        rows: s.rows,
-        small: s.small,
-        medium: s.medium,
-        large: s.large,
-        startCol: sc,
-        startRow: sr,
-        seed: s.stage * 1000 + k,
-        parSeconds: s.parSeconds,
-        hexSize: s.hexSize,
-      ),
-    );
+    final GenerateResult r;
+    try {
+      r = generatePuzzle(
+        GenerateRequest(
+          cols: s.cols,
+          rows: s.rows,
+          small: s.small,
+          medium: s.medium,
+          large: s.large,
+          startCol: sc,
+          startRow: sr,
+          seed: s.stage * 1000 + k,
+          parSeconds: s.parSeconds,
+          hexSize: s.hexSize,
+          rules: rules,
+          maxRestarts: rules.isPlain ? 400 : restartsWithRules,
+        ),
+      );
+    } on StateError {
+      continue; // 이 씨앗으로는 못 만들었다. 다음 후보로.
+    }
     final tier = r.report.hardestTier;
     if (!_fits(_tierRule(s.stage), tier)) continue;
     // 점수: 목표 단계 수에 가까울수록 높다.
@@ -175,6 +195,12 @@ Future<void> main() async {
   for (final row in p.toRows()) {
     out.writeln("    '$row',");
   }
-  out.writeln('  ], ${p.startCol}, ${p.startRow}, ${s.parSeconds}${s.isHex ? ', hex: true' : ''}),');
+  final more = [
+    if (s.isHex) 'hex: true',
+    if (p.layout.stream.isNotEmpty) 'stream: ${p.layout.stream}',
+    if (p.fog.isNotEmpty) 'fog: ${p.fog}',
+    if (p.pairs) 'pairs: true',
+  ];
+  out.writeln('  ], ${[p.startCol, p.startRow, s.parSeconds, ...more].join(', ')}),');
   return (out.toString(), log);
 }

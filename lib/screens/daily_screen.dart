@@ -38,7 +38,7 @@ class DailyBanner extends StatelessWidget {
             ? '오늘 도장을 받았어요!'
             : streak > 0
             ? '오늘도 하면 ${streak + 1}일째예요'
-            : '${_weekdays[today.weekday - 1]}요일 · ${dailySpecOf(today).label}';
+            : '${_weekdays[today.weekday - 1]}요일 - ${dailySpecOf(today).label}';
     return Semantics(
       button: open,
       child: GestureDetector(
@@ -415,7 +415,7 @@ class _TodayBoard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '${_weekdays[today.weekday - 1]}요일 · ${spec.label}',
+                '${_weekdays[today.weekday - 1]}요일 - ${spec.label}',
                 style: const TextStyle(color: Wood.text, fontSize: 18),
               ),
             ),
@@ -426,7 +426,7 @@ class _TodayBoard extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(spec.isHex ? '육각형 판' : '네모 판 ${spec.cols}×${spec.rows}', style: AppText.sub),
+              child: Text(spec.isHex ? '육각형 판' : '네모 판 ${spec.cols}x${spec.rows}', style: AppText.sub),
             ),
             for (final (size, n) in [
               (MarmotSize.small, spec.small),

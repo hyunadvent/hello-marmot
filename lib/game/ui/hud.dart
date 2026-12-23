@@ -345,38 +345,59 @@ class _RemainingRow extends StatelessWidget {
       for (final w in const [1, 2, 3])
         if (c.totalOf(w) > 0) w,
     ];
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (final w in weights)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: _Pill(
-              padding: const EdgeInsets.fromLTRB(5, 1, 11, 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    'x${c.remainingOf(w)}',
-                    style: TextStyle(
-                      fontFamily: _jua,
-                      fontSize: 19,
-                      height: 1.1,
-                      color: c.remainingOf(w) == 0 ? Palette.grassDark : Palette.outline,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final w in weights)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: _Pill(
+                padding: const EdgeInsets.fromLTRB(5, 1, 11, 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 3),
+                    Text(
+                      'x${c.remainingOf(w)}',
+                      style: TextStyle(
+                        fontFamily: _jua,
+                        fontSize: 19,
+                        height: 1.1,
+                        color: c.remainingOf(w) == 0 ? Palette.grassDark : Palette.outline,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+          if (c.pairs)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: _Pill(
+                padding: const EdgeInsets.fromLTRB(12, 1, 12, 5),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(ArtAssets.heartFull, width: 20),
+                    const SizedBox(width: 4),
+                    const Text(
+                      '둘씩 짝꿍',
+                      style: TextStyle(fontFamily: _jua, fontSize: 17, height: 1.1, color: Palette.outline),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

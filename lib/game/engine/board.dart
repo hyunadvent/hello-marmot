@@ -16,17 +16,32 @@ enum CellKind { grass, stone }
 class BoardLayout {
   BoardLayout(this.cols, this.rows)
     : assert(cols > 0 && rows > 0),
+      stream = const [],
       hexSize = 0,
       _rowStart = [for (var r = 0; r <= rows; r++) r * cols],
       neighbors = _buildNeighbors(cols, rows);
 
   BoardLayout.hex(int size)
     : assert(size > 2),
+      stream = const [],
       hexSize = size,
       cols = size,
       rows = size,
       _rowStart = _hexRowStart(size),
       neighbors = _buildHexNeighbors(size);
+
+  BoardLayout._stream(BoardLayout base, this.stream)
+    : hexSize = base.hexSize,
+      cols = base.cols,
+      rows = base.rows,
+      _rowStart = base._rowStart,
+      neighbors = _cutByStream(base, stream);
+
+  /// 같은 모양에 냇물 [stream]이 흐르는 판. 물을 사이에 둔 칸은 이웃에서 빠진다.
+  BoardLayout withStream(List<(int, int)> stream) => stream.isEmpty ? this : BoardLayout._stream(this, stream);
+
+  /// 물길이 지나는 면(맞닿은 두 칸). 가장자리에서 샘 쪽으로. 없으면 빈 목록.
+  final List<(int, int)> stream;
 
   /// 가장 긴 행의 칸 수.
   final int cols;
@@ -118,6 +133,28 @@ class BoardLayout {
     ]);
   }
 
+  static List<List<int>> _cutByStream(BoardLayout base, List<(int, int)> stream) {
+    final wet = {
+      for (final (a, b) in stream) ...[(a, b), (b, a)],
+    };
+    bool open(int a, int b) {
+      if (wet.contains((a, b))) return false;
+      final dc = base.colOf(b) - base.colOf(a), dr = base.rowOf(b) - base.rowOf(a);
+      if (base.isHex || dc == 0 || dr == 0) return true;
+      // 대각선: 두 칸을 잇는 ㄱ자 길 둘 가운데 하나라도 물을 건너지 않으면 이웃이다.
+      final p = base.index(base.colOf(b), base.rowOf(a)), q = base.index(base.colOf(a), base.rowOf(b));
+      return (!wet.contains((a, p)) && !wet.contains((p, b))) || (!wet.contains((a, q)) && !wet.contains((q, b)));
+    }
+
+    return List.unmodifiable([
+      for (var i = 0; i < base.length; i++)
+        List<int>.unmodifiable([
+          for (final n in base.neighbors[i])
+            if (open(i, n)) n,
+        ]),
+    ]);
+  }
+
   static List<List<int>> _buildNeighbors(int cols, int rows) {
     final out = <List<int>>[];
     for (var r = 0; r < rows; r++) {
@@ -162,7 +199,10 @@ class Puzzle {
     required this.start,
     this.parSeconds = 0,
     this.name = '',
-  }) : weights = List.unmodifiable(weights) {
+    this.fog = const {},
+    this.pairs = false,
+  })
+    : weights = List.unmodifiable(weights) {
     if (weights.length != layout.length) {
       throw ArgumentError('무게 수(${weights.length})가 칸 수(${layout.length})와 다릅니다');
     }
@@ -170,6 +210,11 @@ class Puzzle {
       if (w < 0 || w > 3) throw ArgumentError('무게는 0~3이어야 합니다: $w');
     }
     if (start < 0 || start >= layout.length) throw ArgumentError('시작 칸이 판 밖입니다: $start');
+    for (final MapEntry(key: cell, value: low) in fog.entries) {
+      final s = sniff(cell);
+      if (low < 1 || s < low || s > low + 1 || weights[cell] != 0) throw ArgumentError('안개 숫자가 맞지 않습니다: $cell');
+    }
+    if (pairs && !pairsHold) throw ArgumentError('짝꿍이 맞지 않습니다');
   }
 
   /// 행 문자열 목록으로 만든다. 예: `['0010', '0200']`. 열 수는 첫 행 길이.
@@ -181,8 +226,13 @@ class Puzzle {
     int parSeconds = 0,
     String name = '',
     bool hex = false,
+    List<(int, int)> stream = const [],
+    Map<int, int> fog = const {},
+    bool pairs = false,
   }) {
-    final layout = hex ? BoardLayout.hex(rows.length) : BoardLayout(rows.first.length, rows.length);
+    final layout = (hex ? BoardLayout.hex(rows.length) : BoardLayout(rows.first.length, rows.length)).withStream(
+      stream,
+    );
     if (rows.length != layout.rows) throw ArgumentError('행 수가 맞지 않습니다: ${rows.length}');
     final weights = <int>[];
     for (final (r, row) in rows.indexed) {
@@ -197,6 +247,8 @@ class Puzzle {
       start: layout.index(startCol, startRow),
       parSeconds: parSeconds,
       name: name,
+      fog: fog,
+      pairs: pairs,
     );
   }
 
@@ -205,6 +257,23 @@ class Puzzle {
   final int start;
   final int parSeconds;
   final String name;
+
+  /// 안개 숫자: 칸 → 낮은 쪽 값. 화면에는 "낮은 값 또는 그보다 1 큰 값"으로만 보인다.
+  final Map<int, int> fog;
+
+  /// 짝꿍 판: 모든 마멋이 꼭 둘씩 이웃해 있고, 다른 짝과는 닿지 않는다.
+  final bool pairs;
+
+  /// 마멋마다 이웃한 마멋이 딱 하나인지.
+  bool get pairsHold {
+    for (var i = 0; i < weights.length; i++) {
+      if (weights[i] > 0 && layout.neighbors[i].where((n) => weights[n] > 0).length != 1) return false;
+    }
+    return true;
+  }
+
+  /// 새 규칙(냇물·안개·짝꿍)을 한 줄로 적은 것. 저장해 둔 판이 지금 판과 같은지 볼 때 쓴다.
+  String get rulesKey => '${layout.stream}|$fog|$pairs';
 
   int get cols => layout.cols;
   int get rows => layout.rows;

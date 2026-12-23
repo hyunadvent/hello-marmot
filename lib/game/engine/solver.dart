@@ -71,19 +71,22 @@ enum DeductionTier {
 }
 
 class _Constraint {
-  _Constraint(this.source, this.cells, this.target);
+  _Constraint(this.source, this.cells, this.target, [int? high]) : high = high ?? target;
 
   /// 숫자 칸 번호. 주머니 제약은 -1.
   final int source;
   final Int32List cells;
+
+  /// 합의 범위(안개 숫자만 둘이 다르다).
   final int target;
+  final int high;
 }
 
 /// 칸별 가능한 무게 집합과 합 제약을 들고 추리하는 엔진.
 class Deducer {
-  Deducer(this.layout, this.totalWeight)
-      : dom = Uint8List(layout.length)..fillRange(0, layout.length, _full),
-        _cellCons = List.generate(layout.length, (_) => <int>[]) {
+  Deducer(this.layout, this.totalWeight, {this.pairs = false})
+    : dom = Uint8List(layout.length)..fillRange(0, layout.length, _full),
+      _cellCons = List.generate(layout.length, (_) => <int>[]) {
     _constraints.add(_Constraint(-1, Int32List.fromList(List.generate(layout.length, (i) => i)), totalWeight));
     for (final l in _cellCons) {
       l.add(0);
@@ -92,6 +95,9 @@ class Deducer {
 
   final BoardLayout layout;
   final int totalWeight;
+
+  /// 짝꿍 규칙(마멋마다 이웃한 마멋이 딱 하나)도 추리에 쓴다.
+  final bool pairs;
 
   /// 칸마다 가능한 무게 마스크(비트 v = 무게 v 가능).
   final Uint8List dom;
@@ -123,12 +129,18 @@ class Deducer {
     dom[cell] &= 1 << weight;
   }
 
-  /// 열린 칸의 킁킁 숫자를 제약으로 더한다(칸 자신은 0으로 고정).
-  void addNumber(int cell, int sniff) {
+  /// 연 칸 [cell]에 보이는 단서(또렷한 숫자 또는 안개 숫자)를 더한다.
+  void addClue(Puzzle p, int cell) {
+    final low = p.fog[cell];
+    low == null ? addNumber(cell, p.sniff(cell)) : addNumber(cell, low, high: low + 1);
+  }
+
+  /// 열린 칸의 킁킁 숫자를 제약으로 더한다(칸 자신은 0으로 고정). [high]가 있으면 합이 그 사이 어디든 된다.
+  void addNumber(int cell, int sniff, {int? high}) {
     fix(cell, 0);
     if (!_numberCells.add(cell)) return;
     final idx = _constraints.length;
-    _constraints.add(_Constraint(cell, Int32List.fromList(layout.neighbors[cell]), sniff));
+    _constraints.add(_Constraint(cell, Int32List.fromList(layout.neighbors[cell]), sniff, high));
     for (final n in layout.neighbors[cell]) {
       _cellCons[n].add(idx);
     }
@@ -152,6 +164,61 @@ class Deducer {
   /// 경계 전파. 모순이면 false.
   bool propagate({Uint8List? on, bool useGlobal = true, Iterable<int>? only}) {
     final d = on ?? dom;
+    var next = only;
+    while (true) {
+      if (!_propagateSums(d, useGlobal, next)) return false;
+      if (!pairs) return true;
+      final touched = <int>{};
+      if (!_propagatePairs(d, touched)) return false;
+      if (touched.isEmpty) return true;
+      next = touched;
+    }
+  }
+
+  /// 짝꿍 규칙으로 칸을 줄인다. 바뀐 칸에 걸린 합 제약 번호를 [touched]에 모은다. 모순이면 false.
+  bool _propagatePairs(Uint8List d, Set<int> touched) {
+    var again = true;
+    bool keep(int c, int mask) {
+      final m = d[c] & mask;
+      if (m == d[c]) return true;
+      d[c] = m;
+      again = true;
+      touched.addAll(_cellCons[c]);
+      return m != 0;
+    }
+
+    while (again) {
+      again = false;
+      for (var c = 0; c < d.length; c++) {
+        if (d[c] == 1) continue;
+        var sure = 0, maybe = 0, last = -1;
+        for (final n in layout.neighbors[c]) {
+          if (d[n] & 1 == 0) {
+            sure++;
+          } else if (d[n] != 1) {
+            maybe++;
+            last = n;
+          }
+        }
+        if (sure > 1 || sure + maybe == 0) {
+          if (!keep(c, 1)) return false;
+          continue;
+        }
+        if (d[c] & 1 != 0) continue;
+        // 마멋이 확실한 칸: 짝을 찾았으면 나머지 이웃은 비었고, 짝이 될 칸이 하나뿐이면 거기 있다.
+        if (sure == 1 && maybe > 0) {
+          for (final n in layout.neighbors[c]) {
+            if (d[n] & 1 != 0 && !keep(n, 1)) return false;
+          }
+        } else if (sure == 0 && maybe == 1) {
+          if (!keep(last, 0xE)) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool _propagateSums(Uint8List d, bool useGlobal, Iterable<int>? only) {
     final n = _constraints.length;
     final inQueue = Uint8List(n);
     final queue = <int>[];
@@ -174,15 +241,15 @@ class Deducer {
         lo += _minOf[m];
         hi += _maxOf[m];
       }
-      final t = con.target;
-      if (lo > t || hi < t) return false;
+      final t = con.target, h = con.high;
+      if (lo > h || hi < t) return false;
       if (lo == hi) continue;
       for (var j = 0; j < cells.length; j++) {
         final c = cells[j];
         final m = d[c];
         if (_popCount[m] == 1) continue;
         final mn = _minOf[m], mx = _maxOf[m];
-        final nm = m & _rangeMask(t - (hi - mx), t - (lo - mn));
+        final nm = m & _rangeMask(t - (hi - mx), h - (lo - mn));
         if (nm == m) continue;
         if (nm == 0) return false;
         d[c] = nm;
@@ -214,7 +281,7 @@ class Deducer {
     }
     for (final c in con.cells) {
       final m = dom[c];
-      out[c] = m & _rangeMask(con.target - (hi - _maxOf[m]), con.target - (lo - _minOf[m]));
+      out[c] = m & _rangeMask(con.target - (hi - _maxOf[m]), con.high - (lo - _minOf[m]));
     }
     return out;
   }
@@ -436,7 +503,7 @@ class Deducer {
           lo += _minOf[d[c]];
           hi += _maxOf[d[c]];
         }
-        if (lo > con.target || hi < con.target) return false;
+        if (lo > con.high || hi < con.target) return false;
       }
       return true;
     }
@@ -488,12 +555,13 @@ class Deducer {
     }
   }
 
-  Deducer copy() {
-    final d = Deducer(layout, totalWeight)
-      ..exhaustiveLimit = exhaustiveLimit
-      ..exhaustiveNodeLimit = exhaustiveNodeLimit;
+  Deducer copy({bool? pairs}) {
+    final d =
+        Deducer(layout, totalWeight, pairs: pairs ?? this.pairs)
+          ..exhaustiveLimit = exhaustiveLimit
+          ..exhaustiveNodeLimit = exhaustiveNodeLimit;
     for (final c in _constraints.skip(1)) {
-      d.addNumber(c.source, c.target);
+      d.addNumber(c.source, c.target, high: c.high);
     }
     d.dom.setAll(0, dom);
     return d;
@@ -538,7 +606,7 @@ class SolveReport {
 /// [stopWhen]은 새로 알아낸 칸을 열기 전마다 불리고, 참을 돌려주면 거기서 멈춘다(힌트용).
 SolveReport solvePuzzle(Puzzle puzzle, {bool useExhaustive = true, bool Function(Deducer d)? stopWhen}) {
   final layout = puzzle.layout;
-  final d = Deducer(layout, puzzle.totalWeight);
+  final d = Deducer(layout, puzzle.totalWeight, pairs: puzzle.pairs);
   final revealed = <int>{};
   var steps = 0;
   var hardest = DeductionTier.chain;
@@ -551,9 +619,8 @@ SolveReport solvePuzzle(Puzzle puzzle, {bool useExhaustive = true, bool Function
       if (puzzle.weights[c] != 0) {
         throw StateError('검사기 오류: 마멋 칸 $c를 안전하다고 판단했습니다');
       }
-      final s = puzzle.sniff(c);
-      d.addNumber(c, s);
-      if (s == 0) {
+      d.addClue(puzzle, c);
+      if (puzzle.sniff(c) == 0) {
         for (final n in layout.neighbors[c]) {
           if (!revealed.contains(n)) stack.add(n);
         }

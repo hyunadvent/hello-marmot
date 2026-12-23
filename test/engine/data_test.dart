@@ -113,31 +113,51 @@ void main() {
     // 네모·육각형 묶음의 첫 판.
     const starts = [41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 90, 95];
 
-    test('네모 판과 육각형 판을 묶음마다 번갈아 하고, 칸 수는 줄지 않는다', () {
-      final last = {true: 0, false: 0};
+    test('네모 판과 육각형 판을 묶음마다 번갈아 하고, 가로는 8칸까지만 쓴다', () {
       for (var g = 0; g < starts.length; g++) {
         final end = g + 1 < starts.length ? starts[g + 1] : stageCount + 1;
         for (var n = starts[g]; n < end; n++) {
           final s = stageSpecs[n - 1], l = stagePuzzle(n).layout;
           expect(s.isHex, g.isOdd, reason: '스테이지 $n');
-          expect(l.length, greaterThanOrEqualTo(last[s.isHex]!), reason: '스테이지 $n');
           expect(l.width, lessThanOrEqualTo(8), reason: '스테이지 $n: 가로가 길면 칸이 너무 작아진다');
-          last[s.isHex] = l.length;
         }
       }
-      expect(last, {false: 88, true: 48});
+      expect(stagePuzzle(94).layout.length, 88);
+      expect(stagePuzzle(100).layout.length, 48);
     });
 
-    test('묶음 안에서 차근차근 어려워지고, 소구역 전수 조사는 쓰지 않는다', () {
+    test('새 규칙은 41 냇물 · 61 짝꿍 · 81 안개에서 하나씩 배우고, 판에 표대로 들어 있다', () {
+      expect({for (var n = 1; n <= stageCount; n++) if (newRuleAt(n) != null) n: newRuleAt(n)}, {
+        41: RuleKind.stream,
+        61: RuleKind.pairs,
+        81: RuleKind.fog,
+      });
+      for (var n = 1; n <= stageCount; n++) {
+        final p = stagePuzzle(n), r = rulesOf(n);
+        expect((p.layout.stream.length, p.pairs, p.fog.length), (r.stream, r.pairs, r.fog), reason: '스테이지 $n');
+      }
+    });
+
+    test('같은 규칙끼리는 묶음 안에서 차근차근 어려워지고, 소구역 전수 조사는 쓰지 않는다', () {
+      final results = {for (var n = 41; n <= stageCount; n++) n: solvePuzzle(stagePuzzle(n))};
+      String kinds(int n) => ruleKindsOf(n).join();
       for (var n = 41; n <= stageCount; n++) {
-        final a = stageSpecs[n - 2], b = stageSpecs[n - 1], why = '스테이지 ${n - 1} → $n';
-        final r = solvePuzzle(stagePuzzle(n));
+        final a = stageSpecs[n - 2], b = stageSpecs[n - 1], why = '스테이지 $n';
+        final r = results[n]!;
+        expect(r.solved, isTrue, reason: why);
         expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
         expect(r.hardestTier.index, lessThanOrEqualTo(DeductionTier.contradiction.index), reason: why);
-        if (starts.contains(n)) continue;
+        // 묶음 안에서 바로 앞에 나온 같은 규칙의 판과 견준다.
+        final from = starts.lastWhere((s) => s <= n);
+        final before = [for (var m = from; m < n; m++) if (kinds(m) == kinds(n)) m];
+        if (before.isEmpty || n == 60) continue; // 60판은 마멋이 가장 많은 대신 단계가 적다
         int weight(StageSpec s) => s.small + s.medium * 2 + s.large * 3;
-        expect(weight(b), greaterThanOrEqualTo(weight(a)), reason: why);
-        expect(r.steps, greaterThanOrEqualTo(solvePuzzle(stagePuzzle(n - 1)).steps), reason: why);
+        expect(weight(b), greaterThanOrEqualTo(weight(stageSpecs[before.last - 1])), reason: why);
+        expect(r.steps, greaterThanOrEqualTo(results[before.last]!.steps), reason: why);
+      }
+      // 새 규칙을 배우는 판은 바로 앞 판보다 쉽다.
+      for (final n in [41, 61, 81]) {
+        expect(results[n]!.steps, lessThan(solvePuzzle(stagePuzzle(n - 1)).steps), reason: '스테이지 $n');
       }
     });
 

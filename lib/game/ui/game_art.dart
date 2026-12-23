@@ -29,6 +29,7 @@ class GameArt {
   static const hexAwake = '$_t/hex_awake.png';
   static const hexHole = '$_t/hex_hole.png';
   static const hexGlow = '$_t/hex_glow.png';
+  static const hexFog = '$_t/hex_fog.png';
   static String hexBushAt(int row, int col) => '$_t/hex_bush_${(row * 2 + col) % 3}.png';
 
   /// 육각형 판에서만 쓰는 칸 그림(그 판에 들어갈 때 미리 읽는다).
@@ -41,6 +42,7 @@ class GameArt {
     hexAwake,
     hexHole,
     hexGlow,
+    hexFog,
   ];
 
   static String bushAt(int row, int col) => '$_t/bush_${(row * 7 + col * 3) % 3}.png';
@@ -48,6 +50,9 @@ class GameArt {
   static const sand = '$_t/sand.png';
   static const awake = '$_t/awake_v2.png';
   static const hole = '$_t/hole_v2.png';
+
+  /// 안개 숫자 칸 둘레의 뭉게 안개(tools/art/rule_tiles.py). 바닥 위에 얹는다.
+  static const fog = '$_t/fog.png';
   static String rice(int n) => '$_t/rice_v2_$n.png';
 
   /// 칸보다 20% 큰 노란 빛 테(칸 가운데에 맞춰 얹는다).
@@ -102,6 +107,7 @@ class GameArt {
     '$_t/sand_alt.png',
     awake,
     hole,
+    fog,
     '$_t/rice_v2_1.png',
     '$_t/rice_v2_2.png',
     '$_t/rice_v2_3.png',

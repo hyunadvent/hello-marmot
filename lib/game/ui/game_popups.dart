@@ -8,6 +8,8 @@ import '../../services/next_goal.dart';
 import '../engine/engine.dart';
 import 'game_art.dart';
 import 'hud.dart';
+import 'board_view.dart' show PairHeart, sniffColor;
+import 'stream_view.dart';
 
 const _jua = TextStyle(fontFamily: 'Jua');
 
@@ -523,7 +525,7 @@ Future<void> showNewMarmotPopup(BuildContext context, MarmotSize size) async {
           '숫자 2는 작은 마멋 둘일 수도,\n중간 마멋 하나일 수도 있어요.',
     MarmotSize.large =>
       '이번 판부터 큰 마멋이 나와요.\n큰 마멋은 무게 3, 쌀과자도 3개!\n'
-          '숫자 3은 작은·중간이 섞인 것일 수도,\n큰 마멋 하나일 수도 있어요.',
+          '숫자 3은 작은 마멋과 중간 마멋일 수도,\n큰 마멋 하나일 수도 있어요.',
   };
   await showMarmotPopup<void>(
     context,
@@ -584,6 +586,112 @@ Future<void> showHexIntroPopup(BuildContext context) => showMarmotPopup<void>(
         _juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx))),
       ],
 );
+
+/// 새 규칙 소개(41 냇물 · 61 짝꿍 · 81 안개 숫자). 작은 보기 판으로 보여 준다.
+Future<void> showRuleIntroPopup(BuildContext context, RuleKind rule) {
+  final (title, text) = switch (rule) {
+    RuleKind.stream => ('냇물 등장!', '칸 사이로 냇물이 흘러요.\n물 건너편에 있는 마멋은\n숫자에 더하지 않아요.'),
+    RuleKind.pairs => ('짝꿍 마멋 등장!', '마멋이 둘씩 짝꿍으로 숨었어요.\n짝꿍은 꼭 붙어 있고(대각선도),\n다른 짝과는 닿지 않아요.'),
+    RuleKind.fog => ('안개 숫자 등장!', '안개가 숫자를 가렸어요.\n1~2는 1이거나 2라는 뜻이에요.\n둘레의 다른 숫자로 알아내요.'),
+  };
+  return showMarmotPopup<void>(
+    context,
+    title: title,
+    child: _juaWrap(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RuleExample(rule: rule, cell: 56),
+          const SizedBox(height: 10),
+          _Inset(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: _jua.copyWith(fontSize: 16, color: Wood.text, height: 1.35),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions:
+        (ctx) => [
+          _juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx))),
+        ],
+  );
+}
+
+/// 새 규칙을 보여 주는 3×3 보기 판. 가운데 칸의 숫자는 실제 규칙으로 계산한다.
+class RuleExample extends StatelessWidget {
+  const RuleExample({super.key, required this.rule, required this.cell});
+  final RuleKind rule;
+  final double cell;
+
+  static final puzzles = {
+    // 왼쪽 마멋만 더해 1. 오른쪽 마멋은 물 건너편.
+    RuleKind.stream: Puzzle.fromRows(
+      ['000', '101', '000'],
+      startCol: 1,
+      startRow: 1,
+      stream: const [(1, 2), (4, 5)],
+    ),
+    RuleKind.pairs: Puzzle.fromRows(['110', '000', '000'], startCol: 1, startRow: 1, pairs: true),
+    RuleKind.fog: Puzzle.fromRows(['100', '000', '001'], startCol: 1, startRow: 1, fog: const {4: 1}),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = puzzles[rule]!;
+    final l = p.layout;
+    const mid = 4;
+    final low = p.fog[mid];
+    final n = low ?? p.sniff(mid);
+    Widget tile(String a) => Image.asset(a, width: cell, height: cell, fit: BoxFit.fill);
+    Rect rectOf(int i) => Rect.fromLTWH(l.leftOf(i) * cell, l.topOf(i) * cell, cell, cell);
+    final found = [
+      for (var i = 0; i < l.length; i++)
+        if (p.weights[i] > 0) i,
+    ];
+    return SizedBox(
+      width: l.width * cell,
+      height: l.height * cell,
+      child: Stack(
+        children: [
+          for (var i = 0; i < l.length; i++)
+            Positioned.fromRect(
+              rect: rectOf(i),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (i == mid) ...[
+                    tile(GameArt.sand),
+                    if (low != null) tile(GameArt.fog),
+                    Text(
+                      low == null ? '$n' : '$n~${n + 1}',
+                      style: _jua.copyWith(fontSize: cell * (low == null ? 0.6 : 0.4), height: 1, color: sniffColor(n)),
+                    ),
+                  ] else if (p.weights[i] > 0) ...[
+                    tile(GameArt.hole),
+                    Image.asset(ArtAssets.fedFrame(MarmotSize.small, 'idle0'), width: cell, height: cell),
+                  ] else
+                    tile(GameArt.bushAt(l.rowOf(i), l.colOf(i))),
+                ],
+              ),
+            ),
+          if (l.stream.isNotEmpty) Positioned.fill(child: StreamView(layout: l, cellSize: cell)),
+          if (p.pairs)
+            Positioned.fromRect(
+              rect: Rect.fromCenter(
+                center: Offset.lerp(rectOf(found[0]).center, rectOf(found[1]).center, 0.5)!,
+                width: cell * 0.36,
+                height: cell * 0.36,
+              ),
+              child: const PairHeart(),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// 가운데 숫자 2, 둘레 6칸 중 두 칸에 마멋이 있는 작은 보기.
 class _HexExample extends StatelessWidget {

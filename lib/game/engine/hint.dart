@@ -70,11 +70,11 @@ Hint? findHint(MarmotGame game) {
     );
   }
   final layout = game.layout;
-  final base = Deducer(layout, game.totalWeight);
+  final base = Deducer(layout, game.totalWeight, pairs: game.puzzle.pairs);
   for (var i = 0; i < game.cellCount; i++) {
     final s = game.stateOf(i);
     if (s == CellState.opened) {
-      base.addNumber(i, game.numberAt(i)!);
+      base.addClue(game.puzzle, i);
     } else if (s != CellState.closed) {
       base.fix(i, game.revealedWeightAt(i)!);
     }
@@ -103,7 +103,7 @@ Hint? findHint(MarmotGame game) {
   int rank(int cell, HintAction a) => (urgent.contains(cell) ? 0 : 10) + priority(a);
 
   // 후보들 중 고르기: 급한 칸 > 실수 고치기 > 열기 > 먹이기, 같으면 칸 번호 작은 것.
-  Hint? pickFrom(Uint8List dom, DeductionTier tier, List<int> Function(int cell) sourcesOf) {
+  Hint? pickFrom(Uint8List dom, DeductionTier tier, List<int> Function(int cell) sourcesOf, {bool byPair = false}) {
     int? best;
     HintAction? bestA;
     var bestV = 0;
@@ -126,7 +126,7 @@ Hint? findHint(MarmotGame game) {
       weight: bestV,
       tier: tier,
       sources: sources,
-      message: _message(tier, bestA, bestV, sources.isEmpty ? null : game.numberAt(sources.first)),
+      message: _message(tier, bestA, bestV, sources.isEmpty ? null : game.numberTextAt(sources.first), byPair: byPair),
     );
   }
 
@@ -149,10 +149,18 @@ Hint? findHint(MarmotGame game) {
   }
 
   // 2단계: 여러 숫자 이어서(주머니 없이).
-  final chain = base.copy();
+  final chain = base.copy(pairs: false);
   if (chain.propagate(useGlobal: false)) {
     final h = pickFrom(chain.dom, DeductionTier.chain, adjacentNumbers);
     if (h != null) return h;
+  }
+  // 짝꿍 규칙까지.
+  if (base.pairs) {
+    final paired = base.copy();
+    if (paired.propagate(useGlobal: false)) {
+      final h = pickFrom(paired.dom, DeductionTier.chain, adjacentNumbers, byPair: true);
+      if (h != null) return h;
+    }
   }
 
   // 3단계: 주머니까지.
@@ -193,8 +201,9 @@ Hint? findHint(MarmotGame game) {
   return replay;
 }
 
-String _message(DeductionTier tier, HintAction action, int weight, int? number) {
+String _message(DeductionTier tier, HintAction action, int weight, String? number, {bool byPair = false}) {
   final why = switch (tier) {
+    _ when byPair => '짝꿍은 꼭 둘씩 붙어 있고 다른 짝과는 닿지 않으니',
     DeductionTier.single => number == null ? '주변 숫자를 보면' : '숫자 $number 칸 주변을 보면',
     DeductionTier.chain => '주변 숫자 몇 개를 이어서 보면',
     DeductionTier.pouch => '쌀과자 주머니에 남은 무게까지 따져 보면',

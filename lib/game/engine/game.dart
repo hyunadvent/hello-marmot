@@ -176,7 +176,17 @@ class MarmotGame {
   int cookiesAt(int cell) => _cookies[cell];
 
   /// 열린 칸의 킁킁 숫자(열리지 않았으면 null).
-  int? numberAt(int cell) => _state[cell] == CellState.opened ? puzzle.sniff(cell) : null;
+  int? numberAt(int cell) =>
+      _state[cell] == CellState.opened && !puzzle.fog.containsKey(cell) ? puzzle.sniff(cell) : null;
+
+  /// 연 칸이 안개 숫자면 낮은 쪽 값(실제 값은 이 값이거나 1 크다), 아니면 null.
+  int? fogAt(int cell) => _state[cell] == CellState.opened ? puzzle.fog[cell] : null;
+
+  /// 연 칸에 보이는 글("3" 또는 안개 숫자 "2~3").
+  String? numberTextAt(int cell) {
+    final low = fogAt(cell);
+    return low == null ? numberAt(cell)?.toString() : '$low~${low + 1}';
+  }
 
   /// 드러난 마멋(깨어남·진정·도망)의 무게, 아니면 null.
   int? revealedWeightAt(int cell) {
@@ -377,7 +387,7 @@ class MarmotGame {
     if (!_started || _turns != 1 || _status != GameStatus.playing || _timers.isNotEmpty) return const [];
     List<int> candidates() => [
       for (var i = 0; i < cellCount; i++)
-        if (_state[i] == CellState.closed && puzzle.weights[i] == 0 && puzzle.sniff(i) > 0) i,
+        if (_state[i] == CellState.closed && puzzle.weights[i] == 0 && puzzle.sniff(i) > 0 && !puzzle.fog.containsKey(i)) i,
     ];
     final n = min(count, candidates().length ~/ 3);
     final opened = <int>[];
@@ -426,6 +436,7 @@ class MarmotGame {
     if (!_started || _status != GameStatus.playing) return null;
     return {
       'rows': puzzle.toRows(),
+      'rules': puzzle.rulesKey,
       'hex': layout.isHex,
       'startCol': puzzle.startCol,
       'startRow': puzzle.startRow,
@@ -464,6 +475,8 @@ class MarmotGame {
         return null;
       }
       final g = MarmotGame(expected ?? p);
+      // 냇물·안개·짝꿍이 있는 판은 저장에 이름표만 남긴다. 다르면(업데이트로 바뀌면) 버린다.
+      if ((j['rules'] ?? p.rulesKey) != g.puzzle.rulesKey) return null;
       final state = j['state'] as String, cookies = j['cookies'] as String;
       final hearts = j['hearts'] as int;
       if (state.length != g.cellCount || cookies.length != g.cellCount) return null;
@@ -558,11 +571,11 @@ class MarmotGame {
       if (w > 0 && _state[i] == CellState.closed && _cookies[i] == w && !_fed.contains(i)) cand.add(i);
     }
     if (cand.isEmpty) return;
-    final d = Deducer(layout, totalWeight);
+    final d = Deducer(layout, totalWeight, pairs: puzzle.pairs);
     for (var i = 0; i < cellCount; i++) {
       final st = _state[i];
       if (st == CellState.opened) {
-        d.addNumber(i, puzzle.sniff(i));
+        d.addClue(puzzle, i);
       } else if (st != CellState.closed || _fed.contains(i)) {
         d.fix(i, puzzle.weights[i]);
       }

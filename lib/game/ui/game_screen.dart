@@ -130,8 +130,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (l is! StageLaunch || !mounted) return;
     final w = newWeightAt(l.stage);
     final hex = isFirstHexStage(l.stage);
-    if (w == null && !hex) return;
+    final seen = SaveService.instance.data.daily.seen;
+    // 그 규칙을 배우는 판이거나, 규칙이 생기기 전에 이미 뒤 판까지 온 사람이 처음 만났을 때.
+    final rules = [
+      for (final k in ruleKindsOf(l.stage))
+        if (newRuleAt(l.stage) == k || !seen.contains(k.name)) k,
+    ];
+    if (w == null && !hex && rules.isEmpty) return;
     _c.pauseClock();
+    for (final k in rules) {
+      if (!mounted) return;
+      await showRuleIntroPopup(context, k);
+      await SaveService.instance.markDailySeen(k.name);
+    }
+    if (!mounted) return;
     if (hex) await showHexIntroPopup(context);
     if (w != null && mounted) await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
     if (mounted) _c.resumeClock();
