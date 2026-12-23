@@ -4,6 +4,7 @@
 library;
 
 import 'dart:collection';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'board.dart';
@@ -368,6 +369,34 @@ class MarmotGame {
     _undoUsed = true;
     _undo = null;
     return const [UndoApplied()];
+  }
+
+  /// 연속 성공 선물: 막 시작한 판(첫 칸만 연 뒤)에서 안전한 칸을 [count]개까지 열어 준다. 턴을 쓰지 않는다.
+  /// 열린 곳에서 가장 먼 숫자 칸을 골라 새 단서를 준다. 판이 너무 쉬워지지 않게 남은 빈 칸의 1/3까지만.
+  List<GameEvent> openGift(int count) {
+    if (!_started || _turns != 1 || _status != GameStatus.playing || _timers.isNotEmpty) return const [];
+    List<int> candidates() => [
+      for (var i = 0; i < cellCount; i++)
+        if (_state[i] == CellState.closed && puzzle.weights[i] == 0 && puzzle.sniff(i) > 0) i,
+    ];
+    final n = min(count, candidates().length ~/ 3);
+    final opened = <int>[];
+    for (var k = 0; k < n; k++) {
+      double far(int c) {
+        var d = double.infinity;
+        for (var i = 0; i < cellCount; i++) {
+          if (_state[i] == CellState.opened) d = min(d, layout.distance(c, i).toDouble());
+        }
+        return d;
+      }
+
+      final pick = candidates().reduce((a, b) => far(b) > far(a) ? b : a);
+      _state[pick] = CellState.opened;
+      opened.add(pick);
+    }
+    if (opened.isEmpty) return const [];
+    _undo = null; // 선물까지 되돌리지는 않는다
+    return [GiftOpened(opened)];
   }
 
   /// 이어 하기: 실패한 판을 하트 1개로 이어 간다(판당 1회). 돌던 타이머는 그대로.

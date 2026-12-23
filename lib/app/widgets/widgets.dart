@@ -7,6 +7,7 @@ export 'marmot_button.dart';
 export 'marmot_popup.dart';
 export 'marmot_tabs.dart';
 export 'outlined_text.dart';
+export 'streak_bar.dart';
 export 'wood.dart';
 export 'breathing.dart';
 export 'confetti.dart';

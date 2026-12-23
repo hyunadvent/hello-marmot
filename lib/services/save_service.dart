@@ -72,6 +72,7 @@ class SaveService extends ChangeNotifier {
   Future<void> reset() async {
     data = SaveData();
     _dailyClear = null;
+    _appliedEarly = null;
     await BoardSave.instance.clear();
     return _commit();
   }
@@ -82,9 +83,22 @@ class SaveService extends ChangeNotifier {
     return _commit();
   }
 
+  /// 결과 창을 띄우기 전에 미리 반영해 둔 판. 화면이 닫히며 같은 결과가 한 번 더 오면 건너뛴다.
+  GameLaunch? _appliedEarly;
+
+  /// 판을 깬 순간 바로 저장한다(결과 창에서 앱을 꺼도 기록이 남게).
+  Future<void> applyClearedEarly(GameOutcome o) async {
+    if (!o.cleared || o.launch is TutorialLaunch) return;
+    await applyOutcome(o);
+    _appliedEarly = o.launch;
+  }
+
   /// 게임 화면이 돌려준 결과를 진행·별·점수·기록·도감·경험치에 반영한다.
   Future<void> applyOutcome(GameOutcome o) {
     final launch = o.launch;
+    final early = _appliedEarly;
+    _appliedEarly = null;
+    if (o.cleared && identical(early, launch)) return Future.value();
     if (launch is TutorialLaunch) {
       if (o.cleared && launch.step >= AppConstants.tutorialSteps) {
         data.tutorialDone = true;
@@ -101,6 +115,7 @@ class SaveService extends ChangeNotifier {
     String title;
     if (launch is StageLaunch) {
       title = '스테이지 ${launch.stage}';
+      if (launch.stage > data.highestCleared) data.winStreak = o.cleared ? data.winStreak + 1 : 0;
       if (o.cleared) {
         final s = o.stars.clamp(1, 3);
         if (s > (data.stageStars[launch.stage] ?? 0)) {
@@ -126,7 +141,7 @@ class SaveService extends ChangeNotifier {
     o.fedMarmots.forEach((w, n) {
       data.dex[w] = (data.dex[w] ?? 0) + n;
     });
-    data.exp += o.cleared ? 30 + o.stars * 10 : 5;
+    data.exp += SaveData.expFor(cleared: o.cleared, stars: o.stars);
     data.records.insert(
       0,
       PlayRecord(

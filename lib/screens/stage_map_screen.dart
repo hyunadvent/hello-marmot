@@ -192,6 +192,11 @@ class _StageMapScreenState extends State<StageMapScreen> {
                       ],
                     ),
                   ),
+                  if (d.winStreak > 0 && !allDone)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: StreakBar(streak: d.winStreak, nextStage: cur),
+                    ),
                   Expanded(
                     // 나무 쟁반 틀 안에 잔디밭 길(게임 판과 같은 틀).
                     child: Container(

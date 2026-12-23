@@ -174,6 +174,14 @@ class GameCleared extends GameEvent {
   String toString() => 'GameCleared($stars)';
 }
 
+/// 연속 성공 선물로 안전한 칸 [cells]를 열어 줬다.
+class GiftOpened extends GameEvent {
+  const GiftOpened(this.cells);
+  final List<int> cells;
+  @override
+  String toString() => 'GiftOpened($cells)';
+}
+
 /// 하트를 모두 잃었다(이어 하기 가능 여부는 [canRevive]).
 class GameFailed extends GameEvent {
   const GameFailed(this.canRevive);

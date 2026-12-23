@@ -10,6 +10,8 @@ import '../../screens/game_flow.dart';
 import '../../screens/settings_screen.dart';
 import '../../services/audio_service.dart';
 import '../../services/board_save.dart';
+import '../../services/next_goal.dart';
+import '../../services/win_streak.dart';
 import '../../services/haptic_service.dart';
 import '../../services/save_service.dart';
 import '../../tutorial/tutorial_director.dart';
@@ -62,7 +64,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         return GameController(launch: launch, timing: widget.timing, resume: g, resumeSeconds: saved.seconds);
       }
     }
-    return GameController(launch: launch, timing: widget.timing);
+    final l = launch;
+    final d = SaveService.instance.data;
+    return GameController(
+      launch: l,
+      timing: widget.timing,
+      gift:
+          l is StageLaunch
+              ? WinStreak.giftAt(stage: l.stage, highestCleared: d.highestCleared, streak: d.winStreak)
+              : 0,
+    );
   }
 
   /// 한 수를 둘 때마다, 그리고 멈추거나 나갈 때 판을 남긴다. 끝난 판이면 지운다.
@@ -70,6 +81,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final g = _c.game;
     if (_tutorial != null || g == null || !g.started) return;
     BoardSave.instance.put(launch, g.toSave(), _c.elapsedSeconds);
+  }
+
+  /// 이 판에 걸린 연속 성공(이미 깬 스테이지나 다른 모드는 세지 않아 null).
+  int? get _streak {
+    final l = launch;
+    final d = SaveService.instance.data;
+    return l is StageLaunch && l.stage > d.highestCleared ? d.winStreak : null;
   }
 
   String get _leaveLabel => launch is DailyLaunch ? '나가기' : '지도로';
@@ -225,11 +243,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       final stamp = l is DailyLaunch && !SaveService.instance.data.daily.isDone(l.date);
       final hasNext = stamp || l is EndlessLaunch || (l is StageLaunch && l.stage < stageCount);
       final score = g.score(_c.elapsedSeconds);
+      final outcome = _c.outcome(NextAction.next);
+      final badge = _badgeFor(score.total);
+      final goal = nextGoalAfter(SaveService.instance.data, l, stars: g.stars, fed: outcome.fedMarmots);
+      final streak = _streak == null || (l is StageLaunch && l.stage >= stageCount) ? null : _streak! + 1;
+      await SaveService.instance.applyClearedEarly(outcome);
+      if (!mounted) return;
       final choice = await showResultPopup(
         context,
         stars: g.stars,
         score: score,
-        badge: _badgeFor(score.total),
+        badge: badge,
         seconds: _c.elapsedSeconds,
         parSeconds: g.parSeconds,
         hasNext: hasNext,
@@ -239,6 +263,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           _ => '다음 판',
         },
         leaveLabel: _leaveLabel,
+        goal: goal,
+        streak: streak,
+        nextStage: l is StageLaunch ? l.stage + 1 : 1,
       );
       _leave(switch (choice) {
         ResultChoice.next => NextAction.next,
@@ -251,7 +278,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         final choice = await showFailPopup(
           context,
           canRevive: g.canRevive,
-          left: [for (final w in const [1, 2, 3]) _c.remainingOf(w)].reduce((a, b) => a + b),
+          left: {for (final w in const [1, 2, 3]) w: _c.remainingOf(w)},
+          total: _c.spec.composition.count,
+          streak: _streak ?? 0,
           leaveLabel: _leaveLabel,
         );
         if (!mounted) return;
@@ -274,7 +303,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _saveBoard();
     while (true) {
       if (!mounted) return;
-      final choice = await showPausePopup(context, tutorial: _tutorial != null, leaveLabel: _leaveLabel);
+      final choice = await showPausePopup(context, tutorial: _tutorial != null, leaveLabel: _leaveLabel, streak: _c.started ? _streak ?? 0 : 0);
       if (!mounted) return;
       switch (choice) {
         case PauseChoice.resume:

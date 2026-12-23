@@ -4,6 +4,7 @@ import '../../app/widgets/widgets.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../services/audio_service.dart';
+import '../../services/next_goal.dart';
 import '../engine/engine.dart';
 import 'game_art.dart';
 import 'hud.dart';
@@ -20,7 +21,13 @@ enum FailChoice { revive, retry, toMap }
 enum ResultChoice { next, retry, toMap }
 
 /// 일시정지(계속 · 다시 · 설정 · 지도로).
-Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false, String leaveLabel = '지도로'}) async {
+/// [streak]이 있으면 처음부터 다시 할 때 연속 성공이 끊긴다고 알려 준다.
+Future<PauseChoice> showPausePopup(
+  BuildContext context, {
+  bool tutorial = false,
+  String leaveLabel = '지도로',
+  int streak = 0,
+}) async {
   final r = await showMarmotPopup<PauseChoice>(
     context,
     title: '잠깐 쉬어요',
@@ -32,6 +39,12 @@ Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false,
           const MarmotSprite(pose: MarmotPose.sleeping, height: 70),
           const SizedBox(height: 6),
           Text(tutorial ? '튜토리얼을 잠깐 멈췄어요.' : '판은 그대로 기다리고 있어요.', style: _jua.copyWith(fontSize: 17, color: Wood.text)),
+          if (streak > 0)
+            Text(
+              '처음부터 다시 하면 연속 성공 $streak판이 끊겨요.',
+              textAlign: TextAlign.center,
+              style: _jua.copyWith(fontSize: 14, color: Wood.textSub),
+            ),
         ],
       ),
     ),
@@ -62,6 +75,7 @@ Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false,
 }
 
 /// 클리어 결과(별 · 점수 내역 · 다음/다시/지도). [badge]는 점수 칸에 붙는 딱지("새 기록!" 등).
+/// [goal]은 다음 목표 막대, [streak]은 이 판까지 이은 연속 성공(세지 않는 판이면 null).
 Future<ResultChoice> showResultPopup(
   BuildContext context, {
   required int stars,
@@ -72,13 +86,27 @@ Future<ResultChoice> showResultPopup(
   String nextLabel = '다음 판',
   String leaveLabel = '지도로',
   String? badge,
+  NextGoal? goal,
+  int? streak,
+  int nextStage = 1,
 }) async {
   final r = await showMarmotPopup<ResultChoice>(
     context,
     title: '모두 배불러요!',
     barrierDismissible: false,
     overlay: const Confetti(),
-    child: _juaWrap(_ResultBody(stars: stars, score: score, seconds: seconds, parSeconds: parSeconds, badge: badge)),
+    child: _juaWrap(
+      _ResultBody(
+        stars: stars,
+        score: score,
+        seconds: seconds,
+        parSeconds: parSeconds,
+        badge: badge,
+        goal: goal,
+        streak: streak,
+        nextStage: nextStage,
+      ),
+    ),
     actions:
         (ctx) => [
           if (hasNext)
@@ -121,12 +149,18 @@ class _ResultBody extends StatefulWidget {
     required this.seconds,
     required this.parSeconds,
     this.badge,
+    this.goal,
+    this.streak,
+    required this.nextStage,
   });
   final int stars;
   final ScoreBreakdown score;
   final int seconds;
   final int parSeconds;
   final String? badge;
+  final NextGoal? goal;
+  final int? streak;
+  final int nextStage;
 
   @override
   State<_ResultBody> createState() => _ResultBodyState();
@@ -284,7 +318,81 @@ class _ResultBodyState extends State<_ResultBody> {
             ],
           ),
         ),
+        if (widget.goal case final goal?) ...[const SizedBox(height: 10), _GoalRow(goal: goal, run: _count)],
+        if (widget.streak case final streak?) ...[
+          const SizedBox(height: 8),
+          StreakBar(streak: streak, nextStage: widget.nextStage),
+        ],
       ],
+    );
+  }
+}
+
+/// 다음 목표 한 줄과 차오르는 막대. [run]이 켜지면 이 판에서 나아간 만큼 찬다.
+class _GoalRow extends StatelessWidget {
+  const _GoalRow({required this.goal, required this.run});
+  final NextGoal goal;
+  final bool run;
+
+  @override
+  Widget build(BuildContext context) {
+    double part(int v) => (v / goal.target).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(
+              goal.reached ? Icons.celebration_rounded : Icons.flag_rounded,
+              size: 20,
+              color: goal.reached ? const Color(0xFFE0705C) : _plus,
+            ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(goal.text, style: _jua.copyWith(fontSize: 16, color: Wood.text)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        _Bar(from: part(goal.before), to: run ? part(goal.value) : part(goal.before)),
+      ],
+    );
+  }
+}
+
+/// 크림색 홈에 초록이 차오르는 막대.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.from, required this.to});
+  final double from;
+  final double to;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: 13,
+      decoration: BoxDecoration(
+        color: Wood.creamDeep,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: Wood.innerLine, width: 1.4),
+      ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: from, end: to),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder:
+            (_, v, __) => FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: v,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: const Color(0xFF9CC45E), borderRadius: BorderRadius.circular(6)),
+              ),
+            ),
+      ),
     );
   }
 }
@@ -313,17 +421,26 @@ class _Inset extends StatelessWidget {
 }
 
 /// 실패(하트 1개로 이어 하기 · 다시 · 지도).
-/// [left]는 아직 못 찾은 마멋 수. 얼마 안 남았으면 아쉬움을 살려 알려 준다.
+/// [left]는 아직 숨어 있는 마멋(덩치별 수), [total]은 판 전체 마멋 수. 절반 넘게 찾고 세 마리 이하로 남았으면
+/// 숨은 마멋들이 고개를 내밀어 아쉬움을 살린다. [streak]은 지금까지 이은 연속 성공.
 Future<FailChoice> showFailPopup(
   BuildContext context, {
   required bool canRevive,
-  required int left,
+  required Map<int, int> left,
+  required int total,
+  int streak = 0,
   String leaveLabel = '지도로',
 }) async {
-  final near = left <= 3 ? '$left마리만 더 찾으면 됐는데!' : '아직 $left마리가 숨어 있어요.';
+  final n = left.values.fold(0, (a, b) => a + b);
+  final near = n <= 3 && n * 2 <= total;
+  final text = [
+    near ? '$n마리만 더 찾으면 됐는데!' : '아직 $n마리가 숨어 있어요.',
+    if (canRevive) '하트 1개를 받고 이어서 할 수 있어요.' else '다시 해 볼까요?',
+    if (canRevive && streak > 0) '이어서 깨면 연속 성공 $streak판도 지켜져요.',
+  ].join('\n');
   final r = await showMarmotPopup<FailChoice>(
     context,
-    title: '하트를 모두 잃었어요',
+    title: near ? '아깝다!' : '하트를 모두 잃었어요',
     barrierDismissible: false,
     child: _juaWrap(
       Column(
@@ -334,11 +451,28 @@ Future<FailChoice> showFailPopup(
             children: [for (var i = 0; i < 3; i++) Image.asset(ArtAssets.heartEmpty, width: 34)],
           ),
           const SizedBox(height: 6),
-          const MarmotSprite(pose: MarmotPose.fleeing, height: 92),
+          if (near)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final e in left.entries)
+                  for (var i = 0; i < e.value; i++)
+                    Flexible(
+                      child: Breathing(
+                        amount: 0.04,
+                        child: MarmotSprite(size: MarmotSize.fromWeight(e.key), pose: MarmotPose.hiding, height: 76),
+                      ),
+                    ),
+              ],
+            )
+          else
+            const MarmotSprite(pose: MarmotPose.fleeing, height: 92),
           const SizedBox(height: 10),
+          _Bar(from: 0, to: total == 0 ? 0 : (total - n) / total),
+          const SizedBox(height: 8),
           _Inset(
             child: Text(
-              canRevive ? '$near\n하트 1개를 받고 이어서 할 수 있어요.\n(판마다 한 번)' : '$near\n다시 해 볼까요?',
+              text,
               textAlign: TextAlign.center,
               style: _jua.copyWith(fontSize: 16, color: Wood.text, height: 1.35),
             ),

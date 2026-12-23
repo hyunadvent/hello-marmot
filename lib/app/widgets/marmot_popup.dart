@@ -20,55 +20,58 @@ class MarmotPopup extends StatelessWidget {
         color: Colors.transparent,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: SizedBox(
-            width: 320,
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.topCenter,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 22),
-                  child: WoodBox(
-                    radius: 28,
-                    rimWidth: 6,
-                    depth: 5,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 34, 20, 8),
-                          child: DefaultTextStyle(
-                            style: AppText.body.copyWith(color: Wood.text, fontSize: 16, height: 1.4),
-                            textAlign: TextAlign.center,
-                            child: child,
-                          ),
-                        ),
-                        if (actions.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (var i = 0; i < actions.length; i++) ...[
-                                  if (i > 0) const SizedBox(height: 8),
-                                  actions[i],
-                                ],
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+          // 낮은 화면에서 내용이 길면 통째로 조금 줄인다.
+          child: LayoutBuilder(
+            builder:
+                (context, box) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(width: box.maxWidth.clamp(0.0, 320.0), child: _card()),
                 ),
-                WoodRibbon(title: title, fontSize: 20, minWidth: 220),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _card() => Stack(
+    clipBehavior: Clip.none,
+    alignment: Alignment.topCenter,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 22),
+        child: WoodBox(
+          radius: 28,
+          rimWidth: 6,
+          depth: 5,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 34, 20, 8),
+                child: DefaultTextStyle(
+                  style: AppText.body.copyWith(color: Wood.text, fontSize: 16, height: 1.4),
+                  textAlign: TextAlign.center,
+                  child: child,
+                ),
+              ),
+              if (actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(height: 8), actions[i]],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      WoodRibbon(title: title, fontSize: 20, minWidth: 220),
+    ],
+  );
 }
 
 /// 팝업을 띄운다. [actions]는 보통 [PrimaryButton]·[SecondaryButton] 목록이고,

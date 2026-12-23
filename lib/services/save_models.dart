@@ -93,6 +93,7 @@ class SaveData {
     this.playerName = '마멋 친구',
     this.exp = 0,
     this.tutorialDone = false,
+    this.winStreak = 0,
     this.settings = const GameSettings(),
     Map<int, int>? stageStars,
     Map<int, int>? stageBest,
@@ -110,6 +111,9 @@ class SaveData {
   String playerName;
   int exp;
   bool tutorialDone;
+
+  /// 새 스테이지를 실패 없이 이어 깬 판 수([WinStreak]).
+  int winStreak;
   GameSettings settings;
 
   /// 스테이지 번호 → 별(1~3). 깬 스테이지만 들어 있다.
@@ -129,6 +133,9 @@ class SaveData {
 
   /// 오늘의 마멋 기록.
   final DailyProgress daily;
+
+  /// 한 판으로 얻는 경험치.
+  static int expFor({required bool cleared, required int stars}) => cleared ? 30 + stars * 10 : 5;
 
   int get level => 1 + exp ~/ AppConstants.expPerLevel;
   double get levelProgress => (exp % AppConstants.expPerLevel) / AppConstants.expPerLevel;
@@ -150,6 +157,7 @@ class SaveData {
         'playerName': playerName,
         'exp': exp,
         'tutorialDone': tutorialDone,
+        'winStreak': winStreak,
         'settings': settings.toJson(),
         'stageStars': stageStars.map((k, v) => MapEntry('$k', v)),
         'stageBest': stageBest.map((k, v) => MapEntry('$k', v)),
@@ -163,6 +171,7 @@ class SaveData {
         playerName: j['playerName'] as String? ?? '마멋 친구',
         exp: j['exp'] as int? ?? 0,
         tutorialDone: j['tutorialDone'] as bool? ?? false,
+        winStreak: j['winStreak'] as int? ?? 0,
         settings: GameSettings.fromJson(
             (j['settings'] as Map?)?.cast<String, dynamic>() ?? {}),
         stageStars: _intMap(j['stageStars']),

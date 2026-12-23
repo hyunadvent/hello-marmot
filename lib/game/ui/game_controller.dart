@@ -35,6 +35,7 @@ class GameController extends ChangeNotifier {
     this.timing = const PlaybackTiming(),
     MarmotGame? resume,
     int resumeSeconds = 0,
+    this.gift = 0,
   })
     : spec = boardSpecFor(launch) {
     if (resume != null) {
@@ -59,6 +60,9 @@ class GameController extends ChangeNotifier {
 
   /// 연출이 다 끝나고 판이 멈췄을 때마다 부른다.
   VoidCallback? onSettled;
+
+  /// 첫 칸을 연 뒤 열어 줄 안전한 칸 수(연속 성공 선물).
+  final int gift;
 
   /// 판이 끝났을 때(클리어·실패). 연출이 끝난 뒤 한 번.
   void Function(GameStatus status)? onEnd;
@@ -272,7 +276,9 @@ class GameController extends ChangeNotifier {
         return;
       } else {
         if (!_allowed(OpenInput(cell))) return;
-        _run(_game!.open(cell));
+        final fresh = !_game!.started;
+        final events = _game!.open(cell);
+        _run([...events, if (fresh && gift > 0) ..._game!.openGift(gift)]);
       }
     } else if (s == CellState.opened) {
       if ((numberAt(cell) ?? 0) == 0) return;
@@ -459,6 +465,19 @@ class GameController extends ChangeNotifier {
           await _wait(min(90 + cells.length * 14, 420));
         case RestOpened(:final cells):
           await _sweepRest(cells, lastMarmot);
+        case GiftOpened(:final cells):
+          await _wait(260);
+          _toast('연속 성공 선물! 안전한 칸 ${cells.length}개를 열었어요.');
+          for (final c in cells) {
+            if (_disposed) return;
+            revealOrder.clear();
+            sweeping.add(c);
+            _vState[c] = CellState.opened;
+            audio.playSfx(Sfx.star);
+            haptic.light();
+            notifyListeners();
+            await _wait(300);
+          }
         case CookiesChanged(:final cell, :final from, :final to):
           _vCookies[cell] = to;
           audio.playSfx(to > from ? Sfx.place : Sfx.pickup);
