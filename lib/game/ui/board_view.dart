@@ -18,8 +18,8 @@ import 'hurt_fx.dart';
 const double kMinCellSize = 44;
 const double kMaxCellSize = 72;
 
-/// 쌀과자 메뉴를 띄우는 길게 누르기 시간(기본 500ms의 2/3).
-const Duration kCellLongPress = Duration(milliseconds: 333);
+/// 쌀과자 메뉴를 띄우는 길게 누르기 시간(기본 500ms의 절반 이하). [kCellTapMax]보다는 길어야 한다.
+const Duration kCellLongPress = Duration(milliseconds: 240);
 
 /// 이보다 짧게 눌렀다 뗐을 때만 칸을 연다(메뉴를 띄우려다 일찍 뗀 경우는 무시).
 const Duration kCellTapMax = Duration(milliseconds: 200);

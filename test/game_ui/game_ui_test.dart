@@ -329,7 +329,7 @@ void main() {
     expect(result!.nextAction, NextAction.toMap);
   });
 
-  testWidgets('칸 누르기: 짧게 톡은 열기, 길게 누르려다 일찍 떼면 아무 일 없음, 333ms 이상은 쌀과자 메뉴', (tester) async {
+  testWidgets('칸 누르기: 짧게 톡은 열기, 길게 누르려다 일찍 떼면 아무 일 없음, 240ms 이상은 쌀과자 메뉴', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     var taps = 0, longs = 0;
@@ -351,9 +351,9 @@ void main() {
 
     await press(80);
     expect([taps, longs], [1, 0]);
-    await press(280); // 메뉴를 띄우려다 일찍 뗌: 열지 않는다
+    await press(220); // 메뉴를 띄우려다 일찍 뗌: 열지 않는다
     expect([taps, longs], [1, 0]);
-    await press(400);
+    await press(260);
     expect([taps, longs], [1, 1]);
     c.dispose();
   });
