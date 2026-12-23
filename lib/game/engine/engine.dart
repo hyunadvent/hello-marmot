@@ -3,6 +3,7 @@
 library;
 
 export 'board.dart';
+export 'daily.dart';
 export 'events.dart';
 export 'game.dart';
 export 'generator.dart' show GenerateRequest, GenerateResult, generatePuzzle, generateEndlessPuzzle;

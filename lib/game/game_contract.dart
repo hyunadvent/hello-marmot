@@ -34,6 +34,14 @@ class StageLaunch extends GameLaunch {
   final int stage;
 }
 
+/// 오늘의 마멋: 날짜마다 모두에게 같은 판 하나.
+class DailyLaunch extends GameLaunch {
+  DailyLaunch(DateTime date) : date = DateTime(date.year, date.month, date.day);
+
+  /// 그 판의 날짜(시각은 버린다).
+  final DateTime date;
+}
+
 /// 무한 모드.
 class EndlessLaunch extends GameLaunch {
   const EndlessLaunch(this.difficulty);

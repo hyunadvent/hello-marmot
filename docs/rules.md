@@ -112,7 +112,7 @@ import 'package:hello_marmot/game/engine/engine.dart';
 | `chord(cell)` | 숫자 칸 두 번 탭 |
 | `pass()` | 타이머가 돌 때 "기다리기" 버튼(`canPass`일 때만 보이기) |
 | `undo()` | 실행 취소 |
-| `revive()` | 광고 본 뒤 이어 하기 |
+| `revive()` | 실패 뒤 무료 이어 하기 |
 | `Hint? hint()` | 힌트 → `cell`, `action`(`openStart`/`open`/`feed`/`removeCookies`/`fixCookies`), `weight`, `tier`, `sources`(근거 숫자 칸), `message`(말풍선 한글) |
 
 ### 이벤트 (일어난 순서대로)
@@ -144,3 +144,11 @@ Navigator.pop(context, GameOutcome(
   seconds: elapsedSeconds, fedMarmots: game.fedMarmots, nextAction: action,
 ));
 ```
+
+## 7. 오늘의 마멋과 풀던 판 저장
+
+- **날짜별 판**: `dailyPuzzle(date)`. 서버 없이 날짜만으로 정해져 모두가 같은 판을 한다. 12주치 84판(`daily_data.dart`)을 저장해 두고, 다 쓰면 뒤집거나 돌려서(4가지) 약 1년 동안 쓴다. 판은 `dart run tools/stages/generate_daily.dart`로 다시 만든다.
+- **난이도**: 월요일이 가장 쉽고 주말로 갈수록 어렵다(`dailySpecs`). 큰 마멋은 일요일에만 나온다.
+- **도장과 연속 기록**(`DailyProgress`): 별 하나로 깨도 도장이 찍히고 연속 기록이 하루 늘어난다. 자정을 넘겨도 시작한 날의 판으로 친다. 지난 날짜로 되돌려 깨면 별만 남는다.
+- **낮잠권**: 한 장 갖고 시작하고 7일을 이을 때마다 한 장, 최대 두 장. 빠진 날 수만큼 저절로 쓰여 기록을 지켜 준다. 지켜 준 날은 연속 날 수에 넣지 않는다.
+- **풀던 판 저장**(`BoardSave`, `MarmotGame.toSave`/`fromSave`): 한 수마다 스테이지·오늘의 마멋·무한 모드별로 한 판씩 남긴다. 나가거나 앱이 꺼져도 하트·쌀과자·시간·쓴 되돌리기까지 그대로 이어지고, 실패로 적지 않는다. 깨거나 실패하거나 "다시 하기"를 누르면 지운다. 되돌리기는 이어서 한 뒤 새로 둔 수부터 된다. 업데이트로 판이 바뀌었으면 저장을 버린다.

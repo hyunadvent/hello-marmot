@@ -8,8 +8,8 @@ import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../screens/game_flow.dart';
 import '../../screens/settings_screen.dart';
-import '../../services/ad_service.dart';
 import '../../services/audio_service.dart';
+import '../../services/board_save.dart';
 import '../../services/haptic_service.dart';
 import '../../services/save_service.dart';
 import '../../tutorial/tutorial_director.dart';
@@ -40,7 +40,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
-  late final GameController _c = GameController(launch: widget.launch, timing: widget.timing);
+  late final GameController _c = _makeController();
   TutorialDirector? _tutorial;
   final _board = BoardHandle();
   final _hud = HudKeys();
@@ -50,6 +50,30 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   GameLaunch get launch => widget.launch;
 
+  /// 풀던 판을 되살렸는지.
+  bool _resumed = false;
+
+  GameController _makeController() {
+    final saved = BoardSave.instance.find(launch);
+    if (saved != null) {
+      final g = MarmotGame.fromSave(saved.game, expected: boardSpecFor(launch).puzzle);
+      if (g != null) {
+        _resumed = true;
+        return GameController(launch: launch, timing: widget.timing, resume: g, resumeSeconds: saved.seconds);
+      }
+    }
+    return GameController(launch: launch, timing: widget.timing);
+  }
+
+  /// 한 수를 둘 때마다, 그리고 멈추거나 나갈 때 판을 남긴다. 끝난 판이면 지운다.
+  void _saveBoard() {
+    final g = _c.game;
+    if (_tutorial != null || g == null || !g.started) return;
+    BoardSave.instance.put(launch, g.toSave(), _c.elapsedSeconds);
+  }
+
+  String get _leaveLabel => launch is DailyLaunch ? '나가기' : '지도로';
+
   @override
   void initState() {
     super.initState();
@@ -58,6 +82,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final l = launch;
     if (l is TutorialLaunch) {
       _tutorial = TutorialDirector(step: l.step, controller: _c, onFinish: _finishTutorial);
+    } else {
+      _c.onSettled = _saveBoard;
     }
     AudioService.instance.playBgm();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -70,12 +96,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.hidden && state != AppLifecycleState.paused) return;
+    _saveBoard();
     if (_c.started && !_c.paused && _c.status == GameStatus.playing) _pause();
   }
 
   /// 새 덩치(스테이지 11 중간 마멋)나 새 판 모양(스테이지 21 육각형)이 처음 나오면 소개 팝업을 띄운다.
   Future<void> _introduce() async {
+    if (_resumed) {
+      _c.resumeClock();
+      _c.showToast('풀던 판을 이어서 해요!');
+      return;
+    }
     final l = launch;
+    if (l is DailyLaunch) return _introduceDaily();
     if (l is! StageLaunch || !mounted) return;
     final w = newWeightAt(l.stage);
     final hex = isFirstHexStage(l.stage);
@@ -83,6 +116,32 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _c.pauseClock();
     if (hex) await showHexIntroPopup(context);
     if (w != null && mounted) await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
+    if (mounted) _c.resumeClock();
+  }
+
+  /// 오늘의 마멋에서 스테이지보다 먼저 만난 덩치·판 모양을 한 번만 소개한다.
+  Future<void> _introduceDaily() async {
+    final d = SaveService.instance.data;
+    final comp = _c.spec.composition;
+    final hexStage = stageSpecs.indexWhere((s) => s.isHex) + 1;
+    int firstStageWith(int w) => stageSpecs.indexWhere((s) => (w == 2 ? s.medium : s.large) > 0) + 1;
+    bool isNew(String what, int stage) => d.highestCleared < stage && !d.daily.seen.contains(what);
+    final hex = _c.layout.isHex && isNew('hex', hexStage);
+    final weights = [
+      if (comp.medium > 0 && isNew('2', firstStageWith(2))) 2,
+      if (comp.large > 0 && isNew('3', firstStageWith(3))) 3,
+    ];
+    if (!mounted || (!hex && weights.isEmpty)) return;
+    _c.pauseClock();
+    if (hex) {
+      await showHexIntroPopup(context);
+      await SaveService.instance.markDailySeen('hex');
+    }
+    for (final w in weights) {
+      if (!mounted) return;
+      await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
+      await SaveService.instance.markDailySeen('$w');
+    }
     if (mounted) _c.resumeClock();
   }
 
@@ -112,6 +171,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   String get _title => switch (launch) {
     TutorialLaunch(:final step) => '튜토리얼 $step - ${tutorialDef(step).title}',
     StageLaunch(:final stage) => '스테이지 $stage',
+    DailyLaunch(:final date) => dailyName(date),
     EndlessLaunch(:final difficulty) => '무한 모드 - ${difficulty.label}',
   };
 
@@ -141,10 +201,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// 결과 점수 칸의 딱지: 첫 클리어이거나 지난 최고 점수를 넘었을 때.
   String? _badgeFor(int score) {
     final d = SaveService.instance.data;
-    final best = switch (launch) {
+    final l = launch;
+    if (l is DailyLaunch) return d.daily.isDone(l.date) ? null : '오늘 성공!';
+    final best = switch (l) {
       StageLaunch(:final stage) => d.stageBest[stage],
       EndlessLaunch(:final difficulty) => d.endlessBest[difficulty.name],
-      TutorialLaunch() => null,
+      TutorialLaunch() || DailyLaunch() => null,
     };
     if (best == null) return '첫 클리어!';
     return score > best ? '새 기록!' : null;
@@ -160,7 +222,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (status == GameStatus.cleared) {
       AudioService.instance.playSfx(Sfx.win);
       final l = launch;
-      final hasNext = l is EndlessLaunch || (l is StageLaunch && l.stage < stageCount);
+      final stamp = l is DailyLaunch && !SaveService.instance.data.daily.isDone(l.date);
+      final hasNext = stamp || l is EndlessLaunch || (l is StageLaunch && l.stage < stageCount);
       final score = g.score(_c.elapsedSeconds);
       final choice = await showResultPopup(
         context,
@@ -170,7 +233,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         seconds: _c.elapsedSeconds,
         parSeconds: g.parSeconds,
         hasNext: hasNext,
-        nextLabel: l is EndlessLaunch ? '새 판' : '다음 판',
+        nextLabel: switch (l) {
+          DailyLaunch() => '도장 받기',
+          EndlessLaunch() => '새 판',
+          _ => '다음 판',
+        },
+        leaveLabel: _leaveLabel,
       );
       _leave(switch (choice) {
         ResultChoice.next => NextAction.next,
@@ -179,18 +247,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       });
     } else {
       AudioService.instance.playSfx(Sfx.lose);
-      while (true) {
-        if (!mounted) return;
-        final choice = await showFailPopup(context, canRevive: g.canRevive);
+      {
+        final choice = await showFailPopup(
+          context,
+          canRevive: g.canRevive,
+          left: [for (final w in const [1, 2, 3]) _c.remainingOf(w)].reduce((a, b) => a + b),
+          leaveLabel: _leaveLabel,
+        );
         if (!mounted) return;
         if (choice == FailChoice.revive) {
-          final ok = await AdService.instance.showRewarded(context, reason: '하트 1개로 이어 하기');
-          if (!mounted) return;
-          if (ok) {
-            _c.revive();
-            return;
-          }
-          continue;
+          _c.revive();
+          return; // 이어 받은 판은 연출이 끝나면 onSettled가 저장한다.
         }
         _leave(choice == FailChoice.retry ? NextAction.retry : NextAction.toMap);
         return;
@@ -204,9 +271,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_leaving || _c.paused || _c.status == GameStatus.cleared) return; // 깨는 연출 중에는 멈추지 않는다
     setState(() => _menuCell = null);
     _c.pauseClock();
+    _saveBoard();
     while (true) {
       if (!mounted) return;
-      final choice = await showPausePopup(context, tutorial: _tutorial != null);
+      final choice = await showPausePopup(context, tutorial: _tutorial != null, leaveLabel: _leaveLabel);
       if (!mounted) return;
       switch (choice) {
         case PauseChoice.resume:
@@ -214,6 +282,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           setState(() {}); // 설정(남은 무게 옅게 보기)이 바뀌었을 수 있다.
           return;
         case PauseChoice.retry:
+          await BoardSave.instance.remove(launch);
           _leave(NextAction.retry);
           return;
         case PauseChoice.toMap:

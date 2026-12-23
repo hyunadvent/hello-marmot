@@ -1,4 +1,5 @@
 import '../app/app_constants.dart';
+import 'daily_progress.dart';
 
 /// 설정값.
 class GameSettings {
@@ -98,11 +99,13 @@ class SaveData {
     Map<String, int>? endlessBest,
     Map<int, int>? dex,
     List<PlayRecord>? records,
+    DailyProgress? daily,
   })  : stageStars = stageStars ?? {},
         stageBest = stageBest ?? {},
         endlessBest = endlessBest ?? {},
         dex = dex ?? {},
-        records = records ?? [];
+        records = records ?? [],
+        daily = daily ?? DailyProgress();
 
   String playerName;
   int exp;
@@ -124,6 +127,9 @@ class SaveData {
   /// 최신이 맨 앞.
   final List<PlayRecord> records;
 
+  /// 오늘의 마멋 기록.
+  final DailyProgress daily;
+
   int get level => 1 + exp ~/ AppConstants.expPerLevel;
   double get levelProgress => (exp % AppConstants.expPerLevel) / AppConstants.expPerLevel;
   int get totalStars => stageStars.values.fold(0, (a, b) => a + b);
@@ -137,6 +143,8 @@ class SaveData {
 
   bool get endlessUnlocked => highestCleared >= AppConstants.endlessUnlockStage;
 
+  bool get dailyUnlocked => highestCleared >= AppConstants.dailyUnlockStage;
+
   Map<String, dynamic> toJson() => {
         'v': 1,
         'playerName': playerName,
@@ -148,6 +156,7 @@ class SaveData {
         'endlessBest': endlessBest,
         'dex': dex.map((k, v) => MapEntry('$k', v)),
         'records': records.map((r) => r.toJson()).toList(),
+        'daily': daily.toJson(),
       };
 
   factory SaveData.fromJson(Map<String, dynamic> j) => SaveData(
@@ -167,5 +176,6 @@ class SaveData {
           for (final r in (j['records'] as List? ?? []))
             PlayRecord.fromJson((r as Map).cast<String, dynamic>())
         ],
+        daily: DailyProgress.fromJson((j['daily'] as Map?)?.cast<String, dynamic>() ?? {}),
       );
 }

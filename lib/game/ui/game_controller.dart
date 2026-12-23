@@ -29,9 +29,19 @@ class PlaybackTiming {
 /// 게임 화면의 두뇌. 엔진 [MarmotGame]을 감싸고, 엔진 이벤트를 차례로 재생하며
 /// 화면에 보이는 판(보기 상태)을 조금씩 바꾼다. 화면은 이 객체만 보고 그린다.
 class GameController extends ChangeNotifier {
-  GameController({required this.launch, this.gate, this.timing = const PlaybackTiming()})
+  GameController({
+    required this.launch,
+    this.gate,
+    this.timing = const PlaybackTiming(),
+    MarmotGame? resume,
+    int resumeSeconds = 0,
+  })
     : spec = boardSpecFor(launch) {
-    if (!spec.needsGeneration) {
+    if (resume != null) {
+      _game = resume;
+      _baseSeconds = resumeSeconds;
+      seconds.value = resumeSeconds;
+    } else if (!spec.needsGeneration) {
       _game = createGame(launch);
     }
     _resetView();
@@ -190,11 +200,14 @@ class GameController extends ChangeNotifier {
 
   // ---- 시간 ----
   final Stopwatch _clock = Stopwatch();
+
+  /// 풀던 판을 이어서 할 때 앞서 쓴 시간.
+  int _baseSeconds = 0;
   Timer? _ticker;
   bool _paused = false;
   bool _disposed = false;
 
-  int get elapsedSeconds => _clock.elapsed.inSeconds;
+  int get elapsedSeconds => _baseSeconds + _clock.elapsed.inSeconds;
 
   /// 화면에 보이는 경과 초. 판 전체를 다시 그리지 않도록 따로 알린다.
   final ValueNotifier<int> seconds = ValueNotifier(0);
@@ -322,7 +335,7 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 광고를 본 뒤 이어 하기.
+  /// 실패한 판을 하트 1개로 이어 하기(판마다 한 번).
   void revive() {
     final g = _game;
     if (g == null || !g.canRevive) return;
@@ -341,6 +354,7 @@ class GameController extends ChangeNotifier {
     _clock
       ..stop()
       ..reset();
+    _baseSeconds = 0;
     seconds.value = 0;
     _resetView();
     AudioService.instance.setBgmFast(false);
@@ -405,6 +419,9 @@ class GameController extends ChangeNotifier {
     hint = null;
     _play(events);
   }
+
+  /// 화면이 띄우는 짧은 안내.
+  void showToast(String text) => _toast(text);
 
   void _toast(String? text) {
     if (text == null) return;

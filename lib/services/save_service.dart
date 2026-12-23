@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/app_constants.dart';
 import '../game/game_contract.dart';
+import 'board_save.dart';
+import 'daily_progress.dart';
 import 'save_models.dart';
 
 /// 저장 데이터(shared_preferences에 JSON 한 덩어리). 어디서든 `SaveService.instance`.
@@ -18,11 +20,21 @@ class SaveService extends ChangeNotifier {
   SharedPreferences? _prefs;
   SaveData data = SaveData();
 
+  /// 방금 오늘의 마멋을 처음 깼으면 그 결과. 도장 화면이 [takeDailyClear]로 가져간다.
+  DailyClear? _dailyClear;
+
+  DailyClear? takeDailyClear() {
+    final c = _dailyClear;
+    _dailyClear = null;
+    return c;
+  }
+
   GameSettings get settings => data.settings;
 
   /// 저장 데이터를 읽는다(로딩 작업 1번). 깨진 데이터는 새로 시작한다.
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
+    await BoardSave.instance.load();
     final raw = _prefs!.getString(_key);
     if (raw != null) {
       try {
@@ -57,8 +69,16 @@ class SaveService extends ChangeNotifier {
   }
 
   /// 데이터 초기화(설정까지 모두).
-  Future<void> reset() {
+  Future<void> reset() async {
     data = SaveData();
+    _dailyClear = null;
+    await BoardSave.instance.clear();
+    return _commit();
+  }
+
+  /// 오늘의 마멋에서 소개를 마친 것을 적어 둔다.
+  Future<void> markDailySeen(String what) {
+    data.daily.seen.add(what);
     return _commit();
   }
 
@@ -75,6 +95,9 @@ class SaveService extends ChangeNotifier {
     // 한 칸도 열지 않고 나간 판은 실패로 남기지 않는다.
     if (!o.cleared && o.seconds == 0 && o.score == 0 && o.fedMarmots.values.every((n) => n == 0)) return _commit();
 
+    // 풀던 판을 남겨 두고 나왔으면 아직 진 것이 아니다.
+    if (!o.cleared && BoardSave.instance.find(launch) != null) return _commit();
+
     String title;
     if (launch is StageLaunch) {
       title = '스테이지 ${launch.stage}';
@@ -87,6 +110,9 @@ class SaveService extends ChangeNotifier {
           data.stageBest[launch.stage] = o.score;
         }
       }
+    } else if (launch is DailyLaunch) {
+      title = '오늘의 마멋';
+      if (o.cleared) _dailyClear = data.daily.clear(launch.date, o.stars) ?? _dailyClear;
     } else if (launch is EndlessLaunch) {
       title = '무한 모드 ${launch.difficulty.label}';
       if (o.cleared &&

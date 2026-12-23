@@ -143,7 +143,7 @@ class MarmotGame {
   int _hints = 0;
   GameStatus _status = GameStatus.playing;
 
-  /// 판당 광고 이어 하기 횟수.
+  /// 판당 무료 이어 하기 횟수.
   static const int maxRevives = 1;
 
   // ---- 읽기 ----
@@ -370,7 +370,7 @@ class MarmotGame {
     return const [UndoApplied()];
   }
 
-  /// 광고 이어 하기: 실패한 판을 하트 1개로 이어 간다(판당 1회). 돌던 타이머는 그대로.
+  /// 이어 하기: 실패한 판을 하트 1개로 이어 간다(판당 1회). 돌던 타이머는 그대로.
   List<GameEvent> revive() {
     if (!canRevive) return const [ActionRejected(RejectReason.reviveUnavailable)];
     _revives++;
@@ -388,6 +388,77 @@ class MarmotGame {
     final h = findHint(this);
     if (h != null) _hints++;
     return h;
+  }
+
+  // ---- 풀던 판 저장 ----
+
+  /// 풀던 판을 저장할 값. 아직 시작하지 않았거나 끝난 판은 null.
+  Map<String, dynamic>? toSave() {
+    if (!_started || _status != GameStatus.playing) return null;
+    return {
+      'rows': puzzle.toRows(),
+      'hex': layout.isHex,
+      'startCol': puzzle.startCol,
+      'startRow': puzzle.startRow,
+      'par': puzzle.parSeconds,
+      'name': puzzle.name,
+      'state': [for (final s in _state) s.index].join(),
+      'cookies': _cookies.join(),
+      'fed': _fed.toList(),
+      'timers': [
+        for (final e in _timers.entries) [e.key, e.value],
+      ],
+      'hearts': _hearts,
+      'turns': _turns,
+      'calms': _calms,
+      'flees': _flees,
+      'undoUsed': _undoUsed,
+      'revives': _revives,
+      'hints': _hints,
+    };
+  }
+
+  /// [toSave]로 저장한 판을 되살린다. [expected]가 있으면 같은 판일 때만(업데이트로 판이 바뀌면 버린다).
+  /// 값이 맞지 않으면 null.
+  static MarmotGame? fromSave(Map<String, dynamic> j, {Puzzle? expected}) {
+    try {
+      final p = Puzzle.fromRows(
+        (j['rows'] as List).cast<String>(),
+        startCol: j['startCol'] as int,
+        startRow: j['startRow'] as int,
+        parSeconds: j['par'] as int,
+        name: j['name'] as String,
+        hex: j['hex'] as bool,
+      );
+      if (expected != null &&
+          (p.start != expected.start || p.toRows().join('/') != expected.toRows().join('/'))) {
+        return null;
+      }
+      final g = MarmotGame(expected ?? p);
+      final state = j['state'] as String, cookies = j['cookies'] as String;
+      final hearts = j['hearts'] as int;
+      if (state.length != g.cellCount || cookies.length != g.cellCount) return null;
+      if (hearts < 1 || hearts > g.maxHearts) return null;
+      for (var i = 0; i < g.cellCount; i++) {
+        g._state[i] = CellState.values[int.parse(state[i])];
+        g._cookies[i] = int.parse(cookies[i]);
+      }
+      g._fed.addAll((j['fed'] as List).cast<int>());
+      for (final t in (j['timers'] as List).cast<List>()) {
+        g._timers[t[0] as int] = t[1] as int;
+      }
+      g._hearts = hearts;
+      g._turns = j['turns'] as int;
+      g._calms = j['calms'] as int;
+      g._flees = j['flees'] as int;
+      g._undoUsed = j['undoUsed'] as bool;
+      g._revives = j['revives'] as int;
+      g._hints = j['hints'] as int;
+      g._started = true;
+      return g;
+    } catch (_) {
+      return null;
+    }
   }
 
   // ---- 내부 ----

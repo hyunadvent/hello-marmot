@@ -174,7 +174,7 @@ class GameCleared extends GameEvent {
   String toString() => 'GameCleared($stars)';
 }
 
-/// 하트를 모두 잃었다(광고 이어 하기 가능 여부는 [canRevive]).
+/// 하트를 모두 잃었다(이어 하기 가능 여부는 [canRevive]).
 class GameFailed extends GameEvent {
   const GameFailed(this.canRevive);
   final bool canRevive;
@@ -189,7 +189,7 @@ class UndoApplied extends GameEvent {
   String toString() => 'UndoApplied';
 }
 
-/// 광고 이어 하기로 하트 [hearts]개를 받아 다시 시작했다.
+/// 이어 하기로 하트 [hearts]개를 받아 다시 시작했다.
 class Revived extends GameEvent {
   const Revived(this.hearts);
   final int hearts;

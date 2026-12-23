@@ -7,6 +7,7 @@ import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
+import 'daily_screen.dart';
 import 'game_flow.dart';
 import 'settings_screen.dart';
 import 'stage_map_screen.dart';
@@ -21,8 +22,26 @@ class LobbyScreen extends StatefulWidget {
   State<LobbyScreen> createState() => _LobbyScreenState();
 }
 
-class _LobbyScreenState extends State<LobbyScreen> {
+class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 앱을 켜 둔 채 날이 바뀌었을 수 있어, 돌아오면 오늘의 마멋을 새로 그린다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+  }
 
   Future<void> _editName() async {
     final save = SaveService.instance;
@@ -82,7 +101,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       onEditName: _editName,
                       onSettings: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    DailyBanner(data: d),
+                    const SizedBox(height: 6),
                     Expanded(
                       child: Stack(
                         clipBehavior: Clip.none,
@@ -327,7 +348,8 @@ class _RecordsTab extends StatelessWidget {
         Expanded(
           child:
               data.records.isEmpty
-                  ? const Center(
+                  ? const FittedBox(
+                    fit: BoxFit.scaleDown, // 낮은 화면에서는 조금 줄인다
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [

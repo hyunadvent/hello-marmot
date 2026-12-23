@@ -3,6 +3,7 @@ library;
 
 import '../game_contract.dart';
 import 'board.dart';
+import 'daily.dart';
 import 'game.dart';
 import 'generator.dart';
 import 'stages.dart';
@@ -45,6 +46,9 @@ BoardSpec boardSpecFor(GameLaunch launch) {
       return BoardSpec(cols: p.cols, rows: p.rows, composition: p.composition, parSeconds: 0, puzzle: p);
     case StageLaunch(:final stage):
       final p = stagePuzzle(stage);
+      return BoardSpec(cols: p.cols, rows: p.rows, composition: p.composition, parSeconds: p.parSeconds, puzzle: p);
+    case DailyLaunch(:final date):
+      final p = dailyPuzzle(date);
       return BoardSpec(cols: p.cols, rows: p.rows, composition: p.composition, parSeconds: p.parSeconds, puzzle: p);
     case EndlessLaunch(:final difficulty):
       final d = difficulty;

@@ -20,7 +20,7 @@ enum FailChoice { revive, retry, toMap }
 enum ResultChoice { next, retry, toMap }
 
 /// 일시정지(계속 · 다시 · 설정 · 지도로).
-Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false}) async {
+Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false, String leaveLabel = '지도로'}) async {
   final r = await showMarmotPopup<PauseChoice>(
     context,
     title: '잠깐 쉬어요',
@@ -51,7 +51,7 @@ Future<PauseChoice> showPausePopup(BuildContext context, {bool tutorial = false}
           ),
           _juaWrap(
             SecondaryButton(
-              label: tutorial ? '튜토리얼 그만하기' : '지도로',
+              label: tutorial ? '튜토리얼 그만하기' : leaveLabel,
               green: false,
               onPressed: () => Navigator.pop(ctx, PauseChoice.toMap),
             ),
@@ -70,6 +70,7 @@ Future<ResultChoice> showResultPopup(
   required int parSeconds,
   required bool hasNext,
   String nextLabel = '다음 판',
+  String leaveLabel = '지도로',
   String? badge,
 }) async {
   final r = await showMarmotPopup<ResultChoice>(
@@ -99,7 +100,11 @@ Future<ResultChoice> showResultPopup(
               const SizedBox(width: 8),
               Expanded(
                 child: _juaWrap(
-                  SecondaryButton(label: '지도로', green: false, onPressed: () => Navigator.pop(ctx, ResultChoice.toMap)),
+                  SecondaryButton(
+                    label: leaveLabel,
+                    green: false,
+                    onPressed: () => Navigator.pop(ctx, ResultChoice.toMap),
+                  ),
                 ),
               ),
             ],
@@ -307,8 +312,15 @@ class _Inset extends StatelessWidget {
   }
 }
 
-/// 실패(광고 보고 하트 1개로 이어 하기 · 다시 · 지도).
-Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}) async {
+/// 실패(하트 1개로 이어 하기 · 다시 · 지도).
+/// [left]는 아직 못 찾은 마멋 수. 얼마 안 남았으면 아쉬움을 살려 알려 준다.
+Future<FailChoice> showFailPopup(
+  BuildContext context, {
+  required bool canRevive,
+  required int left,
+  String leaveLabel = '지도로',
+}) async {
+  final near = left <= 3 ? '$left마리만 더 찾으면 됐는데!' : '아직 $left마리가 숨어 있어요.';
   final r = await showMarmotPopup<FailChoice>(
     context,
     title: '하트를 모두 잃었어요',
@@ -326,7 +338,7 @@ Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}
           const SizedBox(height: 10),
           _Inset(
             child: Text(
-              canRevive ? '광고를 보면 하트 1개로\n이어서 할 수 있어요(판마다 한 번).' : '마멋들이 모두 도망갔어요.\n다시 해 볼까요?',
+              canRevive ? '$near\n하트 1개를 받고 이어서 할 수 있어요.\n(판마다 한 번)' : '$near\n다시 해 볼까요?',
               textAlign: TextAlign.center,
               style: _jua.copyWith(fontSize: 16, color: Wood.text, height: 1.35),
             ),
@@ -339,7 +351,7 @@ Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}
           if (canRevive)
             _juaWrap(
               PrimaryButton(
-                label: '광고 보고 이어 하기',
+                label: '하트 받고 이어 하기',
                 icon: Icons.favorite_rounded,
                 height: 54,
                 fontSize: 19,
@@ -354,7 +366,11 @@ Future<FailChoice> showFailPopup(BuildContext context, {required bool canRevive}
               const SizedBox(width: 8),
               Expanded(
                 child: _juaWrap(
-                  SecondaryButton(label: '지도로', green: false, onPressed: () => Navigator.pop(ctx, FailChoice.toMap)),
+                  SecondaryButton(
+                    label: leaveLabel,
+                    green: false,
+                    onPressed: () => Navigator.pop(ctx, FailChoice.toMap),
+                  ),
                 ),
               ),
             ],
