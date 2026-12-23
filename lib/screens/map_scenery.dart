@@ -13,7 +13,13 @@ enum MapZone {
   woods('숲 입구', 11, 1050, Color(0xFF8FB46B)),
   forest('큰 숲', 20, 220, Color(0xFF568068)),
   honey('꿀벌 언덕', 21, 1190, Color(0xFFEBC67E)),
-  starry('별빛 언덕', 31, 1240, Color(0xFF6474A6));
+  starry('별빛 언덕', 31, 1240, Color(0xFF6474A6)),
+  lake('새벽 호수', 41, 1190, Color(0xFF9CD2D4)),
+  maple('단풍 골짜기', 51, 1190, Color(0xFFE6AC78)),
+  snow('눈꽃 마을', 61, 1190, Color(0xFFDDE8F6)),
+  cherry('벚꽃 동산', 71, 1190, Color(0xFFF5D0D8)),
+  cloud('구름 나라', 81, 1080, Color(0xFFB4D8F4)),
+  rainbow('무지개 정원', 90, 1410, Color(0xFFD6EFC4));
 
   const MapZone(this.label, this.first, this.groundHeight, this.tint);
 
@@ -33,29 +39,119 @@ enum MapZone {
   String get pebble => '$_dir/pebble_$name.webp';
   String stone(String state) => '$_dir/stone_${name}_$state.webp';
 
-  static MapZone of(int stage) => values.lastWhere((z) => z.first <= stage);
+  static MapZone of(int stage) => values.lastWhere((z) => z.first <= stage, orElse: () => values.first);
 
   static const _dir = 'assets/images/map';
   static const sky = '$_dir/sky.webp';
   static String prop(String name) => '$_dir/prop_$name.webp';
 
-  /// 지도를 열기 전에 읽어 둘 그림.
-  static final List<String> images = [
-    for (final z in values) ...[
-      z.ground,
-      z.pebble,
-      for (final s in const ['open', 'cleared', 'locked']) z.stone(s),
-    ],
-    sky,
-    for (final p in {for (final (_, _, p, _, _) in _props) p}) prop(p),
+  /// 이 구역을 그리는 데 쓰는 그림.
+  List<String> get images => [
+    ground,
+    pebble,
+    for (final s in const ['open', 'cleared', 'locked']) stone(s),
+    for (final p in {
+      for (final (at, _, p, _, _) in _props)
+        if (of(at.round()) == this) p,
+    })
+      prop(p),
+    if (this == values.last) sky,
   ];
+
+  /// 이 구역과 위아래 구역의 그림. 구역이 많아 한꺼번에 읽으면 메모리를 너무 쓰므로 가까운 것만 미리 읽는다.
+  Set<String> get imagesNearby => {
+    for (final z in values)
+      if ((z.index - index).abs() <= 1) ...z.images,
+  };
 }
 
 /// 소품: (스테이지 높이, 오른쪽인지, 그림, 높이, 가장자리에서 거리). 거리가 음수면 화면 밖으로 조금 잘린다.
 /// 자리는 돌이 치우친 반대쪽(넓은 쪽)에 맞춰 골랐다. 위(먼 곳)부터 그려야 앞의 것이 덮는다.
 const List<(double, bool, String, double, double)> _props = [
+  // 무지개 정원
+  (100.71, false, 'rainbow', 61, 4),
+  (99.92, false, 'gemflower', 51, 37),
+  (99.12, false, 'lollitree', 104, -6),
+  (98.36, false, 'gemflower', 47, -2),
+  (97.55, true, 'rainbow', 62, -9),
+  (96.90, true, 'gemflower', 48, 24),
+  (96.18, true, 'lollitree', 106, -7),
+  (95.41, false, 'gemflower', 45, 8),
+  (94.64, false, 'rainbow', 63, 5),
+  (93.82, false, 'gemflower', 52, 39),
+  (92.96, false, 'lollitree', 101, -17),
+  (92.27, true, 'gemflower', 47, 19),
+  (91.65, true, 'rainbow', 64, -8),
+  (90.88, true, 'gemflower', 51, 43),
+  (90.23, true, 'lollitree', 106, -17),
+  // 구름 나라
+  (89.06, false, 'pinwheel', 66, 38),
+  (88.23, false, 'cloud', 52, -4),
+  (87.44, false, 'balloon', 100, 4),
+  (86.75, true, 'cloud', 48, 8),
+  (85.91, true, 'pinwheel', 71, 30),
+  (85.23, true, 'cloud', 52, -1),
+  (84.49, false, 'balloon', 103, 3),
+  (83.74, false, 'cloud', 45, 17),
+  (82.97, false, 'pinwheel', 72, 33),
+  (82.12, false, 'cloud', 50, -8),
+  (81.47, true, 'balloon', 98, 9),
+  // 벚꽃 동산
+  (79.84, true, 'cherry', 114, -27),
+  (79.10, false, 'cherry', 107, -35),
+  (78.47, false, 'picnic', 49, 8),
+  (77.80, false, 'tulip', 50, 28),
+  (77.04, false, 'cherry', 113, -21),
+  (76.33, true, 'cherry', 98, -27),
+  (75.70, true, 'picnic', 48, 14),
+  (74.98, true, 'tulip', 48, 20),
+  (74.15, true, 'cherry', 114, -29),
+  (73.44, false, 'cherry', 99, -29),
+  (72.62, false, 'picnic', 49, 9),
+  (71.93, false, 'tulip', 48, 38),
+  (71.11, false, 'cherry', 118, -27),
+  // 눈꽃 마을
+  (69.86, true, 'snowpine', 106, -15),
+  (69.15, true, 'snowbush', 40, 24),
+  (68.29, false, 'snowman', 73, 6),
+  (67.54, false, 'snowpine', 112, -12),
+  (66.69, false, 'snowpine', 102, -20),
+  (65.90, false, 'snowbush', 42, 34),
+  (65.21, true, 'snowman', 74, 21),
+  (64.46, true, 'snowpine', 118, -11),
+  (63.68, true, 'snowpine', 102, -16),
+  (62.95, true, 'snowbush', 41, 0),
+  (62.26, false, 'snowman', 72, 25),
+  (61.47, false, 'snowpine', 110, -16),
+  // 단풍 골짜기
+  (60.11, false, 'maple', 111, -22),
+  (59.33, true, 'maple', 103, -18),
+  (58.68, true, 'acorns', 38, 41),
+  (57.83, true, 'pumpkin', 46, 23),
+  (57.18, false, 'maple', 114, -14),
+  (56.50, false, 'maple', 109, -23),
+  (55.83, false, 'acorns', 37, 25),
+  (55.07, false, 'pumpkin', 50, 14),
+  (54.30, true, 'maple', 112, -21),
+  (53.67, true, 'maple', 110, -33),
+  (52.94, true, 'acorns', 38, 28),
+  (52.17, true, 'pumpkin', 48, 15),
+  (51.47, false, 'maple', 118, -16),
+  // 새벽 호수
+  (49.89, false, 'cattail', 77, -2),
+  (49.13, true, 'lotus', 42, -5),
+  (48.31, true, 'rowboat', 47, 12),
+  (47.65, true, 'lotus', 44, 40),
+  (46.83, true, 'cattail', 76, 0),
+  (46.09, false, 'lotus', 36, 5),
+  (45.41, false, 'rowboat', 47, 15),
+  (44.58, false, 'lotus', 41, 34),
+  (43.88, false, 'cattail', 74, -1),
+  (43.05, true, 'lotus', 42, 16),
+  (42.23, true, 'rowboat', 48, 13),
+  (41.54, true, 'lotus', 44, 17),
+  (40.75, false, 'cattail', 79, 7),
   // 별빛 언덕(돌이 치우친 반대쪽을 번갈아 쓴다)
-  (40.75, true, 'nightpine', 104, -14),
   (40.35, false, 'nightpine', 116, -20),
   (39.55, false, 'crystal', 58, 8),
   (39.05, false, 'starflower', 44, 40),
@@ -133,18 +229,31 @@ const List<(double, bool, String, double, double)> _props = [
   (0.72, false, 'bush', 38, 6),
 ];
 
-/// 지도 길 전체의 땅과 소품(돌 뒤). [yOf]는 스테이지(소수 가능)의 세로 위치.
+/// 지도 길의 땅과 소품(돌 뒤). [yOf]는 스테이지(소수 가능)의 세로 위치.
+/// 지금 화면 둘레인 [from]~[to] 스테이지만 그린다.
 class MapScenery extends StatelessWidget {
-  const MapScenery({super.key, required this.width, required this.height, required this.yOf});
+  const MapScenery({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.yOf,
+    required this.from,
+    required this.to,
+  });
 
   final double width;
   final double height;
   final double Function(double stage) yOf;
+  final int from;
+  final int to;
+
+  /// 구역이 그릴 범위에 걸치는지(가장자리 풀잎까지 한 줄 넉넉히).
+  bool _seen(MapZone z) => z.first - 1 <= to && (z == MapZone.values.last || MapZone.values[z.index + 1].first >= from);
 
   /// 땅 그림 위쪽에서 풀잎 가장자리까지의 높이(윗구역과 겹친다).
   static const _edge = 34.0;
 
-  /// 마지막 구역의 땅이 시작하는 높이. 그 위는 밤하늘이다.
+  /// 마지막 구역의 땅이 시작하는 높이. 그 위는 하늘이다.
   static const _skyLine = 84.0;
 
   static Widget _img(String path, {double? height, BoxFit? fit, Alignment align = Alignment.center}) => Image.asset(
@@ -163,24 +272,27 @@ class MapScenery extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 150,
-            child: _img(MapZone.sky, fit: BoxFit.none, align: Alignment.topCenter),
-          ),
-          // 먼 구역(위)부터 그리고, 가까운 구역의 풀잎 가장자리가 그 위에 겹친다.
-          for (final z in MapZone.values.reversed)
+          if (_seen(MapZone.values.last))
             Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 150,
+              child: _img(MapZone.sky, fit: BoxFit.none, align: Alignment.topCenter),
+            ),
+          // 먼 구역(위)부터 그리고, 가까운 구역의 풀잎 가장자리가 그 위에 겹친다.
+          for (final z in MapZone.values.reversed.where(_seen))
+            Positioned(
+              key: ValueKey(z),
               left: 0,
               right: 0,
               top: z == MapZone.values.last ? _skyLine - _edge : yOf(MapZone.values[z.index + 1].first - 0.5) - _edge,
               height: z.groundHeight,
               child: _img(z.ground, fit: BoxFit.none, align: Alignment.topCenter),
             ),
-          for (final (at, right, name, h, dist) in _props)
+          for (final (at, right, name, h, dist) in _props.where((p) => p.$1 >= from && p.$1 <= to))
             Positioned(
+              key: ValueKey(at),
               left: right ? null : dist,
               right: right ? dist : null,
               top: yOf(at) - h,
@@ -194,15 +306,19 @@ class MapScenery extends StatelessWidget {
 
 /// 돌 사이를 잇는 작은 디딤돌. 구역마다 재료가 다르다.
 class MapPebbles extends StatelessWidget {
-  const MapPebbles({super.key, required this.points});
+  const MapPebbles({super.key, required this.points, required this.from, required this.to});
 
   /// 돌 1, 2, 3 … 의 중심.
   final List<Offset> points;
 
+  /// 그릴 스테이지 범위.
+  final int from;
+  final int to;
+
   @override
   Widget build(BuildContext context) {
     final out = <Widget>[];
-    for (var i = points.length - 2; i >= 0; i--) {
+    for (var i = math.min(points.length - 2, to - 1); i >= math.max(0, from - 1); i--) {
       final a = points[i], b = points[i + 1];
       for (final (t, w, sway) in const [(0.67, 21.0, 6.0), (0.48, 25.0, -6.0)]) {
         final p = Offset.lerp(a, b, t)!;

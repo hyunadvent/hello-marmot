@@ -10,7 +10,7 @@ import '../services/save_service.dart';
 import 'game_flow.dart';
 import 'map_scenery.dart';
 
-/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~40을 세로로 이어 올라가는 길.
+/// 스테이지 지도: 잔디밭 위 징검다리 돌 1~100을 세로로 이어 올라가는 길.
 class StageMapScreen extends StatefulWidget {
   const StageMapScreen({super.key});
 
@@ -21,10 +21,13 @@ class StageMapScreen extends StatefulWidget {
 class _StageMapScreenState extends State<StageMapScreen> {
   static const double _rowH = 112;
   static const double _pad = 70;
-  static const double _topPad = 210; // 맨 위 밤하늘이 넉넉히 보이게
+  static const double _topPad = 210; // 맨 위 하늘이 넉넉히 보이게
   late final ScrollController _scroll;
   int _cur = 0;
   late final ValueNotifier<MapZone> _zone;
+
+  /// 화면 맨 아래에 걸린 스테이지(두 칸 단위). 길이 길어서 이 둘레의 돌과 배경만 그린다.
+  late final ValueNotifier<int> _bottom;
 
   static double _offsetOf(int stage) => math.max(0, (stage - 3) * _rowH);
 
@@ -34,7 +37,14 @@ class _StageMapScreenState extends State<StageMapScreen> {
     _cur = SaveService.instance.data.currentStage;
     _scroll = ScrollController(initialScrollOffset: _offsetOf(_cur));
     _zone = ValueNotifier(MapZone.of(_cur));
+    _bottom = ValueNotifier(_bottomOf(_offsetOf(_cur)));
     _scroll.addListener(_watchZone);
+    _zone.addListener(_readAhead);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scroll.hasClients) _watchZone(); // 처음 자리가 끝에 걸려 밀렸을 수 있다.
+      _readAhead();
+    });
     SaveService.instance.addListener(_followStage);
   }
 
@@ -43,11 +53,23 @@ class _StageMapScreenState extends State<StageMapScreen> {
     SaveService.instance.removeListener(_followStage);
     _scroll.dispose();
     _zone.dispose();
+    _bottom.dispose();
     super.dispose();
   }
 
-  /// 화면 가운데에 보이는 구역을 바탕색에 알린다.
+  static int _bottomOf(double offset) => ((offset - _pad) / _rowH / 2).floor() * 2 + 1;
+
+  /// 지금 구역과 위아래 구역의 그림을 미리 읽는다.
+  void _readAhead() {
+    if (!mounted) return;
+    for (final p in _zone.value.imagesNearby) {
+      precacheImage(AssetImage(p), context, onError: (_, __) {});
+    }
+  }
+
+  /// 화면 가운데에 보이는 구역을 바탕색에 알리고, 그릴 범위를 옮긴다.
   void _watchZone() {
+    _bottom.value = _bottomOf(_scroll.offset);
     final mid = _scroll.offset + _scroll.position.viewportDimension / 2;
     _zone.value = MapZone.of(((mid - _pad) / _rowH + 1.5).floor().clamp(1, AppConstants.stageCount));
   }
@@ -195,82 +217,92 @@ class _StageMapScreenState extends State<StageMapScreen> {
                               double yOf(double stage) => h - _pad - (stage - 1) * _rowH;
                               // 돌 i의 중심: 아래(1)에서 위(마지막)로.
                               Offset center(int i) => Offset(w / 2 + _dx(i) * (w / 2 - 58), yOf(i.toDouble()));
-                              return SizedBox(
-                                height: h,
-                                width: w,
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Positioned.fill(child: MapScenery(width: w, height: h, yOf: yOf)),
-                                    Positioned.fill(
-                                      child: MapPebbles(
-                                        points: [for (var i = 1; i <= AppConstants.stageCount; i++) center(i)],
-                                      ),
-                                    ),
-                                    // 별빛 언덕이 멀리 있을 때는 반딧불 움직임을 멈춰 둔다.
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      top: 60,
-                                      height: yOf(MapZone.starry.first - 0.5) - 60,
-                                      child: IgnorePointer(
-                                        child: ValueListenableBuilder(
-                                          valueListenable: _zone,
-                                          builder:
-                                              (_, z, child) =>
-                                                  TickerMode(enabled: z.index >= MapZone.honey.index, child: child!),
-                                          child: const Fireflies(),
+                              final points = [for (var i = 1; i <= AppConstants.stageCount; i++) center(i)];
+                              final rows = (MediaQuery.sizeOf(context).height / _rowH).ceil();
+                              return ValueListenableBuilder(
+                                valueListenable: _bottom,
+                                builder: (context, bottom, _) {
+                                  // 큰 나무가 두 줄 높이라 아래로 세 줄, 위로도 넉넉히 더 그린다.
+                                  final from = bottom - 3, to = bottom + rows + 4;
+                                  bool seen(int stage) => stage >= from && stage <= to;
+                                  return SizedBox(
+                                    height: h,
+                                    width: w,
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Positioned.fill(
+                                          child: MapScenery(width: w, height: h, yOf: yOf, from: from, to: to),
                                         ),
-                                      ),
-                                    ),
-                                    for (var i = 1; i <= AppConstants.stageCount; i++)
-                                      Positioned(
-                                        left: center(i).dx - _Stone.width / 2,
-                                        top: center(i).dy - 40,
-                                        width: _Stone.width,
-                                        height: 90,
-                                        child: _Stone(
-                                          stage: i,
-                                          stars: d.stageStars[i] ?? 0,
-                                          state:
-                                              i <= d.highestCleared
-                                                  ? _StoneState.cleared
-                                                  : (i == cur ? _StoneState.current : _StoneState.locked),
-                                          onTap: () => _tapStone(i, i <= cur),
-                                        ),
-                                      ),
-                                    // 지역 이름 푯말(돌에서 넓은 쪽 옆).
-                                    for (final z in MapZone.values)
-                                      Positioned(
-                                        left: _dx(z.first) < 0 ? center(z.first).dx + 54 : null,
-                                        right: _dx(z.first) < 0 ? null : w - center(z.first).dx + 54,
-                                        top: center(z.first).dy - 26,
-                                        child: IgnorePointer(child: _AreaSign(z.label)),
-                                      ),
-                                    // 지금 갈 돌 옆에서 기다리는 마멋.
-                                    if (!allDone)
-                                      Positioned(
-                                        left: _dx(cur) < 0 ? center(cur).dx - 94 : center(cur).dx + 38,
-                                        top: center(cur).dy - 42,
-                                        width: 56,
-                                        child: const IgnorePointer(
-                                          child: Breathing(
-                                            amount: 0.03,
-                                            child: MarmotSprite(size: MarmotSize.small, height: 62),
+                                        Positioned.fill(child: MapPebbles(points: points, from: from, to: to)),
+                                        // 별빛 언덕이 멀리 있을 때는 반딧불을 치워 둔다.
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          top: yOf(MapZone.lake.first - 0.5),
+                                          height: (MapZone.lake.first - MapZone.starry.first) * _rowH,
+                                          child: IgnorePointer(
+                                            child: ValueListenableBuilder(
+                                              valueListenable: _zone,
+                                              builder:
+                                                  (_, z, __) =>
+                                                      (z.index - MapZone.starry.index).abs() <= 1
+                                                          ? const Fireflies()
+                                                          : const SizedBox(),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    if (allDone || cur < AppConstants.stageCount)
-                                      Positioned(
-                                        left: center(AppConstants.stageCount).dx - 100,
-                                        top: center(AppConstants.stageCount).dy - 92,
-                                        child: MarmotSprite(
-                                          pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
-                                          height: 56,
-                                        ),
-                                      ),
-                                  ],
-                                ),
+                                        for (var i = math.max(1, from); i <= math.min(to, AppConstants.stageCount); i++)
+                                          Positioned(
+                                            key: ValueKey(i),
+                                            left: center(i).dx - _Stone.width / 2,
+                                            top: center(i).dy - 40,
+                                            width: _Stone.width,
+                                            height: 90,
+                                            child: _Stone(
+                                              stage: i,
+                                              stars: d.stageStars[i] ?? 0,
+                                              state:
+                                                  i <= d.highestCleared
+                                                      ? _StoneState.cleared
+                                                      : (i == cur ? _StoneState.current : _StoneState.locked),
+                                              onTap: () => _tapStone(i, i <= cur),
+                                            ),
+                                          ),
+                                        // 지역 이름 푯말(돌에서 넓은 쪽 옆).
+                                        for (final z in MapZone.values.where((z) => seen(z.first)))
+                                          Positioned(
+                                            left: _dx(z.first) < 0 ? center(z.first).dx + 54 : null,
+                                            right: _dx(z.first) < 0 ? null : w - center(z.first).dx + 54,
+                                            top: center(z.first).dy - 26,
+                                            child: IgnorePointer(child: _AreaSign(z.label)),
+                                          ),
+                                        // 지금 갈 돌 옆에서 기다리는 마멋.
+                                        if (!allDone && seen(cur))
+                                          Positioned(
+                                            left: _dx(cur) < 0 ? center(cur).dx - 94 : center(cur).dx + 38,
+                                            top: center(cur).dy - 42,
+                                            width: 56,
+                                            child: const IgnorePointer(
+                                              child: Breathing(
+                                                amount: 0.03,
+                                                child: MarmotSprite(size: MarmotSize.small, height: 62),
+                                              ),
+                                            ),
+                                          ),
+                                        if ((allDone || cur < AppConstants.stageCount) && seen(AppConstants.stageCount))
+                                          Positioned(
+                                            left: center(AppConstants.stageCount).dx - 100,
+                                            top: center(AppConstants.stageCount).dy - 92,
+                                            child: MarmotSprite(
+                                              pose: allDone ? MarmotPose.victory : MarmotPose.hiding,
+                                              height: 56,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               );
                             },
                           ),
@@ -411,6 +443,12 @@ class _StoneState2 extends State<_Stone> {
     MapZone.forest => const Color(0xFF34564A),
     MapZone.honey => const Color(0xFF7A4716),
     MapZone.starry => const Color(0xFF454A80),
+    MapZone.lake => const Color(0xFF2F666E),
+    MapZone.maple => const Color(0xFF84421F),
+    MapZone.snow => const Color(0xFF46699A),
+    MapZone.cherry => const Color(0xFF99506E),
+    MapZone.cloud => const Color(0xFF4E74AC),
+    MapZone.rainbow => const Color(0xFF7C5490),
     _ => const Color(0xFF6A5038),
   };
 
@@ -465,8 +503,7 @@ class _StoneState2 extends State<_Stone> {
                         ),
               ),
             ),
-            if (!locked)
-              Positioned(left: 0, right: 0, top: 64, child: Center(child: _StonePlate(stars: widget.stars))),
+            if (!locked) Positioned(left: 0, right: 0, top: 64, child: Center(child: _StonePlate(stars: widget.stars))),
           ],
         ),
       ),

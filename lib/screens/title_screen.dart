@@ -7,6 +7,7 @@ import '../services/audio_service.dart';
 import '../services/save_service.dart';
 import 'game_flow.dart';
 import 'lobby_screen.dart';
+import 'map_scenery.dart';
 
 /// 타이틀. 화면을 누르면 (첫 실행이면 튜토리얼을 거쳐) 로비로 간다.
 class TitleScreen extends StatefulWidget {
@@ -26,7 +27,10 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
     super.initState();
     // 타이틀을 보는 동안 다음 화면들의 그림을 읽어 둔다.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      for (final p in AppAssets.laterImages) {
+      for (final p in [
+        ...AppAssets.laterImages,
+        ...MapZone.of(SaveService.instance.data.currentStage).imagesNearby,
+      ]) {
         if (!mounted) return;
         precacheImage(AssetImage(p), context, onError: (_, __) {});
       }

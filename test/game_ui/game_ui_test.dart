@@ -358,7 +358,7 @@ void main() {
     c.dispose();
   });
 
-  for (final stage in [21, 40]) {
+  for (final stage in [21, 40, 60, 100]) {
     testWidgets('육각형 판(스테이지 $stage): 칸이 서로 겹치는 귀퉁이에서도 보이는 육각형의 칸이 눌린다', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));

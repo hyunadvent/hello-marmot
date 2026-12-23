@@ -25,7 +25,7 @@ CX, CY = W / 2, H / 2
 TILE_H = 74  # 1배 그림 높이(너비 64)
 
 # 판 크기(가장 긴 줄의 칸 수). 틀 크기 식은 lib/game/ui/game_art.dart의 hexBoardSize와 같아야 한다.
-BOARD_SIZES = (5, 6)
+BOARD_SIZES = (5, 6, 7, 8)
 
 
 def round_poly(pts, r: float, n=8):

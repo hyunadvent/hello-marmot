@@ -2,7 +2,6 @@ import '../art/art_assets.dart';
 import '../art/marmot_sprite.dart';
 import '../art/sound_assets.dart';
 import '../game/ui/game_art.dart';
-import '../screens/map_scenery.dart';
 import '../services/audio_service.dart';
 import 'widgets/wood.dart';
 
@@ -23,6 +22,7 @@ class AppAssets {
   ];
 
   /// 타이틀이 뜬 뒤 뒤에서 읽어 둘 그림: 로비·지도·팝업·게임 화면. 화면을 옮길 때 그림이 늦게 튀어나오지 않게 한다.
+  /// 지도 구역 그림은 많아서 지금 갈 스테이지 둘레만 따로 읽는다(`MapZone.imagesNearby`).
   static final laterImages = <String>[
     Wood.pill,
     Wood.ribbon,
@@ -35,7 +35,6 @@ class AppAssets {
     Wood.starEmpty,
     Wood.lock,
     Wood.frame,
-    ...MapZone.images,
     ArtAssets.heartFull,
     ArtAssets.heartEmpty,
     ArtAssets.sparkle,

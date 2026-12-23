@@ -5,10 +5,10 @@ import 'package:hello_marmot/game/engine/stage_data.dart';
 import 'package:hello_marmot/game/game_contract.dart';
 
 void main() {
-  group('스테이지 1~40 데이터', () {
-    test('40판이 계획서 표와 같다', () {
-      expect(storedStages.length, 40);
-      expect(stageCount, 40);
+  group('스테이지 1~100 데이터', () {
+    test('100판이 계획서 표와 같다', () {
+      expect(storedStages.length, 100);
+      expect(stageCount, 100);
       expect(AppConstants.stageCount, stageCount);
       for (final s in stageSpecs) {
         final p = stagePuzzle(s.stage);
@@ -22,7 +22,7 @@ void main() {
       }
     });
 
-    for (var stage = 1; stage <= 40; stage++) {
+    for (var stage = 1; stage <= 100; stage++) {
       test('스테이지 $stage는 찍기 없이 풀린다', () {
         final r = solvePuzzle(stagePuzzle(stage));
         expect(r.solved, isTrue);
@@ -33,14 +33,13 @@ void main() {
 
     test('없는 스테이지는 RangeError', () {
       expect(() => stagePuzzle(0), throwsRangeError);
-      expect(() => stagePuzzle(41), throwsRangeError);
+      expect(() => stagePuzzle(101), throwsRangeError);
     });
 
-    test('난이도가 차근차근 오른다: 판 크기·총무게·추리 단계가 줄지 않는다', () {
+    test('1~20판은 차근차근 어려워진다: 판 크기·총무게·추리 단계가 줄지 않는다', () {
       var prevSteps = 0;
-      for (var i = 0; i < stageSpecs.length; i++) {
+      for (var i = 0; i < 20; i++) {
         final b = stageSpecs[i];
-        if (b.isHex) continue; // 육각형 판은 새 모양이라 다시 쉽게 시작한다.
         final steps = solvePuzzle(stagePuzzle(b.stage)).steps;
         if (i > 0) {
           final a = stageSpecs[i - 1];
@@ -59,16 +58,16 @@ void main() {
   });
 
   group('덩치 등장 시점', () {
-    test('1~10단계는 작은 마멋만, 11~20단계는 8×8에 중간 마멋이 딱 한 마리, 큰 마멋은 없다', () {
+    test('1~10단계는 작은 마멋만, 11~20단계는 8×8에 중간 마멋이 딱 한 마리, 큰 마멋은 90~100단계에만', () {
       for (final s in stageSpecs) {
         final why = '스테이지 ${s.stage}';
-        expect(s.large, 0, reason: why);
-        if (s.isHex) continue;
+        expect(s.large, s.stage < 90 ? 0 : greaterThan(0), reason: why);
+        if (s.stage > 20) continue;
         expect(s.medium, s.stage <= 10 ? 0 : 1, reason: why);
         final size = s.stage <= 4 ? 6 : s.stage <= 7 ? 7 : 8;
         expect([s.cols, s.rows], [size, size], reason: why);
       }
-      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [for (var i = 1; i <= stageCount; i++) i == 11 ? 2 : null]);
+      expect([for (var i = 1; i <= stageCount; i++) newWeightAt(i)], [for (var i = 1; i <= stageCount; i++) i == 11 ? 2 : i == 90 ? 3 : null]);
       for (final t in tutorialDefs) {
         final c = t.toPuzzle().composition;
         expect([c.medium, c.large], [0, 0], reason: '튜토리얼 ${t.step}');
@@ -89,7 +88,7 @@ void main() {
     });
 
     test('21~25는 크기 5, 26~40은 크기 6이고 중간 마멋은 31부터 한 마리, 36부터 두 마리', () {
-      for (final s in stageSpecs.skip(20)) {
+      for (final s in stageSpecs.skip(20).take(20)) {
         final why = '스테이지 ${s.stage}', l = stagePuzzle(s.stage).layout;
         expect([l.hexSize, l.length], s.stage <= 25 ? [5, 19] : [6, 27], reason: why);
         expect(s.medium, s.stage <= 30 ? 0 : s.stage <= 35 ? 1 : 2, reason: why);
@@ -98,7 +97,7 @@ void main() {
     });
 
     test('다섯 판씩 차근차근 어려워진다: 마멋 수·추리 단계·기준 시간이 줄지 않는다', () {
-      for (var n = 22; n <= stageCount; n++) {
+      for (var n = 22; n <= 40; n++) {
         final a = stageSpecs[n - 2], b = stageSpecs[n - 1], why = '스테이지 ${n - 1} → $n';
         expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
         if (n % 5 == 1) continue; // 새 조건이 시작되는 판은 조금 쉽게 시작한다.
@@ -107,6 +106,46 @@ void main() {
         expect(rb.hardestTier.index, greaterThanOrEqualTo(ra.hardestTier.index), reason: why);
         if (rb.hardestTier == ra.hardestTier) expect(rb.steps, greaterThanOrEqualTo(ra.steps), reason: why);
       }
+    });
+  });
+
+  group('스테이지 41~100', () {
+    // 네모·육각형 묶음의 첫 판.
+    const starts = [41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 90, 95];
+
+    test('네모 판과 육각형 판을 묶음마다 번갈아 하고, 칸 수는 줄지 않는다', () {
+      final last = {true: 0, false: 0};
+      for (var g = 0; g < starts.length; g++) {
+        final end = g + 1 < starts.length ? starts[g + 1] : stageCount + 1;
+        for (var n = starts[g]; n < end; n++) {
+          final s = stageSpecs[n - 1], l = stagePuzzle(n).layout;
+          expect(s.isHex, g.isOdd, reason: '스테이지 $n');
+          expect(l.length, greaterThanOrEqualTo(last[s.isHex]!), reason: '스테이지 $n');
+          expect(l.width, lessThanOrEqualTo(8), reason: '스테이지 $n: 가로가 길면 칸이 너무 작아진다');
+          last[s.isHex] = l.length;
+        }
+      }
+      expect(last, {false: 88, true: 48});
+    });
+
+    test('묶음 안에서 차근차근 어려워지고, 소구역 전수 조사는 쓰지 않는다', () {
+      for (var n = 41; n <= stageCount; n++) {
+        final a = stageSpecs[n - 2], b = stageSpecs[n - 1], why = '스테이지 ${n - 1} → $n';
+        final r = solvePuzzle(stagePuzzle(n));
+        expect(b.parSeconds, greaterThan(a.parSeconds), reason: why);
+        expect(r.hardestTier.index, lessThanOrEqualTo(DeductionTier.contradiction.index), reason: why);
+        if (starts.contains(n)) continue;
+        int weight(StageSpec s) => s.small + s.medium * 2 + s.large * 3;
+        expect(weight(b), greaterThanOrEqualTo(weight(a)), reason: why);
+        expect(r.steps, greaterThanOrEqualTo(solvePuzzle(stagePuzzle(n - 1)).steps), reason: why);
+      }
+    });
+
+    test('큰 마멋은 90~97에 한 마리, 98~100에 두 마리', () {
+      expect(
+        [for (final s in stageSpecs.skip(89)) stagePuzzle(s.stage).composition.large],
+        [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2],
+      );
     });
   });
 

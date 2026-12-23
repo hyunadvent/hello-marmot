@@ -1,9 +1,10 @@
 """징검다리 지도 그림: 구역마다 다른 땅·소품·징검다리 돌.
 
 구역: meadow(풀밭) · sprout(새싹) · field(들판) · woods(숲 입구) · forest(큰 숲) · honey(꿀벌 언덕) · starry(별빛 언덕)
+      lake(새벽 호수) · maple(단풍 골짜기) · snow(눈꽃 마을) · cherry(벚꽃 동산) · cloud(구름 나라) · rainbow(무지개 정원)
  - ground_*: 땅 한 장(너비 440, 화면에서는 가운데를 잘라 쓴다). 위 가장자리는 풀잎 모양이라 윗구역 위에 겹친다.
  - stone_*_{open,cleared,locked}: 구역마다 재료가 다른 디딤돌. pebble_*: 돌 사이 작은 디딤돌.
- - prop_*: 구역 소품. sky: 별빛 언덕 너머 밤하늘(지도 맨 위).
+ - prop_*: 구역 소품. sky: 무지개 정원 너머 하늘(지도 맨 위).
 
 실행: python tools/art/map_art.py [이름 일부 ...]   (이름을 주면 그것만 다시 만든다)
 결과: assets/images/map/{,2.0x/,3.0x/}*.webp, 확인 시트 tools/art/build/map_sheet.png
@@ -24,8 +25,9 @@ from game_v2 import noise, rrect_pts
 from vec import Canvas, catmull, clover, ellipse_pts, grass_tuft
 
 OL = (98, 64, 42)
-ZONES = ("meadow", "sprout", "field", "woods", "forest", "honey", "starry")  # 씨앗이 순서에 묶여 있으니 새 구역은 뒤에 붙인다
-GROUND_H = {"meadow": 500, "sprout": 380, "field": 380, "woods": 1050, "forest": 220, "honey": 1190, "starry": 1240}
+ZONES = ("meadow", "sprout", "field", "woods", "forest", "honey", "starry", "lake", "maple", "snow", "cherry", "cloud", "rainbow")  # 씨앗이 순서에 묶여 있으니 새 구역은 뒤에 붙인다
+GROUND_H = {"meadow": 500, "sprout": 380, "field": 380, "woods": 1050, "forest": 220, "honey": 1190, "starry": 1240,
+            "lake": 1190, "maple": 1190, "snow": 1190, "cherry": 1190, "cloud": 1080, "rainbow": 1410}
 DEEP = {"woods": "forest", "honey": "dusk"}  # 위로 갈수록 이 색으로 물든다
 EDGE = 34  # 땅 그림 위쪽에서 풀잎 가장자리까지(화면에서 윗구역과 겹치는 높이)
 
@@ -38,8 +40,18 @@ TONE = {
     "forest": ((66, 108, 86), (102, 146, 106), (54, 92, 76), (46, 80, 68)),
     "honey": ((226, 190, 98), (246, 222, 142), (196, 164, 76), (168, 138, 60)),
     "starry": ((74, 88, 134), (108, 124, 168), (60, 74, 120), (52, 64, 108)),
+    "lake": ((112, 184, 194), (164, 220, 216), (142, 206, 208), (94, 168, 182)),
+    "maple": ((212, 140, 92), (240, 184, 128), (186, 112, 70), (162, 92, 60)),
+    "snow": ((208, 224, 242), (246, 251, 255), (182, 204, 230), (160, 186, 218)),
+    "cherry": ((238, 192, 202), (253, 226, 226), (218, 158, 176), (200, 136, 160)),
+    "cloud": ((158, 202, 238), (198, 228, 250), (150, 196, 234), (136, 184, 226)),
+    "rainbow": ((178, 220, 164), (222, 244, 192), (150, 200, 138), (126, 182, 122)),
     "dusk": ((196, 140, 132), (226, 174, 152), (166, 112, 118), (146, 96, 110)),  # 꿀벌 언덕 위쪽의 노을
 }
+
+
+SHADE = {"honey": (110, 84, 40), "lake": (40, 110, 140), "maple": (130, 62, 40), "snow": (120, 150, 200), "cherry": (190, 110, 140),
+         "cloud": (90, 140, 200), "rainbow": (110, 150, 140)}  # 땅 얼룩의 그늘색
 
 
 def mix(a, b, t):
@@ -86,6 +98,41 @@ def sparkle(c: Canvas, x, y, r, col):
     c.poly([(x, y - r), (x + q, y - q), (x + r * 0.8, y), (x + q, y + q), (x, y + r), (x - q, y + q), (x - r * 0.8, y), (x - q, y - q)], col, None)
 
 
+def lilypad(c: Canvas, x, y, r, ang, col=(112, 184, 116)):
+    """한쪽이 파인 연잎."""
+    p = [(x, y)] + [(x + r * math.cos(math.radians(ang + a)), y + r * 0.56 * math.sin(math.radians(ang + a))) for a in range(24, 337, 12)]
+    c.poly([(px, py + r * 0.12) for px, py in p], (66, 128, 104), None)
+    c.poly(p, col, (62, 116, 82), max(0.7, r * 0.09))
+    for a in (70, 125, 180, 235, 290):
+        t = math.radians(ang + a)
+        c.line([(x, y), (x + r * 0.72 * math.cos(t), y + r * 0.4 * math.sin(t))], (160, 216, 142), max(0.5, r * 0.06))
+
+
+def mleaf(c: Canvas, x, y, s, ang, col, line=None):
+    """단풍잎."""
+    p = []
+    for a, q in ((-90, 1.0), (-66, 0.46), (-38, 0.94), (-14, 0.42), (14, 0.72), (58, 0.36), (90, 0.3), (122, 0.36), (166, 0.72), (194, 0.42), (218, 0.94), (246, 0.46)):
+        t = math.radians(a + ang)
+        p.append((x + s * q * math.cos(t), y + s * q * math.sin(t)))
+    t = math.radians(90 + ang)
+    c.line([(x, y), (x + s * 0.95 * math.cos(t), y + s * 0.95 * math.sin(t))], line or mix(col, (110, 50, 40), 0.45), max(0.6, s * 0.12))
+    c.poly(p, col, line, max(0.7, s * 0.12))
+    for a in (-90, -38, 218):
+        t = math.radians(a + ang)
+        c.line([(x, y), (x + s * 0.6 * math.cos(t), y + s * 0.6 * math.sin(t))], mix(col, (255, 236, 170), 0.45), max(0.4, s * 0.07))
+
+
+def flake(c: Canvas, x, y, r, col):
+    """눈송이."""
+    w = max(0.6, r * 0.16)
+    for i in range(6):
+        a = i * math.pi / 3
+        ex, ey = x + r * math.cos(a), y + r * math.sin(a)
+        c.line([(x, y), (ex, ey)], col, w)
+        for d in (-0.6, 0.6):
+            c.line([(x + (ex - x) * 0.6, y + (ey - y) * 0.6), (x + (ex - x) * 0.6 + r * 0.32 * math.cos(a + d), y + (ey - y) * 0.6 + r * 0.32 * math.sin(a + d))], col, w)
+
+
 def ground(zone: str) -> Image.Image:
     W, H = 440, GROUND_H[zone]
     lo, hi, st, st2 = TONE[zone]
@@ -104,6 +151,10 @@ def ground(zone: str) -> Image.Image:
         v = lo[i] + (hi[i] - lo[i]) * n
         if zone in DEEP:
             v = v + (deep[0][i] + (deep[1][i] - deep[0][i]) * n - v) * depth
+        if zone == "rainbow":  # 위로 갈수록 분홍 → 노랑 → 연두 → 하늘 → 보라로 물든다
+            stops = [(206, 196, 246), (176, 216, 248), (190, 236, 196), (252, 238, 168), (252, 204, 206)]
+            tint = np.interp(np.linspace(0, 4, H * 2), range(5), [q[i] for q in stops])[:, None]
+            v = np.minimum(255, tint * (0.90 + 0.13 * n))
         arr[..., i] = v
     c.img.paste(Image.fromarray(arr).resize(c.img.size, Image.BICUBIC))
 
@@ -120,7 +171,7 @@ def ground(zone: str) -> Image.Image:
         if zone == "starry":
             col = (*mix(hi, (196, 206, 255), 0.4), 70) if light else (*mix(lo, (34, 38, 88), 0.3), 80)
         else:
-            col = (*mix(hi, (255, 250, 200), 0.35), 95 if zone != "forest" else 55) if light else (*mix(lo, (110, 84, 40) if zone == "honey" else (40, 70, 40), 0.22), 80)
+            col = (*mix(hi, (255, 250, 200), 0.35), 95 if zone != "forest" else 55) if light else (*mix(lo, SHADE.get(zone, (40, 70, 40)), 0.22), 80)
         sd.ellipse([*c.P(x - rx, y - rx * 0.42), *c.P(x + rx, y + rx * 0.42)], fill=col)
     c.img.alpha_composite(soft.filter(ImageFilter.GaussianBlur(5 * c.k)))
 
@@ -144,8 +195,26 @@ def ground(zone: str) -> Image.Image:
             L = rnd.uniform(40, 90)
             c.line([(x + L * t, y - 5 * math.sin(t * math.pi) + t * 4) for t in np.linspace(0, 1, 9)], mix(hi, (255, 248, 206), 0.5), 1.3, smooth=True)
 
+    if zone == "lake":  # 물결
+        for _ in range(int(H * 0.42)):
+            x, y, L = rnd.uniform(-10, W), rnd.uniform(0, H), rnd.uniform(9, 26)
+            col = (214, 244, 238) if rnd.random() < 0.6 else st2
+            c.line([(x + L * t, y - 2.0 * math.sin(t * math.pi)) for t in np.linspace(0, 1, 7)], col, rnd.uniform(0.8, 1.4), smooth=True)
+        for _ in range(int(H / 34)):  # 작은 연잎
+            x, y, r = rnd.uniform(0, W), rnd.uniform(EDGE + 14, H), rnd.uniform(5, 9)
+            lilypad(c, x, y, r, rnd.uniform(0, 360))
+    if zone == "cloud":  # 발밑의 뭉게구름
+        lay = Image.new("RGBA", c.img.size, (255, 255, 255, 0))
+        ld = ImageDraw.Draw(lay)
+        for _ in range(int(H / 15)):
+            x, y, q = rnd.uniform(-10, W + 10), rnd.uniform(EDGE + 10, H), rnd.uniform(0.7, 1.7)
+            for dx, dy, r in ((-15, 1, 7), (-6, -4, 9.5), (6, -3, 8.5), (15, 1, 6.5), (0, 2, 9)):
+                ld.ellipse([*c.P(x + (dx - r) * q, y + (dy - r * 0.62) * q), *c.P(x + (dx + r) * q, y + (dy + r * 0.62) * q)], fill=(255, 255, 255, 168))
+        c.img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(1.1 * c.k)))
+        c.d = ImageDraw.Draw(c.img)
+
     # 잔디·짚 획
-    dens = {"meadow": 1.0, "sprout": 0.8, "field": 1.9, "woods": 0.85, "forest": 0.8, "honey": 0.95, "starry": 0.8}[zone]
+    dens = {"meadow": 1.0, "sprout": 0.8, "field": 1.9, "woods": 0.85, "forest": 0.8, "honey": 0.95, "starry": 0.8, "lake": 0, "maple": 0.8, "snow": 0.3, "cherry": 0.7, "cloud": 0, "rainbow": 0.9}[zone]
     for _ in range(int(H * dens)):
         x, y = rnd.uniform(0, W), rnd.uniform(0, H)
         s = rnd.uniform(2.8, 5.0) * (1.25 if zone == "field" else 1)
@@ -155,7 +224,7 @@ def ground(zone: str) -> Image.Image:
         if zone == "field":
             c.line([(x + 0.3, y - s * 1.4), (x, y)], col, 0.65)
     # 구역 무늬
-    for _ in range(int(H * {"meadow": 0.13, "sprout": 0.10, "field": 0.10, "woods": 0.20, "forest": 0.16, "honey": 0.11, "starry": 0.13}[zone])):
+    for _ in range(int(H * {"meadow": 0.13, "sprout": 0.10, "field": 0.10, "woods": 0.20, "forest": 0.16, "honey": 0.11, "starry": 0.13, "lake": 0.03, "maple": 0.24, "snow": 0.12, "cherry": 0.26, "cloud": 0.05, "rainbow": 0.15}[zone])):
         x, y = rnd.uniform(0, W), rnd.uniform(EDGE + 8, H)
         k = rnd.random()
         if zone == "meadow":
@@ -183,6 +252,29 @@ def ground(zone: str) -> Image.Image:
                     a = math.radians(30 + 60 * j)
                     ox, oy = (0, 0) if j == 0 else (s * 1.73 * math.cos(a), s * 1.73 * 0.62 * math.sin(a))
                     c.line(hexa(x + ox, y + oy, s, 0.62, close=True), mix(st, deep[2], at(y)), 0.9)
+        elif zone == "lake":
+            sparkle(c, x, y, rnd.uniform(2, 3.4), (244, 255, 250))
+        elif zone == "maple":
+            if k < 0.55:
+                mleaf(c, x, y, rnd.uniform(3.6, 5.6), rnd.uniform(0, 360), rnd.choice([(222, 88, 58), (238, 134, 54), (246, 184, 76), (196, 74, 60)]))
+            else:
+                leaf(c, x, y, rnd.uniform(2.6, 4), rnd.uniform(0, 360), rnd.choice([(228, 116, 66), (244, 174, 84), (188, 88, 58)]), (150, 78, 50))
+        elif zone == "snow":
+            if k < 0.35:
+                flake(c, x, y, rnd.uniform(2.6, 4.2), (176, 204, 238))
+            elif k < 0.6:
+                sparkle(c, x, y, rnd.uniform(1.8, 3), (255, 255, 255))
+            else:
+                c.ellipse(x, y, rnd.uniform(3, 7), rnd.uniform(1.2, 2.2), (255, 255, 255), None)
+        elif zone == "cherry":
+            if k < 0.22:
+                flower(c, x, y, rnd.uniform(2.8, 3.8), (255, 246, 248), (240, 150, 160))
+            else:
+                leaf(c, x, y, rnd.uniform(1.6, 2.6), rnd.uniform(0, 360), rnd.choice([(255, 246, 248), (250, 176, 196), (244, 160, 184)]))
+        elif zone == "cloud":
+            sparkle(c, x, y, rnd.uniform(2.2, 3.8), (255, 255, 236))
+        elif zone == "rainbow":
+            flower(c, x, y, rnd.uniform(2.8, 4.2), rnd.choice([(250, 142, 150), (252, 186, 108), (255, 232, 120), (138, 206, 246), (190, 160, 240), (255, 255, 250)]), (255, 250, 220) if k < 0.5 else (240, 176, 80))
         elif zone == "starry":
             if k < 0.45:
                 sparkle(c, x, y, rnd.uniform(2.0, 3.6), (236, 238, 255))
@@ -209,7 +301,23 @@ def ground(zone: str) -> Image.Image:
     m.poly([(0, H), *[(x, ey(x)) for x in range(0, W + 1, 2)], (W, H)], (255, 255, 255), None)
     x = -2.0
     tips = []
-    while x < W + 4:
+    if zone == "lake":  # 물가: 흰 물거품 두 줄
+        c.line([(x0, ey(x0) + 2.2) for x0 in range(-4, W + 5, 4)], (246, 255, 250), 4.4, smooth=True)
+        c.line([(x0, ey(x0 + 14) + 11) for x0 in range(-4, W + 5, 4)], (206, 240, 234), 1.8, smooth=True)
+    elif zone == "snow":  # 눈 더미
+        c.line([(x0, ey(x0) + 2.6) for x0 in range(-4, W + 5, 4)], (255, 255, 255), 5.0, smooth=True)
+        c.line([(x0, ey(x0) + 8.5 + 2 * math.sin(x0 / 11)) for x0 in range(-4, W + 5, 4)], (198, 216, 238), 1.4, smooth=True)
+    elif zone == "cloud":  # 뭉게구름 가장자리
+        puffs, x0 = [], -6.0
+        while x0 < W + 12:
+            puffs.append((x0, ey(x0) + rnd.uniform(1, 5), rnd.uniform(10, 17)))
+            x0 += rnd.uniform(11, 17)
+        for px, py, r in puffs:
+            m.ellipse(px, py, r, r * 0.8, (255, 255, 255), None)
+            c.ellipse(px, py + 2.5, r, r * 0.8, (206, 226, 246), None)
+        for px, py, r in puffs:
+            c.ellipse(px, py, r, r * 0.8, (255, 255, 255), None)
+    while x < W + 4 and zone not in ("lake", "snow", "cloud"):
         h0 = rnd.uniform(6, 13) * (1.35 if zone == "field" else 1)
         ln = rnd.uniform(-4, 4)
         w0 = rnd.uniform(1.8, 2.8)
@@ -222,12 +330,12 @@ def ground(zone: str) -> Image.Image:
         base = mix(mix(lo, hi, rnd.uniform(0.35, 1.0)), deep[1], at(0) * 0.9)
         c.poly(blade, base, None)
         c.line([(x + 0.3, y + 4), (x + ln * 0.9, y - h0 * 0.85)], mix(st, deep[2], at(0)), 0.6)
-    alpha = np.asarray(m.img.getchannel("A")).astype(float) / 255
+    alpha = np.asarray(m.img.getchannel("A")).astype(np.float32) / 255
     sh = ndimage.gaussian_filter(np.roll(alpha, -int(4 * c.k), 0), 4 * c.k) * 0.32
     sh[int((EDGE + 30) * c.k):] = 0
-    px = np.asarray(c.img).astype(float)
+    px = np.asarray(c.img).astype(np.float32)
     a = alpha + sh * (1 - alpha)
-    rgb = (px[..., :3] * alpha[..., None] + np.array([62, 72, 40]) * (sh * (1 - alpha))[..., None]) / np.maximum(a, 1e-4)[..., None]
+    rgb = (px[..., :3] * alpha[..., None] + np.array((74, 96, 132) if zone in ("lake", "snow", "cloud") else (62, 72, 40)) * (sh * (1 - alpha))[..., None]) / np.maximum(a, 1e-4)[..., None]
     c.img = Image.fromarray(np.dstack([rgb, a * 255]).clip(0, 255).astype(np.uint8))
     return c.result()
 
@@ -282,6 +390,12 @@ STONE = {  # 윗면 밝음·어두움, 옆면 밝음·어두움
     "forest": ((214, 226, 206), (164, 184, 164), (126, 146, 132), (80, 100, 92)),
     "honey": ((255, 238, 178), (246, 206, 112), (222, 158, 62), (168, 106, 40)),
     "starry": ((240, 240, 255), (196, 198, 234), (150, 150, 204), (96, 98, 158)),
+    "lake": ((232, 248, 240), (184, 218, 208), (134, 180, 178), (84, 130, 140)),
+    "maple": ((255, 232, 200), (232, 188, 142), (196, 134, 94), (140, 84, 60)),
+    "snow": ((255, 255, 255), (228, 238, 250), (160, 194, 228), (106, 146, 194)),
+    "cherry": ((255, 246, 244), (250, 216, 222), (228, 164, 182), (176, 112, 138)),
+    "cloud": ((255, 255, 255), (228, 240, 253), (206, 224, 246), (158, 186, 222)),
+    "rainbow": ((255, 253, 240), (244, 232, 240), (222, 200, 230), (160, 130, 180)),
 }
 
 
@@ -323,7 +437,13 @@ def stone(zone: str, state: str) -> Image.Image:
     elif zone == "field":  # 사암 지층 줄
         lay = np.sin((yy + 0.010 * (xx - 50) ** 2) * 1.25)
         side = side - (lay > 0.72)[..., None] * 20
+    if zone == "rainbow":  # 옆면이 무지갯빛 층
+        bands = np.array([(246, 138, 140), (250, 182, 112), (252, 226, 124), (150, 212, 140), (130, 190, 240), (180, 150, 230)], float)
+        q = (yy - 23.5 * np.sqrt(np.clip(1 - ((xx - 50) / 44) ** 2, 0, 1)) - 34) / 2.3
+        side = bands[np.clip(q, 0, 5).astype(int)] - f * 34 + (nz - 0.5) * 12
     put(c, side, body)
+    if zone == "cloud":  # 옆면을 감싼 뭉게구름
+        foliage(c, [(x, 47 + 11 * math.sqrt(max(0, 1 - ((x - 50) / 46) ** 2)), r) for x, r in ((9, 8), (91, 8), (21, 10), (79, 10), (35, 11), (65, 11), (50, 11.5))], (238, 246, 255), (255, 255, 255), (196, 216, 242), line=(118, 142, 184), lw=1.5, marks=False)
     # 윗면
     dist = ndimage.distance_transform_edt(top > 0.5) / k
     g = np.clip(((xx - 50) / 46 * 0.45 + (yy - 33) / 26 * 0.75) * 0.5 + 0.5, 0, 1)[..., None]
@@ -370,6 +490,24 @@ def stone(zone: str, state: str) -> Image.Image:
     if zone == "starry":  # 윗면에 박힌 별가루
         for x, y, q in ((20, 34, 3.2), (78, 28, 3.6), (70, 47, 2.6), (32, 47, 2.2)):
             sparkle(c, x, y, q, (255, 246, 196))
+    front = lambda x: 33 + 23 * math.sqrt(max(0, 1 - ((x - 50) / 42.5) ** 2))
+    if zone == "snow":  # 소복이 쌓인 눈과 고드름
+        for x, h in ((22, 8), (31, 12), (42, 7), (60, 10), (70, 13), (79, 7)):
+            c.poly([(x - 2.2, front(x) + 2), (x + 2.2, front(x) + 2), (x, front(x) + 3 + h)], (214, 236, 252), (120, 156, 204), 0.8)
+        lip = [(x, front(x) + 2.6 + 2.6 * abs(math.sin(x * 0.19 + 0.6))) for x in np.linspace(9, 91, 60)]
+        c.poly(lip + [(x, front(x) - 5) for x in np.linspace(88, 12, 30)], (255, 255, 255), None)
+        c.line(lip, (150, 180, 220), 1.0)
+        for x, y, q in ((24, 27, 3.4), (77, 26, 3.0), (72, 44, 2.6)):
+            flake(c, x, y, q, (178, 206, 240))
+    if zone == "cherry":  # 윗면에 내려앉은 꽃잎
+        for x, y, a in ((20, 30, 20), (27, 43, 120), (76, 25, 60), (81, 38, 150), (66, 48, 10), (38, 16, 80)):
+            leaf(c, x, y, 2.4, a, (246, 168, 190))
+    if zone == "maple":
+        for x, y, q, a, col in ((21, 29, 5.4, -30, (232, 104, 62)), (79, 41, 5.0, 40, (244, 160, 66)), (74, 22, 3.8, 100, (214, 82, 60))):
+            mleaf(c, x, y, q, a, col, (140, 64, 46))
+    if zone == "rainbow":
+        for x, y, q, col in ((21, 33, 2.8, (250, 170, 180)), (78, 30, 3.2, (160, 204, 248)), (71, 47, 2.6, (250, 206, 110)), (31, 47, 2.4, (180, 220, 150))):
+            sparkle(c, x, y, q, col)
     if zone == "honey":  # 모서리를 타고 흐르는 꿀
         for x0, x1, drops in ((16, 44, ((21, 9), (29, 15), (37, 7))), (66, 86, ((71, 11), (79, 6)))):
             up = lambda x: 33 + 25 * min(0.866, (1 - abs(x - 50) / 43) * 1.732) * 0.93
@@ -411,6 +549,20 @@ def stone(zone: str, state: str) -> Image.Image:
         tuft(10, 63, 10, -14); tuft(90, 63, 11, 12, 5)
     if zone == "starry":
         crystal(c, 11, 66, 17, -14, (168, 206, 246)); crystal(c, 17, 67, 11, 10, (196, 184, 246)); crystal(c, 90, 67, 14, 12, (196, 184, 246))
+    if zone == "lake":
+        for x, y, w in ((50, 70, 41), (50, 73.6, 33)):  # 돌 둘레 물결
+            c.arc(x, y - 9, w, 11, 25, 155, (226, 250, 244), 1.2)
+        lilypad(c, 13, 64, 9.5, 200); lilypad(c, 88, 66, 8, 330)
+    if zone == "maple":
+        for x, y, q, a, col in ((10, 63, 6, -20, (238, 134, 54)), (18, 67, 5, 60, (214, 82, 60)), (90, 65, 6, 25, (232, 104, 62))):
+            mleaf(c, x, y, q, a, col, (140, 64, 46))
+    if zone == "snow":
+        for x, y, q in ((9, 66, 8), (19, 69, 6), (91, 67, 8), (82, 70, 5)):
+            c.ellipse(x, y, q, q * 0.52, (255, 255, 255), (158, 186, 222), 1.0)
+    if zone == "cherry":
+        tuft(11, 63, 10, -14); tuft(89, 63, 10, 12)
+    if zone == "rainbow":
+        tuft(10, 63, 10, -14, 5); tuft(90, 63, 10, 12, 5)
     if state == "cleared":
         if zone == "meadow":
             for x, y, q in ((19, 60, 5.6), (80, 63, 4.8), (12, 54, 4.2)):
@@ -423,6 +575,20 @@ def stone(zone: str, state: str) -> Image.Image:
             shroom(c, 86, 64, 13); shroom(c, 78, 66, 8.5); clover(c, 15, 60, 6, 15, False, 1.0)
         elif zone == "honey":
             bloom(c, 17, 62, 6.2, (255, 216, 84), (134, 78, 40)); bloom(c, 25, 66, 4.6, (255, 248, 224), (232, 160, 60)); bee(c, 84, 58, 7.5)
+        elif zone == "lake":
+            lotus(c, 16, 62, 9); lotus(c, 86, 64, 7)
+        elif zone == "maple":
+            acorn(c, 80, 64, 8, 14); acorn(c, 27, 67, 6.5, -20)
+        elif zone == "snow":
+            holly(c, 17, 62, 7.5); holly(c, 84, 65, 6)
+        elif zone == "cherry":
+            for x, y, q in ((17, 60, 6.4), (26, 65, 4.8), (83, 63, 5.8)):
+                bloom(c, x, y, q, (255, 206, 218), (240, 130, 150))
+        elif zone == "cloud":
+            starbloom(c, 18, 58, 6.4); starbloom(c, 82, 60, 5.4); sparkle(c, 27, 66, 3, (255, 240, 170))
+        elif zone == "rainbow":
+            for x, y, q, col in ((14, 60, 5.6, (250, 142, 150)), (23, 65, 4.8, (255, 226, 112)), (78, 65, 4.8, (138, 206, 246)), (87, 60, 5.6, (190, 160, 240))):
+                bloom(c, x, y, q, col, (255, 250, 220))
         elif zone == "starry":
             starbloom(c, 24, 63, 6.6); starbloom(c, 80, 64, 5.4); sparkle(c, 15, 45, 3.2, (255, 250, 206))
         else:
@@ -493,6 +659,38 @@ def shroom(c, x, y, s, cap=(224, 122, 84), dot=(255, 236, 206)):
     c.dot(x + s * 0.15, y - s * 0.62, s * 0.065, dot)
 
 
+def lotus(c, x, y, s, col=(252, 184, 204)):
+    """연꽃. s는 반너비."""
+    lw = max(0.7, s * 0.1)
+    for ang, q, cc in ((-72, 0.95, mix(col, (226, 120, 160), 0.3)), (72, 0.95, mix(col, (226, 120, 160), 0.3)), (-40, 1.05, col), (40, 1.05, col), (0, 1.12, mix(col, (255, 255, 255), 0.35))):
+        t = math.radians(ang)
+        tx, ty = x + math.sin(t) * s * q, y - math.cos(t) * s * q * 0.95
+        nx, ny = math.cos(t) * s * 0.3, math.sin(t) * s * 0.3
+        mx, my = x + (tx - x) * 0.5, y + (ty - y) * 0.5
+        c.blob([(x, y), (mx - nx, my - ny), (tx, ty), (mx + nx, my + ny)], cc, (170, 84, 118), lw, n=8)
+    c.dot(x, y - s * 0.16, s * 0.17, (255, 224, 120))
+
+
+def acorn(c, x, y, s, ang=0):
+    """도토리. s는 높이의 반."""
+    t = math.radians(ang)
+    f = lambda u, v: (x + u * s * math.cos(t) - v * s * math.sin(t), y + u * s * math.sin(t) + v * s * math.cos(t))
+    lw = max(0.7, s * 0.12)
+    c.blob([f(-0.56, -0.2), f(-0.5, 0.45), f(0, 1.0), f(0.5, 0.45), f(0.56, -0.2)], (222, 150, 84), OL, lw, n=8)
+    c.line([f(-0.28, 0.0), f(-0.24, 0.42)], (252, 206, 142), lw)
+    c.blob([f(-0.7, -0.12), f(-0.6, -0.55), f(0, -0.82), f(0.6, -0.55), f(0.7, -0.12), f(0, -0.02)], (156, 104, 66), OL, lw, n=8)
+    c.line([f(0, -0.8), f(0.08, -1.1)], OL, lw * 1.5)
+
+
+def holly(c, x, y, s):
+    """호랑가시 잎과 빨간 열매."""
+    for sg in (-1, 1):
+        c.blob([(x, y), (x + sg * s * 0.4, y - s * 0.62), (x + sg * s * 1.05, y - s * 0.55), (x + sg * s * 0.75, y - s * 0.02)], (92, 160, 98) if sg < 0 else (112, 180, 108), (46, 92, 64), max(0.7, s * 0.12), n=6)
+        c.line([(x + sg * s * 0.1, y - s * 0.1), (x + sg * s * 0.8, y - s * 0.42)], (176, 220, 150), max(0.5, s * 0.08))
+    for dx, dy in ((-0.2, -0.1), (0.22, -0.08), (0.0, -0.4)):
+        c.dot(x + dx * s, y + dy * s, s * 0.26, OL); c.dot(x + dx * s, y + dy * s, s * 0.19, (230, 84, 78)); c.dot(x + dx * s - s * 0.06, y + dy * s - s * 0.07, s * 0.06, (255, 214, 206))
+
+
 def bee(c, x, y, s, flip=1):
     """통통한 꿀벌. s는 몸 반너비."""
     lw = max(0.7, s * 0.13)
@@ -548,13 +746,19 @@ def pebble(zone: str) -> Image.Image:
         c.poly(hexa(13, 7.6, 3.6, 0.62), (242, 184, 76), (208, 146, 56), 0.6)
     if zone == "starry":
         sparkle(c, 15, 7.6, 2.4, (255, 244, 188))
+    if zone == "maple":
+        mleaf(c, 14, 7.6, 3.2, 20, (232, 104, 62))
+    if zone == "cherry":
+        leaf(c, 14, 7.6, 2.0, 30, (246, 168, 190))
+    if zone == "rainbow":
+        sparkle(c, 14, 7.6, 2.6, (250, 180, 190))
     return c.result()
 
 
 # ---------------------------------------------------------------- 소품
 
 
-def foliage(c: Canvas, balls, col, light, dark, line=(62, 92, 50), lw=1.6, seed=1):
+def foliage(c: Canvas, balls, col, light, dark, line=(62, 92, 50), lw=1.6, seed=1, marks=True):
     """둥근 잎 뭉치: 뭉치 전체에 한 겹 외곽선, 왼쪽 위가 밝고 아래가 어둡다."""
     for x, y, r in balls:
         c.dot(x, y, r + lw, line)
@@ -574,7 +778,7 @@ def foliage(c: Canvas, balls, col, light, dark, line=(62, 92, 50), lw=1.6, seed=
     c.img.alpha_composite(out)
     c.d = ImageDraw.Draw(c.img)
     rnd = random.Random(seed)
-    for x, y, r in balls:  # 잎 결
+    for x, y, r in balls if marks else ():  # 잎 결
         for _ in range(max(2, int(r / 4))):
             a, q = rnd.uniform(-2.6, 0.8), rnd.uniform(0.35, 0.8)
             px, py, s = x + r * q * math.cos(a), y + r * q * math.sin(a), max(1.4, r * 0.13)
@@ -948,27 +1152,328 @@ def p_nightpine():
     return c.result()
 
 
+def p_lotus():
+    c = Canvas(78, 44, 5, 3)
+    for r in (36, 28):
+        c.arc(39, 30, r, r * 0.34, 10, 170, (220, 248, 242), 1.1)
+    lilypad(c, 22, 30, 17, 210); lilypad(c, 56, 33, 16, 330, (126, 196, 122)); lilypad(c, 40, 23, 11, 90, (102, 172, 110))
+    lotus(c, 26, 29, 15); lotus(c, 57, 32, 10.5, (255, 226, 214))
+    return c.result()
+
+
+def p_cattail():
+    """물가의 부들."""
+    c = Canvas(54, 86, 5, 3)
+    c.arc(27, 78, 24, 5, 0, 180, (220, 248, 242), 1.2); c.arc(27, 79, 17, 3.4, 0, 180, (220, 248, 242), 1.0)
+    for x0, x1, h, w in ((20, 6, 44, 3.2), (34, 49, 48, 3.2), (24, 14, 60, 3.0), (31, 42, 64, 3.0), (27, 29, 50, 3.2)):
+        c.poly(catmull([(x0 - w * 0.6, 79), ((x0 + x1) / 2 - w, 79 - h * 0.55), (x1, 79 - h), ((x0 + x1) / 2 + w * 0.5, 79 - h * 0.5), (x0 + w * 0.6, 79)], n=6), (124, 178, 102), (62, 112, 74), 1.0)
+    for x0, x1, y in ((22, 17, 14), (28, 29, 6), (33, 40, 18)):
+        c.line(catmull([(x0, 79), ((x0 + x1) / 2, 50), (x1, y)], closed=False), (84, 128, 74), 2.0)
+        c.line([(x1, y), (x1, y - 5)], (150, 114, 72), 1.3)
+        c.poly(rrect_pts(x1 - 3.4, y, x1 + 3.4, y + 19, 3.3), (164, 104, 66), OL, 1.4)
+        c.line([(x1 - 1.3, y + 4), (x1 - 1.3, y + 14)], (208, 152, 104), 1.2)
+    return c.result()
+
+
+def p_rowboat():
+    c = Canvas(92, 50, 5, 3)
+    c.arc(46, 38, 42, 8, 5, 175, (220, 248, 242), 1.3); c.arc(46, 40, 34, 6, 10, 170, (220, 248, 242), 1.1)
+    c.blob([(5, 17), (20, 21), (46, 23), (72, 21), (87, 17), (79, 34), (62, 42), (30, 42), (13, 34)], (206, 146, 92), OL, 1.7, n=10)
+    c.blob([(12, 19), (28, 22), (46, 23.4), (64, 22), (80, 19), (68, 27), (46, 29), (24, 27)], (134, 88, 58), OL, 1.3, n=8)
+    c.line(catmull([(12, 28), (30, 34), (46, 35.4), (62, 34), (80, 28)], closed=False), (164, 108, 68), 1.4)
+    c.line(catmull([(9, 21), (28, 26), (46, 31), (64, 26), (83, 21)], closed=False), (236, 186, 130), 1.6)
+    c.poly(rrect_pts(38, 20, 55, 26, 2), (232, 186, 130), OL, 1.3)
+    c.line([(56, 24), (84, 5)], OL, 4.2); c.line([(56, 24), (84, 5)], (232, 192, 140), 2.2)
+    c.blob([(80, 9), (84, 1), (91, 2), (88, 9), (84, 12)], (232, 192, 140), OL, 1.3, n=6)
+    clover(c, 24, 34, 4.6, 10, False, 0.8)
+    return c.result()
+
+
+RD = ((232, 118, 66), (252, 178, 92), (190, 80, 58))
+
+
+def p_maple():
+    c = Canvas(104, 124, 5, 3)
+    shadow(c, 52, 116, 34, 6)
+    trunk(c, 52, 72, 116, 7, 9, (150, 102, 74), (112, 74, 56))
+    foliage(c, [(27, 63, 20), (77, 63, 20), (52, 70, 21), (32, 38, 21), (72, 38, 21), (52, 24, 21), (52, 47, 23)], *RD, line=(126, 58, 46), seed=5, marks=False)
+    for x, y, q, a in ((30, 34, 6, -20), (68, 30, 6.4, 30), (50, 50, 6.6, 0), (26, 62, 5.6, 40), (76, 60, 6, -30), (52, 20, 5.4, 15), (54, 74, 5.4, 70)):
+        mleaf(c, x, y, q, a, (255, 204, 104), (188, 92, 52))
+    for x, y, q, a, col in ((26, 116, 5, 30, (232, 104, 62)), (76, 114, 5.4, -40, (246, 176, 72)), (88, 100, 4.6, 80, (232, 104, 62))):
+        mleaf(c, x, y, q, a, col, (140, 64, 46))
+    return c.result()
+
+
+def p_pumpkin():
+    c = Canvas(76, 54, 5, 3)
+    shadow(c, 38, 48, 32, 5)
+    for cx, cy, q in ((55, 35, 0.68), (28, 30, 1.0)):
+        for dx, w in ((-15, 9), (15, 9), (-8, 10), (8, 10), (0, 9)):
+            c.ellipse(cx + dx * q, cy, w * q, 17 * q, (244, 152, 66) if dx else (252, 176, 86), (156, 78, 38), 1.5)
+        c.ellipse(cx - 9 * q, cy - 6 * q, 2.0 * q, 6 * q, (255, 214, 142), None, angle=12)
+        c.poly(catmull([(cx - 3 * q, cy - 15 * q), (cx - 2 * q, cy - 22 * q), (cx + 5 * q, cy - 25 * q), (cx + 6 * q, cy - 22 * q), (cx + 3 * q, cy - 20 * q), (cx + 4 * q, cy - 15 * q)], n=6), (124, 156, 84), (66, 96, 52), 1.3)
+    c.line(catmull([(31, 11), (40, 8), (44, 14), (50, 13)], closed=False), (98, 138, 72), 1.4)
+    leaf(c, 46, 9, 5, -20, (142, 184, 96), (96, 138, 70))
+    mleaf(c, 8, 47, 5, -30, (232, 104, 62), (140, 64, 46)); mleaf(c, 70, 48, 4.4, 40, (246, 184, 76), (164, 96, 46))
+    return c.result()
+
+
+def p_acorns():
+    c = Canvas(66, 44, 5, 3)
+    shadow(c, 33, 39, 27, 4)
+    for x, y, q, a, col in ((12, 34, 8, -40, (232, 104, 62)), (54, 34, 8, 40, (246, 176, 72)), (33, 37, 7, 180, (214, 82, 60))):
+        mleaf(c, x, y, q, a, col, (140, 64, 46))
+    acorn(c, 21, 27, 10, -24); acorn(c, 46, 28, 10, 26); acorn(c, 33, 22, 12.5, 4)
+    return c.result()
+
+
+def p_snowpine():
+    c = Canvas(80, 124, 5, 3)
+    s_ = Image.new("RGBA", c.img.size, (110, 140, 190, 0))
+    ImageDraw.Draw(s_).ellipse([*c.P(12, 111), *c.P(68, 121)], fill=(110, 140, 190, 80))
+    c.img.alpha_composite(s_.filter(ImageFilter.GaussianBlur(2 * c.k))); c.d = ImageDraw.Draw(c.img)
+    trunk(c, 40, 94, 116, 5.5, 7)
+    for y0, y1, w in ((60, 102, 34), (34, 74, 27), (9, 48, 20)):
+        base = [(40 + w - 2 * w * i / 5, y1 + (4 if i % 2 else -2) - 3 * abs(i / 5 - 0.5) * 2) for i in range(6)]
+        c.poly(catmull([(40, y0), (40 + w * 0.45, y0 + (y1 - y0) * 0.55), *base, (40 - w * 0.45, y0 + (y1 - y0) * 0.55)], n=8), (104, 158, 142), (50, 88, 92), 1.7)
+        # 가지마다 얹힌 눈
+        cap = [(40, y0 - 1), (40 + w * 0.42, y0 + (y1 - y0) * 0.5), (40 + w * 0.86, y1 - 7), (40 + w * 0.6, y1 - 6), (40 + w * 0.42, y1 - 12), (40 + w * 0.12, y1 - 8), (40 - w * 0.12, y1 - 14), (40 - w * 0.42, y1 - 7), (40 - w * 0.62, y1 - 11), (40 - w * 0.88, y1 - 6), (40 - w * 0.42, y0 + (y1 - y0) * 0.5)]
+        c.poly(catmull(cap, n=6), (252, 254, 255), (142, 172, 206), 1.2)
+        c.line(catmull([(40 + w * 0.2, y0 + (y1 - y0) * 0.45), (40 + w * 0.42, y1 - 15)], closed=False), (212, 226, 244), 2.4)
+    c.ellipse(40, 117, 17, 4.4, (255, 255, 255), (170, 194, 226), 1.1)
+    return c.result()
+
+
+def p_snowman():
+    """마멋 귀를 단 눈사람."""
+    c = Canvas(66, 82, 5, 3)
+    shadow(c, 33, 76, 25, 4, 50)
+    SL = (134, 160, 196)
+    c.line([(16, 48), (5, 36)], OL, 2.0); c.line([(9, 40), (4, 42)], OL, 1.5); c.line([(50, 48), (61, 37)], OL, 2.0); c.line([(57, 41), (62, 43)], OL, 1.5)
+    c.ellipse(33, 57, 21, 20, (250, 253, 255), SL, 1.7)
+    c.ellipse(43, 62, 9, 12, (224, 235, 248), None, angle=20)
+    for x in (20, 46):
+        c.ellipse(x, 15, 4.6, 4.6, (250, 253, 255), SL, 1.5); c.ellipse(x, 15.6, 2.2, 2.2, (250, 196, 196), None)
+    c.ellipse(33, 26, 16, 14.6, (252, 254, 255), SL, 1.7)
+    c.ellipse(41, 30, 6, 7, (230, 239, 250), None, angle=20)
+    c.poly(rrect_pts(18, 36, 48, 43, 3.4), (226, 96, 88), OL, 1.4)
+    c.poly([(39, 42), (47, 42), (49, 57), (41, 57)], (226, 96, 88), OL, 1.3)
+    c.line([(41, 53), (48.4, 53)], (255, 226, 200), 1.6); c.line([(22, 38.4), (36, 38.4)], (248, 150, 138), 1.2)
+    for x in (27, 39):
+        c.dot(x, 24, 1.9, (62, 48, 46)); c.dot(x - 0.6, 23.3, 0.6, (255, 255, 255))
+    for x in (22.6, 43.4):
+        c.ellipse(x, 29, 2.6, 1.6, (252, 190, 190), None)
+    c.ellipse(33, 27.6, 2.2, 1.6, (112, 76, 62), None)
+    c.line(catmull([(30, 30.4), (31.6, 31.8), (33, 30.4), (34.4, 31.8), (36, 30.4)], closed=False), (112, 76, 62), 1.0)
+    for y in (52, 60):
+        c.dot(30, y, 1.7, (112, 84, 72))
+    c.ellipse(14, 77, 9, 3, (255, 255, 255), (170, 194, 226), 1.0); c.ellipse(52, 77.6, 10, 3, (255, 255, 255), (170, 194, 226), 1.0)
+    return c.result()
+
+
+def p_snowbush():
+    c = Canvas(66, 46, 5, 3)
+    shadow(c, 33, 41, 28, 4, 50)
+    foliage(c, [(14, 30, 11), (52, 30, 11), (33, 32, 11), (24, 20, 12), (42, 20, 12)], (104, 160, 126), (150, 196, 146), (74, 126, 112), line=(50, 88, 82), lw=1.4, seed=4)
+    c.poly(catmull([(8, 23), (13, 13), (24, 7), (33, 9), (43, 7), (54, 13), (59, 23), (52, 21), (47, 25), (40, 19), (33, 23), (26, 19), (19, 25), (14, 21)], n=6), (253, 255, 255), (142, 172, 206), 1.2)
+    for x, y in ((18, 31), (30, 29), (44, 31), (52, 29), (37, 37), (24, 38)):
+        c.dot(x, y, 2.5, OL); c.dot(x, y, 1.9, (230, 84, 78)); c.dot(x - 0.6, y - 0.7, 0.6, (255, 214, 200))
+    c.ellipse(12, 41.6, 8, 2.4, (255, 255, 255), (170, 194, 226), 0.9); c.ellipse(53, 41.6, 9, 2.6, (255, 255, 255), (170, 194, 226), 0.9)
+    return c.result()
+
+
+PK = ((250, 184, 202), (255, 224, 230), (228, 142, 172))
+
+
+def p_cherry():
+    c = Canvas(112, 124, 5, 3)
+    shadow(c, 56, 116, 34, 6)
+    trunk(c, 56, 70, 116, 7.5, 9.5, (150, 108, 92), (112, 78, 72))
+    c.line(catmull([(54, 82), (42, 72), (34, 66)], closed=False), OL, 6); c.line(catmull([(54, 82), (42, 72), (34, 66)], closed=False), (150, 108, 92), 3.4)
+    foliage(c, [(24, 58, 19), (88, 58, 19), (44, 66, 18), (70, 66, 18), (30, 34, 20), (82, 34, 20), (56, 24, 22), (56, 46, 24)], *PK, line=(168, 92, 116), seed=6, marks=False)
+    rnd = random.Random(4)
+    for x, y in ((28, 28), (44, 18), (66, 16), (84, 30), (20, 54), (40, 42), (60, 36), (76, 50), (94, 56), (50, 62), (34, 66), (70, 68), (58, 54)):
+        bloom(c, x, y, rnd.uniform(3.6, 4.8), (255, 246, 248), (238, 122, 146))
+    for x, y, a in ((18, 92, 30), (92, 88, 120), (30, 110, 70), (84, 112, 10), (100, 104, 60)):
+        leaf(c, x, y, 2.6, a, (250, 176, 196))
+    return c.result()
+
+
+def p_tulip():
+    c = Canvas(62, 56, 5, 3)
+    shadow(c, 31, 52, 22, 3)
+    for x0, x, y, r, col in ((24, 13, 17, 7.4, (255, 222, 120)), (38, 49, 18, 7.4, (190, 150, 226)), (31, 31, 11, 8.8, (240, 112, 134))):
+        c.line(catmull([(x0, 53), ((x0 + x) / 2, 36), (x, y + r)], closed=False), (72, 120, 62), 3.0)
+        c.line(catmull([(x0, 53), ((x0 + x) / 2, 36), (x, y + r)], closed=False), (136, 186, 96), 1.6)
+        c.poly(catmull([(x - r, y - r * 0.7), (x - r * 0.45, y - r * 0.3), (x, y - r * 1.05), (x + r * 0.45, y - r * 0.3), (x + r, y - r * 0.7), (x + r * 0.86, y + r * 0.55), (x, y + r), (x - r * 0.86, y + r * 0.55)], n=5), col, OL, 1.4)
+        c.line(catmull([(x - r * 0.55, y - r * 0.1), (x - r * 0.5, y + r * 0.35), (x - r * 0.2, y + r * 0.62)], closed=False), mix(col, (255, 255, 255), 0.6), 1.5)
+    for x, tx, h in ((23, 9, 20), (39, 54, 21), (29, 21, 25), (34, 42, 24)):
+        c.blob([(x - 2.4, 54), ((x + tx) / 2 - 3, 54 - h * 0.6), (tx, 54 - h), ((x + tx) / 2 + 3, 54 - h * 0.42), (x + 2.4, 54)], (134, 188, 100), (66, 114, 60), 1.2, n=6)
+    return c.result()
+
+
+def p_picnic():
+    """체크 돗자리 위 소풍 바구니와 쌀과자."""
+    c = Canvas(88, 56, 5, 3)
+    q = [(20, 34), (70, 34), (86, 52), (4, 52)]
+    c.poly(q, (255, 250, 244), OL, 1.5)
+    f = lambda u, v: (20 + 50 * u + (v * (4 - 20) * (1 - u)) + v * 16 * u, 34 + 18 * v)
+    for i in range(6):
+        for k in range(3):
+            if (i + k) % 2 == 0:
+                c.poly([f(i / 6, k / 3), f((i + 1) / 6, k / 3), f((i + 1) / 6, (k + 1) / 3), f(i / 6, (k + 1) / 3)], (248, 160, 172), None)
+    c.poly(q, None, OL, 1.5)
+    c.arc(42, 22, 19, 19, 180, 360, OL, 4.4); c.arc(42, 22, 19, 19, 180, 360, (212, 162, 106), 2.2)
+    c.poly([(20, 22), (64, 22), (60, 44), (24, 44)], (226, 176, 116), OL, 1.6)
+    for y in (28, 33.5, 39):
+        c.line([(22.6, y), (61.6, y)], (184, 130, 80), 1.0)
+    for x in range(27, 61, 6):
+        for k, y in enumerate((23, 28.5, 34, 39.4)):
+            if (x // 6 + k) % 2:
+                c.line([(x, y), (x, y + 4)], (184, 130, 80), 1.4)
+    c.poly(rrect_pts(17, 17.5, 67, 24, 2.6), (240, 196, 138), OL, 1.5)
+    c.blob([(44, 18), (60, 17), (63, 32), (54, 28), (46, 31)], (255, 246, 240), OL, 1.2, n=6)
+    c.dot(52, 23, 1.6, (248, 160, 172)); c.dot(58, 25, 1.4, (248, 160, 172))
+    for x, y in ((72, 45), (78, 47)):
+        c.ellipse(x, y, 5.4, 3.4, (252, 228, 176), OL, 1.2); c.ellipse(x - 1, y - 0.8, 2.4, 1.2, (255, 246, 216), None)
+    return c.result()
+
+
+CL = ((240, 247, 255), (255, 255, 255), (202, 220, 244))
+
+
+def p_cloud():
+    """방긋 웃는 뭉게구름."""
+    c = Canvas(96, 58, 5, 3)
+    shadow(c, 48, 53, 34, 3, 40)
+    foliage(c, [(16, 38, 12), (80, 38, 12), (33, 40, 12), (63, 40, 12), (30, 25, 15), (66, 26, 14), (48, 20, 17), (48, 38, 14)], *CL, line=(118, 146, 190), lw=1.6, marks=False)
+    for x in (40, 56):
+        c.dot(x, 30, 1.9, (92, 84, 110)); c.dot(x - 0.6, 29.3, 0.6, (255, 255, 255))
+    for x in (34.6, 61.4):
+        c.ellipse(x, 34.4, 3.2, 1.9, (252, 196, 204), None)
+    c.line(catmull([(45, 33.4), (48, 35.6), (51, 33.4)], closed=False), (92, 84, 110), 1.3)
+    return c.result()
+
+
+def p_balloon():
+    """열기구."""
+    c = Canvas(74, 112, 5, 3)
+    cols = ((250, 150, 146), (255, 222, 130), (150, 206, 242), (255, 222, 130), (250, 150, 146))
+    out = [(37, 4), (57, 9), (69, 25), (68, 44), (57, 60), (45, 74), (29, 74), (17, 60), (6, 44), (5, 25), (17, 9)]
+    sh = catmull(out, n=8)
+    m = Image.new("L", c.img.size, 0)
+    ImageDraw.Draw(m).polygon([c.P(x, y) for x, y in sh], fill=255)
+    lay = Image.new("RGBA", c.img.size, (*cols[0], 255))
+    ld = ImageDraw.Draw(lay)
+    for (w, col) in ((22.5, cols[1]), (9, cols[2])):
+        pts = [(37 + w * math.sin(math.pi * min(1, t * 0.86 + 0.02)) ** 0.7 * sg, 4 + 70 * t) for sg in (1, -1) for t in (np.linspace(0, 1, 24) if sg > 0 else np.linspace(1, 0, 24))]
+        ld.polygon([c.P(x, y) for x, y in pts], fill=col)
+    dk = Image.new("RGBA", c.img.size, (90, 60, 110, 0))
+    ImageDraw.Draw(dk).ellipse([*c.P(38, 14), *c.P(98, 96)], fill=(90, 60, 110, 46))
+    lay.alpha_composite(dk.filter(ImageFilter.GaussianBlur(5 * c.k)))
+    o = Image.new("RGBA", c.img.size, (0, 0, 0, 0)); o.paste(lay, (0, 0), m)
+    c.img.alpha_composite(o); c.d = ImageDraw.Draw(c.img)
+    c.line(sh + sh[:1], OL, 1.7)
+    c.line(catmull([(13, 34), (13, 24), (19, 15)], closed=False), (255, 255, 250), 2.6)
+    for x0, x1 in ((29, 30), (45, 44)):
+        c.line([(x0, 74), (x1, 90)], OL, 1.3)
+    c.line([(37, 74), (37, 90)], OL, 1.0)
+    c.poly(rrect_pts(29, 73, 45, 77, 1.6), (240, 190, 120), OL, 1.3)
+    c.poly([(26, 90), (48, 90), (45.6, 107), (28.4, 107)], (222, 168, 108), OL, 1.6)
+    for y in (95, 100):
+        c.line([(27.4, y), (46.6, y)], (176, 122, 76), 1.0)
+    c.poly(rrect_pts(24.6, 87.6, 49.4, 92, 2), (240, 196, 138), OL, 1.4)
+    return c.result()
+
+
+def p_pinwheel():
+    c = Canvas(54, 80, 5, 3)
+    shadow(c, 27, 75, 12, 2.6, 50)
+    c.line([(27, 26), (27, 75)], OL, 4.0); c.line([(27, 26), (27, 74.4)], (252, 244, 228), 2.0)
+    for i, col in enumerate(((250, 150, 146), (255, 218, 120), (150, 206, 242), (176, 218, 140))):
+        a = math.radians(i * 90 - 20)
+        f = lambda u, v: (27 + u * math.cos(a) - v * math.sin(a), 26 + u * math.sin(a) + v * math.cos(a))
+        c.poly([f(0, 0), f(21, -4), f(18, 13), f(9, 11)], mix(col, (90, 60, 90), 0.2), OL, 1.4)
+        c.poly([f(0, 0), f(21, -4), f(10.5, 8)], col, OL, 1.3)
+        c.line([f(5, 0), f(15, -1.6)], mix(col, (255, 255, 255), 0.6), 1.5)
+    c.dot(27, 26, 3.6, OL); c.dot(27, 26, 2.6, (255, 246, 216))
+    foliage(c, [(17, 74, 4), (37, 74, 4), (27, 73.4, 5)], *CL, line=(118, 146, 190), lw=1.2, marks=False)
+    return c.result()
+
+
+RB = ((246, 130, 134), (252, 180, 108), (255, 230, 124), (150, 214, 142), (128, 192, 244), (182, 152, 234))
+
+
+def p_rainbow():
+    """양 끝이 구름에 닿은 무지개."""
+    c = Canvas(128, 74, 5, 3)
+    c.d.pieslice([*c.P(12, 8), *c.P(116, 112)], 180, 360, fill=(126, 92, 120))
+    for i, col in enumerate(RB):
+        r = 50.6 - i * 5
+        c.d.pieslice([*c.P(64 - r, 60 - r), *c.P(64 + r, 60 + r)], 180, 360, fill=col)
+    lay = np.asarray(c.img).copy()
+    H2, W2 = lay.shape[:2]
+    yy, xx = np.mgrid[0:H2, 0:W2] / c.k
+    d = np.hypot(xx - 64, yy - 60)
+    lay[(d < 19.6)] = 0
+    lay[(yy > 60)] = 0
+    c.img = Image.fromarray(lay); c.d = ImageDraw.Draw(c.img)
+    c.arc(64, 60, 20, 20, 180, 360, (126, 92, 120), 1.5)
+    c.arc(64, 60, 48, 48, 200, 245, (255, 226, 224), 1.8)
+    for x in (27, 101):
+        foliage(c, [(x - 13, 62, 7.4), (x + 13, 62, 7.4), (x - 5, 56, 9.4), (x + 7, 57, 8.4), (x, 64, 8)], *CL, line=(118, 146, 190), lw=1.5, marks=False)
+    return c.result()
+
+
+def p_gemflower():
+    """일곱 빛깔 꽃다발."""
+    c = Canvas(66, 58, 5, 3)
+    shadow(c, 33, 53, 22, 3)
+    fl = ((10, 24, 6.6, RB[0]), (56, 24, 6.6, RB[5]), (20, 13, 7.2, RB[1]), (46, 13, 7.2, RB[4]), (33, 9, 7.8, RB[2]), (33, 27, 7.0, (255, 252, 246)))
+    for x, y, r, _ in fl:
+        c.line(catmull([(33 + (x - 33) * 0.2, 54), (33 + (x - 33) * 0.7, 40), (x, y)], closed=False), (92, 146, 78), 1.7)
+    for x, s_, l in ((23, 14, -18), (43, 14, 18), (33, 13, 0)):
+        grass_tuft(c, x, 55, s_, l, 1.0, n=5)
+    for x, y, r, col in fl:
+        bloom(c, x, y, r, col, (255, 246, 206) if col != fl[5][3] else (250, 190, 90))
+    return c.result()
+
+
+def p_lollitree(col=0):
+    """솜사탕처럼 동그란 파스텔 나무 두 그루."""
+    c = Canvas(96, 116, 5, 3)
+    shadow(c, 46, 109, 34, 5)
+    for x, y0, r, pal, ln in ((66, 52, 19, ((178, 208, 250), (222, 238, 255), (140, 170, 228)), (92, 112, 170)), (34, 34, 26, ((252, 190, 206), (255, 228, 232), (230, 146, 176)), (158, 88, 118))):
+        trunk(c, x, y0 + r - 4, 109, 4.6, 6, (186, 138, 104), (142, 100, 78))
+        foliage(c, [(x, y0, r), (x - r * 0.5, y0 + r * 0.42, r * 0.66), (x + r * 0.5, y0 + r * 0.42, r * 0.66)], *pal, line=ln, lw=1.7, marks=False)
+        for i in range(7):
+            a, q = i * 2.4 + 0.4, r * (0.3 + 0.09 * i)
+            c.dot(x + q * math.cos(a), y0 + q * 0.9 * math.sin(a) + r * 0.12, r * 0.075, (255, 252, 240))
+    grass_tuft(c, 22, 111, 9, -10, 0.9, n=5); grass_tuft(c, 77, 111, 9, 12, 0.9, n=5)
+    return c.result()
+
+
 def sky() -> Image.Image:
-    """별빛 언덕 너머의 밤하늘. 아래쪽은 언덕에 가려진다."""
+    """무지개 정원 너머의 아침 하늘. 아래쪽은 언덕에 가려진다."""
     W, H = 440, SKY_H
     c = Canvas(W, H, 3, 2)
     t = np.linspace(0, 1, c.img.height)[:, None, None]
-    top, bot = np.array([48, 56, 112.0]), np.array([138, 126, 184.0])
-    arr = np.broadcast_to(top + (bot - top) * t ** 1.2, (c.img.height, c.img.width, 3))
+    top, bot = np.array([132, 194, 242.0]), np.array([255, 242, 220.0])
+    arr = np.broadcast_to(top + (bot - top) * t ** 1.1, (c.img.height, c.img.width, 3))
     c.img.paste(Image.fromarray(arr.astype(np.uint8)))
     c.d = ImageDraw.Draw(c.img)
-    rnd = random.Random(12)
-    for _ in range(90):
-        c.dot(rnd.uniform(0, W), rnd.uniform(0, H), rnd.uniform(0.4, 1.0), rnd.choice([(255, 250, 214), (214, 222, 255), (255, 255, 255)]))
-    for x, y, r in ((74, 26, 4.6), (150, 58, 3.6), (206, 18, 4.2), (262, 50, 3.4), (384, 66, 4.4), (112, 84, 3)):
-        glow(c, x, y, r, r, (220, 226, 255), 120, 2)
-        sparkle(c, x, y, r, (255, 252, 226))
-    glow(c, 322, 44, 40, 40, (255, 242, 190), 120, 9)
-    c.dot(322, 44, 25.5, (222, 196, 142)); c.dot(322, 44, 24, (255, 240, 190))
-    for x, y, r in ((312, 36, 4.4), (331, 54, 5.4), (330, 32, 2.6), (315, 56, 2.8)):
-        c.dot(x, y, r, (240, 216, 156))
-    c.arc(322, 44, 20, 20, 190, 262, (255, 252, 226), 2.0)
-    for y0, amp, col, ph in ((104, 9, (104, 108, 166), 0.6), (118, 7, (88, 98, 150), 2.4)):  # 먼 언덕
+    lay = Image.new("RGBA", c.img.size, (0, 0, 0, 0))  # 멀리 걸린 큰 무지개
+    ld = ImageDraw.Draw(lay)
+    for i, col in enumerate(RB):
+        r = 152 - i * 5.4
+        ld.arc([*c.P(210 - r, 168 - r), *c.P(210 + r, 168 + r)], 180, 360, fill=(*col, 205), width=int(5.6 * c.k))
+    c.img.alpha_composite(lay.filter(ImageFilter.GaussianBlur(0.7 * c.k)))
+    c.d = ImageDraw.Draw(c.img)
+    glow(c, 338, 34, 34, 34, (255, 246, 190), 170, 8)
+    c.dot(338, 34, 19.5, (244, 190, 96)); c.dot(338, 34, 18, (255, 228, 128)); c.arc(338, 34, 14, 14, 190, 262, (255, 252, 226), 2.0)
+    for x, y, q in ((92, 34, 0.9), (246, 60, 0.7), (384, 76, 0.8), (150, 84, 0.55), (30, 74, 0.7)):
+        foliage(c, [(x + dx * q, y + dy * q, r * q) for dx, dy, r in ((-22, 5, 9), (22, 5, 9), (-10, -2, 12), (9, -4, 13), (0, 7, 10))], *CL, line=(158, 190, 226), lw=1.1, marks=False)
+    for y0, amp, col, ph in ((106, 9, (178, 218, 196), 0.6), (120, 7, (160, 208, 172), 2.4)):  # 먼 언덕
         c.poly([(0, H), *[(x, y0 + amp * math.sin(x / 58 + ph) + 3 * math.sin(x / 23 + ph)) for x in range(0, W + 1, 4)], (W, H)], col, None)
     return c.result()
 
@@ -980,6 +1485,12 @@ PROPS = {  # 이름: (함수, 1x 높이)
     "wheat": (p_wheat, 66), "hay": (p_hay, 58), "poppy": (p_poppy, 46), "fence": (p_fence, 44), "burrow": (p_burrow, 48),
     "beehive": (p_beehive, 92), "sunflower": (p_sunflower, 92), "honeypot": (p_honeypot, 54), "lavender": (p_lavender, 54),
     "crystal": (p_crystal, 72), "starflower": (p_starflower, 58), "lantern": (p_lantern, 104), "nightpine": (p_nightpine, 122),
+    "lotus": (p_lotus, 44), "cattail": (p_cattail, 86), "rowboat": (p_rowboat, 50),
+    "maple": (p_maple, 124), "pumpkin": (p_pumpkin, 54), "acorns": (p_acorns, 44),
+    "snowpine": (p_snowpine, 124), "snowman": (p_snowman, 82), "snowbush": (p_snowbush, 46),
+    "cherry": (p_cherry, 124), "tulip": (p_tulip, 56), "picnic": (p_picnic, 56),
+    "cloud": (p_cloud, 58), "balloon": (p_balloon, 112), "pinwheel": (p_pinwheel, 80),
+    "rainbow": (p_rainbow, 74), "gemflower": (p_gemflower, 58), "lollitree": (p_lollitree, 116),
 }
 
 
@@ -1009,33 +1520,33 @@ def names() -> list[str]:
 
 
 def sheet() -> None:
-    W = Image.new("RGBA", (1500, 1910), (206, 218, 146, 255))
+    """구역마다 한 줄: 땅 위의 돌 세 개와 디딤돌, 오른쪽에 땅 전체. 아래에 소품과 하늘."""
+    W = Image.new("RGBA", (1700, 165 * len(ZONES) + 1400), (206, 218, 146, 255))
     op = lambda n: Image.open(IMG / "map" / "2.0x" / f"{n}.webp").convert("RGBA")
     for i, z in enumerate(ZONES):
-        g = op(f"ground_{z}").crop((0, 0, 640, 320)).resize((640, 320))
-        W.alpha_composite(g, (0, i * 165)) if i == 0 else W.alpha_composite(g.crop((0, 0, 640, 170)), (0, i * 165))
+        g = op(f"ground_{z}")
+        W.alpha_composite(g.crop((0, 0, 760, 170)), (0, i * 165))
         for j, s in enumerate(("open", "cleared", "locked")):
             W.alpha_composite(op(f"stone_{z}_{s}"), (10 + j * 205, i * 165 + 6))
-        W.alpha_composite(op(f"pebble_{z}"), (620, i * 165 + 80))
-    x, y, rh = 700, 10, 0
+        W.alpha_composite(op(f"pebble_{z}"), (640, i * 165 + 80))
+        W.alpha_composite(g.resize((g.width // 6, g.height // 6)), (800 + (i % 6) * 150, 10 + (i // 6) * 480))
+    x, y, rh = 10, 165 * len(ZONES) + 10, 0
     for p in PROPS:
         im = op(f"prop_{p}")
-        if x + im.width > 1490:
-            x, y, rh = 700, y + rh + 8, 0
+        if x + im.width > 1690:
+            x, y, rh = 10, y + rh + 8, 0
         W.alpha_composite(im, (x, y))
         x, rh = x + im.width + 8, max(rh, im.height)
-    W.alpha_composite(op("sky").resize((660, 225)), (0, 1160))
-    for i, z in enumerate(ZONES):
-        g = op(f"ground_{z}")
-        W.alpha_composite(g.resize((g.width // 5, g.height // 5)), (i * 200, 1400))
+    W.alpha_composite(op("sky"), (800, 1010))
     W.convert("RGB").save(BUILD / "map_sheet.png")
 
 
 def main(*picks: str) -> None:
     todo = [n for n in names() if not picks or any(p in n for p in picks)]
-    with ProcessPoolExecutor(6) as ex:
-        for n in ex.map(job, todo):
-            pass
+    big = [n for n in todo if n.startswith("ground")]  # 땅은 메모리를 많이 써서 두 장씩만
+    for some, workers in ((big, 2), ([n for n in todo if n not in big], 6)):
+        with ProcessPoolExecutor(workers) as ex:
+            list(ex.map(job, some))
     sheet()
     print(f"지도 그림 {len(todo)}장 완료")
 

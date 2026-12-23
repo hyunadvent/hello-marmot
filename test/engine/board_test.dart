@@ -63,36 +63,40 @@ void main() {
       }
     });
 
-    test('크기 6은 27칸이고, 세 방향 모두 가장 긴 줄이 6칸이다', () {
-      final l = BoardLayout.hex(6);
-      expect([for (var r = 0; r < l.rows; r++) l.rowLength(r)], [3, 4, 5, 6, 5, 4]);
-      expect(l.length, 27);
-      for (var a = 0; a < l.length; a++) {
-        expect(l.index(l.colOf(a), l.rowOf(a)), a);
-        expect(l.neighbors[a].toSet(), {
-          for (var b = 0; b < l.length; b++)
-            if (a != b && (l.distance(a, b) - 1).abs() < 1e-9) b,
-        }, reason: '칸 $a');
-      }
-      // 한 방향으로 맞닿아 이어지는 가장 긴 줄의 칸 수.
-      const h = 0.8660254037844386;
-      for (final (dx, dy) in const [(1.0, 0.0), (0.5, h), (-0.5, h)]) {
-        var longest = 0;
+    for (final (size, rows) in const [
+      (6, [3, 4, 5, 6, 5, 4]),
+      (7, [4, 5, 6, 7, 6, 5, 4]),
+      (8, [4, 5, 6, 7, 8, 7, 6, 5]),
+    ]) {
+      test('크기 $size: 세 방향 모두 가장 긴 줄이 $size칸이다', () {
+        final l = BoardLayout.hex(size);
+        expect([for (var r = 0; r < l.rows; r++) l.rowLength(r)], rows);
         for (var a = 0; a < l.length; a++) {
-          var n = 1;
-          for (var c = a; ; n++) {
-            final next = l.neighbors[c].where(
-              (b) =>
-                  (l.leftOf(b) - l.leftOf(c) - dx).abs() < 1e-6 && (l.topOf(b) - l.topOf(c) - dy).abs() < 1e-6,
-            );
-            if (next.isEmpty) break;
-            c = next.first;
-          }
-          if (n > longest) longest = n;
+          expect(l.index(l.colOf(a), l.rowOf(a)), a);
+          expect(l.neighbors[a].toSet(), {
+            for (var b = 0; b < l.length; b++)
+              if (a != b && (l.distance(a, b) - 1).abs() < 1e-9) b,
+          }, reason: '칸 $a');
         }
-        expect(longest, 6, reason: '방향 $dx,$dy');
-      }
-    });
+        // 한 방향으로 맞닿아 이어지는 가장 긴 줄의 칸 수.
+        const h = 0.8660254037844386;
+        for (final (dx, dy) in const [(1.0, 0.0), (0.5, h), (-0.5, h)]) {
+          var longest = 0;
+          for (var a = 0; a < l.length; a++) {
+            var n = 1;
+            for (var c = a; ; n++) {
+              final next = l.neighbors[c].where(
+                (b) => (l.leftOf(b) - l.leftOf(c) - dx).abs() < 1e-6 && (l.topOf(b) - l.topOf(c) - dy).abs() < 1e-6,
+              );
+              if (next.isEmpty) break;
+              c = next.first;
+            }
+            if (n > longest) longest = n;
+          }
+          expect(longest, size, reason: '방향 $dx,$dy');
+        }
+      });
+    }
 
     test('행 문자열로 만들고 되돌린다', () {
       const rows = ['101', '1000', '00001', '1000', '000'];
@@ -100,7 +104,10 @@ void main() {
       expect(p.toRows(), rows);
       expect(p.start, 9);
       expect(p.sniff(4), 2 + 0); // 위의 0·1번 칸, 옆 3번 칸 가운데 마멋 둘
-      expect(() => Puzzle.fromRows(['11', '1000', '00001', '1000', '000'], startCol: 2, startRow: 2, hex: true), throwsArgumentError);
+      expect(
+        () => Puzzle.fromRows(['11', '1000', '00001', '1000', '000'], startCol: 2, startRow: 2, hex: true),
+        throwsArgumentError,
+      );
     });
   });
 }
