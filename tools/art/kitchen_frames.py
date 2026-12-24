@@ -12,6 +12,7 @@ import math
 import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -194,10 +195,10 @@ def head(c, x, y, tilt=0.0, tx=0.0, ty=0.0, eyes="open", mouth="smile", blush=Tr
             c.soft(R(ellipse_pts(a, b, r, r * 0.66, 20)), (150, 104, 70), 0.75, 0.9)
 
 
-def arm(c, pts, w0=20, w1=13, hand=0.0, grip=False, big=1.0, part="all"):
+def arm(c, pts, w0=20, w1=13, hand=0.0, grip=False, big=1.0, part="all", n=16):
     """어깨에서 손까지. pts: 가운데 선. 손은 마지막 점에서 hand도 방향(0=아래)으로 뻗는다."""
     (x0, y0), rest = pts[0], pts[1:]
-    m = sp([(x0 + (200 - x0) * 0.2, y0 + 17), *rest], n=16)
+    m = sp([(x0 + (200 - x0) * 0.2, y0 + 17), *rest], n=n)
     N = len(m)
     W = [w0 + (w1 - w0) * (i / (N - 1)) ** 0.9 for i in range(N)]
     x, y = m[-1]
@@ -499,42 +500,143 @@ def k_done():
     return c
 
 
-# ---------------------------------------------------------------- 나르기: 쟁반을 들고 뒤뚱뒤뚱(왼쪽으로 간다)
+# ---------------------------------------------------------------- 나르기: 쟁반을 들고 옆으로 걷는다
+#
+# 몸은 사용자가 그린 걷기 프레임(hires/marmot/walk_medium_*)을 그대로 쓴다. 흔드는 두 팔만 지워 등선과 배를
+# 새로 잇고, 쟁반을 받쳐 든 팔을 장마다 새로 그린다. 오른쪽을 보고 그린 뒤 뒤집어 왼쪽을 보게 저장한다.
+
+WALK = Path(__file__).resolve().parent / "hires" / "marmot"
+# 팔을 지울 자리(걷기 그림 픽셀). back은 팔 뒤에 가려졌던 등선, arm은 몸 안에서 팔이 지나는 자리,
+# front는 이 x 오른쪽에 있는 먼 팔을 지우는 배 앞선.
+_STEP = {
+    "back": [(229, 306), (214, 334), (200, 368), (188, 408), (181, 446), (178, 484)],
+    "arm": [(170, 312), (250, 312), (280, 345), (280, 425), (240, 440), (205, 476), (170, 482)],
+    "front": [(450, 336), (456, 362), (464, 392), (471, 424), (475, 456), (476, 480)],
+}
+_BODY = [
+    _STEP,
+    {
+        "arm": [(238, 380), (262, 368), (326, 360), (362, 364), (386, 440), (388, 512), (340, 516), (250, 460)],
+        "front": [(462, 362), (467, 384), (471, 412), (474, 440), (474, 468), (472, 496)],
+    },
+    {
+        "back": [(228, 310), (212, 338), (198, 372), (186, 412), (178, 450), (175, 488)],
+        "arm": _STEP["arm"],
+        "front": [(450, 340), (454, 366), (461, 396), (468, 428), (472, 460), (472, 484)],
+    },
+    {"arm": [(276, 420), (350, 360), (384, 362), (458, 440), (462, 504), (420, 510), (310, 488)]},
+]
 
 
-def _carry(hx, hy, tilt, bx, feet, ty, ttilt, jig, eyes, mouth, tl, look=(-1.4, 0)):
+def _fill(a, hole):
+    """[hole] 안을 둘레 색에서 고르게 번지게 채운다(투명한 쪽에서는 번지지 않는다)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+
+    ys, xs = np.nonzero(hole)
+    idx = np.full(hole.shape, -1)
+    idx[ys, xs] = np.arange(len(ys))
+    n = len(ys)
+    diag, rhs, I, J = np.zeros(n), np.zeros((n, 3)), [], []
+    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        y, x = ys + dy, xs + dx
+        q = idx[y, x]
+        ok = q >= 0
+        I.append(np.nonzero(ok)[0]); J.append(q[ok])
+        e = ~ok & (a[y, x, 3] > 250) & (a[y, x, :3].mean(-1) > 150)  # 외곽선 색은 번지지 않게
+        rhs[e] += a[y[e], x[e], :3]
+        diag += ok | e
+    I, J = np.concatenate(I), np.concatenate(J)
+    near = rhs[diag > 0].sum(0) / max(1, (rhs[:, 0] > 0).sum())  # 외따로 갇힌 점은 평균색
+    rhs += near * 1e-6
+    m = coo_matrix((-np.ones(len(I)), (I, J)), (n, n)).tocsr() + coo_matrix((diag + 1e-6, (range(n), range(n))), (n, n)).tocsr()
+    for c in range(3):
+        a[ys, xs, c] = np.clip(spsolve(m, rhs[:, c]), 0, 255)
+    a[ys, xs, 3] = 255
+
+
+def _walker(i):
+    """팔 없는 걷기 [i]번째 몸(720×700)."""
+    im = Image.open(WALK / f"walk_medium_{i}.png").convert("RGBA")
+    a, spec = np.array(im), _BODY[i]
+    h, w = a.shape[:2]
+
+    def region(pts):
+        m = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(m).polygon([tuple(p) for p in pts], fill=255)
+        return np.asarray(m) > 0
+
+    inner = np.ones((h, w), bool)
+    lines = []
+    for key, far in (("back", 0), ("front", w - 1)):
+        if key in spec:
+            ln = sp(spec[key], n=10)
+            out = region([(far, ln[0][1]), *ln, (far, ln[-1][1])])
+            if key == "back":  # 꼬리·머리는 남긴다
+                out &= np.arange(w)[None, :] < 260
+            a[out] = 0
+            inner &= ~out
+            yy, xx = np.mgrid[:h, :w]
+            for (ex, ey), past in ((ln[0], yy < ln[0][1]), (ln[-1], yy > ln[-1][1])):  # 선 끝 너머의 몸 밖은 비워 둔다
+                inner &= ~(past & ((xx < ex + 4) if key == "back" else (xx > ex - 4)))
+            lines.append(ln)
+    hole = region(sp(spec["arm"], True, 8)) & inner
+    for ln in lines:  # 새로 잇는 선 둘레에 남은 예전 선도 지운다
+        m = Image.new("L", (w, h), 0)
+        md = ImageDraw.Draw(m)
+        for x, y in ln:
+            md.ellipse([x - 12, y - 12, x + 12, y + 12], fill=255)
+        hole |= (np.asarray(m) > 0) & inner
+    _fill(a, hole)
+    return Image.fromarray(a), lines
+
+
+def _carry(i, tx, ty, tilt, jig, elbow):
+    """걷기 [i]번째 몸에 쟁반 든 팔. (tx, ty)는 쟁반 가운데, elbow는 가까운 팔꿈치."""
     c = Art()
-    tail(c, bx + 88, 352, tl)
-    (l0, a0), (l1, a1) = feet
-    foot(c, bx - 58, 389, -1, l0, a0); foot(c, bx + 54, 389, 1, l1, a1)
-    torso(c, hx, hy, bx)
-    head(c, hx - 2, hy, tilt, -13, 1, eyes, mouth, look=look)
-    x = (hx + bx) / 2 - 4
-    k = math.tan(math.radians(ttilt))
-    left = [(hx - 74, hy + 72), (x - 104, ty + 4), (x - 74, ty + 10 - 74 * k)], 19, 13, -78, True
-    right = [(hx + 76, hy + 72), (x + 108, ty + 6), (x + 76, ty + 10 + 74 * k)], 19, 13, 78, True
-    _hold(c, left, right, lambda: tray(c, x, ty, ttilt, jig))
+    U = lambda x, y: (x / 2 + 20, y / 2 + 45)  # 걷기 그림 픽셀 → 이 그림의 단위
+    body, lines = _walker(i)
+    k = c.k / 2
+    # 먼 팔: 몸 뒤에서 나와 쟁반 저쪽을 받친다
+    arm(c, [(236, 228), (262, 262), (tx + 14, ty + 4)], 14, 10, -84, True, 0.8, part="arm", n=60)
+    big = body.resize((round(body.width * k), round(body.height * k)), Image.LANCZOS)
+    c.img.alpha_composite(big, (round(20 * c.k), round(45 * c.k)))
+    c.d = ImageDraw.Draw(c.img)
+    for ln in lines:
+        c.stroke([U(x, y) for x, y in ln], 2.7, WALK_LINE, 4)
+    # 쟁반은 옆에서 본 만큼 작게
+    t = Art()
+    tray(t, 200, 200, tilt, jig)
+    z = 0.74
+    q = t.img.resize((round(t.img.width * z),) * 2, Image.LANCZOS)
+    c.img.alpha_composite(q.crop(((q.width - round(230 * z * c.k)) // 2, 0, (q.width + round(230 * z * c.k)) // 2, q.height)).crop((0, 0, round(230 * z * c.k), q.height)), (round((tx - 115 * z) * c.k), round((ty - 200 * z) * c.k)))
+    c.d = ImageDraw.Draw(c.img)
+    arm(c, [(172, 236), elbow, (tx - 32, ty + 13)], 19, 12, -76, True, n=60)
+    c.img = c.img.transpose(Image.FLIP_LEFT_RIGHT)
     return c
 
 
+WALK_LINE = (92, 53, 28)
+
+
 def n_step0():
-    """왼발을 번쩍, 몸은 오른쪽으로 기운다."""
-    return _carry(208, 166, 5, 204, ((15, 16), (0, 0)), 274, 4, (3, 2, 4), "open", "hum", -8)
+    """성큼 내딛는다. 쟁반이 뒤로 살짝 기운다."""
+    return _carry(0, 300, 268, -3, (3, 2, 4), (186, 284))
 
 
 def n_mid0():
-    """왼발이 닿는다."""
-    return _carry(198, 172, -1, 200, ((0, 0), (0, 0)), 281, 0, (-1, 0, -2), "open", "hum", 6)
+    """발을 모으며 몸이 올라간다."""
+    return _carry(1, 299, 263, 0, (0, 0, 0), (188, 280))
 
 
 def n_step1():
-    """오른발을 번쩍, 몸은 왼쪽으로 기운다."""
-    return _carry(190, 166, -6, 196, ((0, 0), (15, 16)), 274, -4, (-4, -2, -5), "happy", "hum", 18)
+    """다시 성큼. 쌀과자가 앞으로 쏠린다."""
+    return _carry(2, 300, 269, 3, (-3, -2, -4), (185, 285))
 
 
 def n_mid1():
-    """오른발이 닿는다. 쌀과자가 떨어질까 봐 내려다본다."""
-    return _carry(201, 172, 1, 200, ((0, 0), (0, 0)), 281, 1, (2, 0, 3), "down", "firm", 4)
+    """발을 들어 옮긴다."""
+    return _carry(3, 298, 266, 1, (-1, 0, -2), (187, 283))
 
 
 def n_lift():
