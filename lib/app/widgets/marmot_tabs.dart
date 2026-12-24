@@ -21,24 +21,20 @@ class MarmotTabs extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged(i),
-              child: AnimatedPadding(
-                duration: const Duration(milliseconds: 120),
-                padding: EdgeInsets.only(top: i == index ? 0 : 4),
-                child: WoodBox(
-                  height: i == index ? 52 : 48,
-                  radius: 22,
-                  depth: i == index ? 4 : 3,
-                  fill: i == index ? Wood.yellow : Wood.cream,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (icons != null) ...[
-                        Icon(icons![i], size: 22, color: i == index ? Wood.text : Wood.textSub),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(labels[i], style: TextStyle(fontSize: 18, color: i == index ? Wood.text : Wood.textSub)),
+              child: WoodBox(
+                height: 52,
+                radius: 22,
+                depth: 4,
+                fill: i == index ? Wood.yellow : Wood.cream,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icons != null) ...[
+                      Icon(icons![i], size: 22, color: i == index ? Wood.text : Wood.textSub),
+                      const SizedBox(width: 6),
                     ],
-                  ),
+                    Text(labels[i], style: TextStyle(fontSize: 18, color: i == index ? Wood.text : Wood.textSub)),
+                  ],
                 ),
               ),
             ),
