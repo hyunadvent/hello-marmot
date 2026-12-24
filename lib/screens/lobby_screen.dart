@@ -7,6 +7,7 @@ import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
+import 'burrow_screen.dart';
 import 'daily_screen.dart';
 import 'game_flow.dart';
 import 'settings_screen.dart';
@@ -14,7 +15,7 @@ import 'stage_map_screen.dart';
 
 String formatSeconds(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 
-/// 로비: 상단 프로필·별·설정 / 귀 달린 큰 카드(기록·마멋 도감) / 하단 "출발!".
+/// 로비: 상단 프로필·별·설정 / 오늘의 마멋 · 마멋 굴 입구 / 귀 달린 큰 카드(기록·마멋 도감) / 하단 "출발!".
 class LobbyScreen extends StatefulWidget {
   const LobbyScreen({super.key});
 
@@ -102,7 +103,20 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                       onSettings: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
                     ),
                     const SizedBox(height: 10),
-                    DailyBanner(data: d),
+                    // 낮은 화면에서는 두 입구를 나란히 놓아 카드 자리를 남긴다.
+                    if (MediaQuery.sizeOf(context).height < 700)
+                      Row(
+                        children: [
+                          Expanded(child: DailyBanner(data: d, compact: true)),
+                          const SizedBox(width: 8),
+                          Expanded(child: BurrowBanner(data: d, compact: true)),
+                        ],
+                      )
+                    else ...[
+                      DailyBanner(data: d),
+                      const SizedBox(height: 10),
+                      BurrowBanner(data: d),
+                    ],
                     const SizedBox(height: 6),
                     Expanded(
                       child: Stack(

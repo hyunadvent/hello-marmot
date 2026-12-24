@@ -22,8 +22,11 @@ const _stampGreen = Color(0xFF7FA040);
 
 /// 로비 위쪽의 오늘의 마멋 입구. 아직 열리지 않았으면 여는 조건을 알려 준다.
 class DailyBanner extends StatelessWidget {
-  const DailyBanner({super.key, required this.data});
+  const DailyBanner({super.key, required this.data, this.compact = false});
   final SaveData data;
+
+  /// 낮은 화면에서 마멋 굴과 나란히 놓을 때.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -63,18 +66,19 @@ class DailyBanner extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('오늘의 마멋', style: TextStyle(color: Wood.text, fontSize: 18, height: 1.15)),
-                    Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Wood.textSub, fontSize: 14, height: 1.2),
+                    const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('오늘의 마멋', style: TextStyle(color: Wood.text, fontSize: 18, height: 1.15)),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(sub, style: const TextStyle(color: Wood.textSub, fontSize: 14, height: 1.2)),
                     ),
                   ],
                 ),
               ),
-              if (open && done) StarRow(filled: data.daily.starsOn(today), size: 20),
-              if (open && !done) const Icon(Icons.chevron_right_rounded, color: Wood.text, size: 28),
+              if (open && done && !compact) StarRow(filled: data.daily.starsOn(today), size: 20),
+              if (open && !done && !compact) const Icon(Icons.chevron_right_rounded, color: Wood.text, size: 28),
             ],
           ),
         ),

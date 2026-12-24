@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
+import '../../art/marmot_acts.dart';
 import '../../art/marmot_sprite.dart';
 import '../../services/save_service.dart';
 import '../engine/engine.dart';
@@ -684,9 +685,6 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   }
 }
 
-/// 먹은 마멋 프레임 하나: (그림 이름, 보여 줄 ms). 이름은 [ArtAssets.fedFrames] 중 하나.
-typedef _Beat = (String, int);
-
 /// 쌀과자를 먹고 구멍 위에 나와 있는 마멋. 동작마다 따로 그린 프레임을 차례로 바꿔 끼운다.
 /// 쉬기(숨쉬기·깜빡임) 사이사이에 오물오물 먹기 · 멀리 쳐다보기 · 벌렁 뒹굴기 중 하나를 한다.
 /// 시간표는 칸마다 다른 씨앗(칸 위치)으로 정해 판 전체가 한꺼번에 똑같이 움직이지 않는다.
@@ -706,83 +704,14 @@ class _FedMarmot extends StatefulWidget {
 }
 
 class _FedMarmotState extends State<_FedMarmot> {
-  // 나오기: 만세 두 번 → 쌀과자 더미에 내려놓기
-  static const List<_Beat> _introBeats = [
-    ('cheer0', 190),
-    ('cheer1', 190),
-    ('cheer0', 190),
-    ('cheer1', 260),
-    ('place', 360),
-    ('idle0', 260),
-  ];
-  // 오물오물: 집기 → 들어 올리기 → 한 입 → 씹기 → 부스러기 → 씹기 → 냠 → 내려놓기
-  static const List<_Beat> _munch = [
-    ('m_reach', 260),
-    ('m_lift', 240),
-    ('m_bite', 300),
-    ('m_chew0', 150),
-    ('m_chew1', 150),
-    ('m_chew0', 150),
-    ('m_chew1', 150),
-    ('m_chew0', 150),
-    ('m_chew1', 150),
-    ('m_crumb', 300),
-    ('m_chew0', 150),
-    ('m_chew1', 150),
-    ('m_chew0', 150),
-    ('m_chew1', 150),
-    ('m_yum', 700),
-    ('m_lift', 200),
-    ('m_reach', 240),
-    ('place', 220),
-  ];
-  // 멀리 쳐다보기: 발끝 서기 → 손 얹기 → 왼쪽 → 더 왼쪽 → 돌아와 오른쪽 → 더 오른쪽 → 원래대로
-  static const List<_Beat> _look = [
-    ('l_tall', 420),
-    ('l_shade', 300),
-    ('l_left', 420),
-    ('l_left2', 900),
-    ('l_left', 260),
-    ('l_shade', 240),
-    ('l_right', 420),
-    ('l_right2', 900),
-    ('l_right', 260),
-    ('l_shade', 300),
-    ('l_tall', 320),
-  ];
-  // 뒹굴기: 웅크리기 → 앉기 → 벌렁 → 발 동동 → 데굴데굴 → 옆으로 누워 쉬기 → 거꾸로 일어나기
-  static const List<_Beat> _roll = [
-    ('r_crouch', 240),
-    ('r_sit', 300),
-    ('r_flop', 300),
-    ('r_lie0', 260),
-    ('r_lie1', 260),
-    ('r_lie0', 260),
-    ('r_lie1', 260),
-    ('r_rollL', 300),
-    ('r_lie0', 220),
-    ('r_rollR', 300),
-    ('r_lie0', 220),
-    ('r_rollL', 300),
-    ('r_lie0', 220),
-    ('r_kick', 320),
-    ('r_lie1', 240),
-    ('r_kick', 320),
-    ('r_side0', 500),
-    ('r_side1', 1400),
-    ('r_side0', 500),
-    ('r_flop', 260),
-    ('r_sit', 300),
-    ('r_crouch', 260),
-  ];
-  static const _acts = [_munch, _look, _roll];
+  static const _acts = [MarmotActs.munch, MarmotActs.look, MarmotActs.roll];
 
   late final Random _rnd = Random(widget.seed);
-  final List<_Beat> _queue = [];
+  final List<MarmotBeat> _queue = [];
   Timer? _timer;
   String _frame = 'idle0';
   bool _resting = false;
-  List<_Beat>? _lastAct;
+  List<MarmotBeat>? _lastAct;
   bool _precached = false;
 
   MarmotSize get _kind => _sizeOf(widget.weight);
@@ -792,9 +721,9 @@ class _FedMarmotState extends State<_FedMarmot> {
     super.initState();
     if (widget.intro) {
       _queue
-        ..addAll(_introBeats)
-        ..addAll(_munch);
-      _lastAct = _munch;
+        ..addAll(MarmotActs.intro)
+        ..addAll(MarmotActs.munch);
+      _lastAct = MarmotActs.munch;
     } else {
       // 판을 다시 그릴 때 모두 같은 순간에 움직이지 않게 쉬는 시간부터 칸마다 다르게
       _queueRest(extra: _rnd.nextInt(2400));

@@ -25,6 +25,7 @@ flutter:
     - assets/images/map/
     - assets/images/tiles/
     - assets/images/ui/
+    - assets/images/burrow/
     - assets/images/bg/
     - assets/audio/
   fonts:

@@ -11,6 +11,9 @@ class AppConstants {
   /// 이 스테이지를 깨면 오늘의 마멋이 열린다.
   static const dailyUnlockStage = 3;
 
+  /// 이 스테이지를 깨면 마멋 굴 꾸미기가 열린다.
+  static const burrowUnlockStage = 5;
+
   /// 기록 목록에 남기는 최근 판 수.
   static const maxRecords = 30;
 

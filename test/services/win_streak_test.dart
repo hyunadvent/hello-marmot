@@ -83,8 +83,9 @@ void main() {
     expect(goal(28, 29, exp: 60).text, '레벨 2 달성!');
     expect(goal(41, 42, dex: {2: 28}, fed: {2: 1}).text, '중간 마멋 "쿨쿨" 모습까지 1마리');
     expect(goal(41, 42, dex: {2: 28}, fed: {2: 2}).text, '도감에 중간 마멋 "쿨쿨" 모습이 생겼어요!');
-    expect(goal(4, 5, exp: 10).text, '2판만 더 깨면 새 구역 "들판"');
-    expect(goal(4, 5, exp: 30).text, '레벨 2까지 경험치 20');
+    expect(goal(4, 5, exp: 10).text, '로비에 마멋 굴이 열렸어요!');
+    expect(goal(5, 6, exp: 10).text, '1판만 더 깨면 새 구역 "들판"');
+    expect(goal(7, 8, exp: 40).text, '레벨 2까지 경험치 10');
     // 이미 깬 판에서는 스테이지 목표가 없다.
     expect(goal(41, 3).text, startsWith('레벨'));
     final g = goal(41, 42, exp: 20);

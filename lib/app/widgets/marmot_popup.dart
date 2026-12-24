@@ -50,7 +50,7 @@ class MarmotPopup extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 34, 20, 8),
                 child: DefaultTextStyle(
-                  style: AppText.body.copyWith(color: Wood.text, fontSize: 16, height: 1.4),
+                  style: AppText.body.copyWith(fontFamily: 'Jua', color: Wood.text, fontSize: 16, height: 1.4),
                   textAlign: TextAlign.center,
                   child: child,
                 ),

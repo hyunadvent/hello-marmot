@@ -1,4 +1,5 @@
 import '../app/app_constants.dart';
+import 'burrow.dart';
 import 'daily_progress.dart';
 
 /// 설정값.
@@ -101,12 +102,14 @@ class SaveData {
     Map<int, int>? dex,
     List<PlayRecord>? records,
     DailyProgress? daily,
+    BurrowData? burrow,
   })  : stageStars = stageStars ?? {},
         stageBest = stageBest ?? {},
         endlessBest = endlessBest ?? {},
         dex = dex ?? {},
         records = records ?? [],
-        daily = daily ?? DailyProgress();
+        daily = daily ?? DailyProgress(),
+        burrow = burrow ?? BurrowData();
 
   String playerName;
   int exp;
@@ -134,12 +137,24 @@ class SaveData {
   /// 오늘의 마멋 기록.
   final DailyProgress daily;
 
+  /// 마멋 굴에 모은 가구.
+  final BurrowData burrow;
+
   /// 한 판으로 얻는 경험치.
   static int expFor({required bool cleared, required int stars}) => cleared ? 30 + stars * 10 : 5;
 
   int get level => 1 + exp ~/ AppConstants.expPerLevel;
   double get levelProgress => (exp % AppConstants.expPerLevel) / AppConstants.expPerLevel;
   int get totalStars => stageStars.values.fold(0, (a, b) => a + b);
+
+  /// 지금까지 얻은 별 전부(스테이지 + 오늘의 마멋).
+  int get earnedStars => totalStars + daily.stars.values.fold(0, (a, b) => a + b);
+
+  /// 굴 꾸미기에 쓸 수 있는 별.
+  int get spendableStars {
+    final n = earnedStars - burrow.spent;
+    return n < 0 ? 0 : n;
+  }
 
   /// 깬 가장 높은 스테이지(없으면 0).
   int get highestCleared =>
@@ -151,6 +166,8 @@ class SaveData {
   bool get endlessUnlocked => highestCleared >= AppConstants.endlessUnlockStage;
 
   bool get dailyUnlocked => highestCleared >= AppConstants.dailyUnlockStage;
+
+  bool get burrowUnlocked => highestCleared >= AppConstants.burrowUnlockStage;
 
   Map<String, dynamic> toJson() => {
         'v': 1,
@@ -165,6 +182,7 @@ class SaveData {
         'dex': dex.map((k, v) => MapEntry('$k', v)),
         'records': records.map((r) => r.toJson()).toList(),
         'daily': daily.toJson(),
+        'burrow': burrow.toJson(),
       };
 
   factory SaveData.fromJson(Map<String, dynamic> j) => SaveData(
@@ -186,5 +204,6 @@ class SaveData {
             PlayRecord.fromJson((r as Map).cast<String, dynamic>())
         ],
         daily: DailyProgress.fromJson((j['daily'] as Map?)?.cast<String, dynamic>() ?? {}),
+        burrow: BurrowData.fromJson((j['burrow'] as Map?)?.cast<String, dynamic>() ?? {}),
       );
 }

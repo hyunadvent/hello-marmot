@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app/app_constants.dart';
 import '../game/game_contract.dart';
 import 'board_save.dart';
+import 'burrow.dart';
 import 'daily_progress.dart';
 import 'save_models.dart';
 
@@ -81,6 +82,22 @@ class SaveService extends ChangeNotifier {
   Future<void> markDailySeen(String what) {
     data.daily.seen.add(what);
     return _commit();
+  }
+
+  /// 가구를 별로 사서 바로 놓는다. 이미 있거나 별이 모자라면 아무 일도 없이 false.
+  Future<bool> buyBurrowItem(BurrowItem i) async {
+    if (data.burrow.has(i) || data.spendableStars < i.price) return false;
+    data.burrow.owned.add(i.id);
+    data.burrow.placed[i.slot.name] = i.id;
+    await _commit();
+    return true;
+  }
+
+  /// 가진 가구로 바꿔 놓는다.
+  Future<void> placeBurrowItem(BurrowItem i) async {
+    if (!data.burrow.has(i) || data.burrow.at(i.slot) == i) return;
+    data.burrow.placed[i.slot.name] = i.id;
+    await _commit();
   }
 
   /// 결과 창을 띄우기 전에 미리 반영해 둔 판. 화면이 닫히며 같은 결과가 한 번 더 오면 건너뛴다.

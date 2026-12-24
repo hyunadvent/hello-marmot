@@ -37,6 +37,8 @@ NextGoal? nextGoalAfter(SaveData d, GameLaunch launch, {required int stars, requ
       goals.add(stage(AppConstants.dailyUnlockStage, 0, '로비에 오늘의 마멋이 열렸어요!', (n) => '$n판만 더 깨면 오늘의 마멋이 열려요'));
     } else if (before < AppConstants.endlessUnlockStage) {
       goals.add(stage(AppConstants.endlessUnlockStage, 0, '지도에 무한 모드가 열렸어요!', (n) => '$n판만 더 깨면 무한 모드가 열려요'));
+    } else if (before < AppConstants.burrowUnlockStage) {
+      goals.add(stage(AppConstants.burrowUnlockStage, 0, '로비에 마멋 굴이 열렸어요!', (n) => '$n판만 더 깨면 마멋 굴이 열려요'));
     }
     // 다음 구역: 첫 스테이지의 바로 앞 판을 깨면 열린다.
     var from = 0;
@@ -50,6 +52,28 @@ NextGoal? nextGoalAfter(SaveData d, GameLaunch launch, {required int stars, requ
     }
     if (goals.isEmpty) {
       goals.add(stage(AppConstants.stageCount, from, '징검다리를 모두 건넜어요!', (n) => '징검다리 끝까지 $n판 남았어요'));
+    }
+  }
+
+  // 굴에 놓을 가장 싼 가구. 이미 살 수 있으면 목표가 아니다.
+  final item = d.burrow.cheapest;
+  if (d.burrowUnlocked && item != null && d.spendableStars < item.price) {
+    final int had = switch (launch) {
+      StageLaunch(:final stage) => d.stageStars[stage] ?? 0,
+      DailyLaunch(:final date) => d.daily.starsOn(date),
+      _ => stars,
+    };
+    final int value = d.spendableStars + max(0, stars - had);
+    // 이 판에서 별을 새로 얻었을 때만 보여 준다(막대가 멈춰 있지 않게).
+    if (value > d.spendableStars) {
+      goals.add(
+        NextGoal(
+          value >= item.price ? '굴에 "${item.name}" 놓을 별을 모았어요!' : '별 ${item.price - value}개 더 모으면 굴에 "${item.name}"',
+          before: d.spendableStars,
+          value: value,
+          target: item.price,
+        ),
+      );
     }
   }
 
