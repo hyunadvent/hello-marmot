@@ -210,8 +210,21 @@ class GameController extends ChangeNotifier {
   /// 마지막으로 하트를 잃은 칸(그 자리에서 하트가 떠오른다).
   int? heartLostCell;
 
-  /// 연출 재생 중이면 입력을 받지 않는다.
+  /// 연출 재생 중이면 입력을 받지 않는다. 한 수의 마지막에 마멋이 튀어나와 먹거나
+  /// 도망가는 연출은 뒤에서 따로 돌므로([_playTail]) 여기에 들지 않는다.
   bool busy = false;
+
+  /// 뒤에서 연출이 도는 중이라 화면이 엔진보다 늦은 칸.
+  final Set<int> _held = {};
+
+  /// 뒤에서 도는 연출이 아직 화면에서 깎지 않은 하트 수.
+  int _heartsPending = 0;
+
+  /// 뒤에서 도는 연출들. 판이 끝날 때는 모두 끝나기를 기다린다.
+  final Set<Future<void>> _tails = {};
+
+  /// 되돌리거나 처음부터 다시 하면 바뀐다(그 전에 시작한 뒤 연출을 버린다).
+  int _tailRun = 0;
 
   /// 무한 모드 판을 고르는 중.
   bool generating = false;
@@ -249,16 +262,26 @@ class GameController extends ChangeNotifier {
   void _syncFromGame() {
     final g = _game!;
     for (var i = 0; i < cellCount; i++) {
+      if (_held.contains(i)) continue;
       _vState[i] = g.stateOf(i);
       _vCookies[i] = g.cookiesAt(i);
     }
     _vTimers
-      ..clear()
+      ..removeWhere((c, _) => !_held.contains(c))
       ..addAll(g.activeTimers);
     _vFed
       ..clear()
       ..addAll(g.fedCells);
-    _vHearts = g.hearts;
+    _vHearts = g.hearts + _heartsPending;
+  }
+
+  /// 뒤에서 도는 연출을 모두 버린다.
+  void _dropTails() {
+    _tailRun++;
+    _held.clear();
+    _heartsPending = 0;
+    eating.clear();
+    flees.clear();
   }
 
   // ---- 입력 ----
@@ -296,6 +319,7 @@ class GameController extends ChangeNotifier {
         return;
       } else {
         if (!_allowed(OpenInput(cell))) return;
+        _lastTapCell = null; // 여는 탭은 두 번 탭의 첫 번째로 치지 않는다
         final fresh = !_game!.started;
         final events = _game!.open(cell);
         _run([...events, if (fresh && gift > 0) ..._game!.openGift(gift)]);
@@ -312,7 +336,7 @@ class GameController extends ChangeNotifier {
   /// 길게 누르기: 쌀과자 메뉴를 열어도 되면 true.
   bool canOpenMenu(int cell) {
     if (!_canAct || _game == null) return false;
-    if (_vState[cell] != CellState.closed || _vFed.contains(cell)) return false;
+    if (_vState[cell] != CellState.closed || _vFed.contains(cell) || _held.contains(cell)) return false;
     if (!started) {
       _toast(_rejectText(RejectReason.mustOpenStart));
       return false;
@@ -373,8 +397,7 @@ class GameController extends ChangeNotifier {
     _game = spec.needsGeneration ? null : createGame(launch);
     busy = false;
     hint = null;
-    eating.clear();
-    flees.clear();
+    _dropTails();
     revealOrder.clear();
     sweeping.clear();
     _clock
@@ -470,7 +493,10 @@ class GameController extends ChangeNotifier {
     GameStatus? ended;
     final sweepNext = events.any((e) => e is RestOpened);
     var lastMarmot = -1;
-    for (final e in events) {
+    // 튜토리얼은 연출이 끝난 뒤 말이 이어져야 하므로 끝까지 기다린다.
+    final free = gate == null && timing.scale > 0;
+    final tail = free ? _tailStart(events) : events.length;
+    for (final e in events.take(tail)) {
       if (_disposed) return;
       switch (e) {
         case CellsOpened(:final cells):
@@ -482,7 +508,7 @@ class GameController extends ChangeNotifier {
           audio.playSfx(Sfx.reveal);
           haptic.open(cells.length);
           notifyListeners();
-          await _wait(min(90 + cells.length * 14, 420));
+          if (!free || !identical(e, events.last)) await _wait(min(90 + cells.length * 14, 420));
         case RestOpened(:final cells):
           await _sweepRest(cells, lastMarmot);
         case GiftOpened(:final cells):
@@ -503,22 +529,8 @@ class GameController extends ChangeNotifier {
           audio.playSfx(to > from ? Sfx.place : Sfx.pickup);
           notifyListeners();
           await _wait(60);
-        case CookiesReturned(:final cells):
-          for (final c in cells) {
-            _vCookies[c] = 0;
-          }
-          audio.playSfx(Sfx.pickup);
-          notifyListeners();
-          await _wait(220);
-        case MarmotWoke(:final cell, :final turnsLeft):
-          _vCookies[cell] = 0;
-          _vState[cell] = CellState.awake;
-          _vTimers[cell] = turnsLeft;
-          audio.playSfx(Sfx.alarm);
-          haptic.light();
-          audio.setBgmFast(true);
-          notifyListeners();
-          await _wait(650);
+        case CookiesReturned() || MarmotWoke():
+          await _marmotStep(e);
         case TimerTicked(:final cell, :final turnsLeft):
           _vTimers[cell] = turnsLeft;
           notifyListeners();
@@ -535,56 +547,27 @@ class GameController extends ChangeNotifier {
           notifyListeners();
           await _wait(250);
         case MarmotFed(:final fed):
-          for (final (c, _) in fed) {
-            _vFed.add(c);
-            eating.add(c);
-            lastMarmot = c;
-          }
-          audio.playSfx(Sfx.eat);
-          haptic.light();
-          notifyListeners();
-          await _wait(sweepNext ? 620 : 900); // 마지막 마멋이면 곧바로 촤르르
-          for (final (c, _) in fed) {
-            eating.remove(c);
-          }
-          notifyListeners();
-          await _wait(120);
+          lastMarmot = fed.last.$1;
+          await _marmotStep(e, eatMs: sweepNext ? 620 : 900); // 마지막 마멋이면 곧바로 촤르르
         case EmptyGuessed(:final cell, :final heartsLeft):
           haptic.heavy();
           heartLostCell = cell;
-          _vHearts = heartsLeft;
+          _vHearts = heartsLeft + _heartsPending;
           heartLostSerial++;
           audio.playSfx(Sfx.heartLose);
           _toast('여기엔 마멋이 없어요! 하트가 하나 줄었어요.');
           notifyListeners();
           await _wait(420);
-        case MarmotFled(:final cell, :final weight, :final heartsLeft):
-          _vTimers.remove(cell);
-          _vState[cell] = CellState.fled;
+        case MarmotFled(:final cell):
           lastMarmot = cell;
-          audio.playSfx(Sfx.flee);
-          haptic.heavy();
-          if (timing.scale > 0) {
-            final fx = FleeFx(_fxId++, cell, weight);
-            flees.add(fx);
-            Future<void>.delayed(timing.ms(1100), () {
-              flees.remove(fx);
-              if (!_disposed) notifyListeners();
-            });
-          }
-          notifyListeners();
-          await _wait(520);
-          _vHearts = heartsLeft;
-          heartLostCell = cell;
-          heartLostSerial++;
-          audio.playSfx(Sfx.heartLose);
-          notifyListeners();
-          await _wait(380);
+          _heartsPending++;
+          await _marmotStep(e);
         case GameCleared():
           ended = GameStatus.cleared;
         case GameFailed():
           ended = GameStatus.failed;
         case UndoApplied():
+          _dropTails();
           _syncFromGame();
           audio.playSfx(Sfx.pickup);
         case Revived():
@@ -595,6 +578,10 @@ class GameController extends ChangeNotifier {
       }
     }
     if (_disposed) return;
+    if (tail < events.length) _startTail(events.sublist(tail));
+    // 앞 수의 마멋이 아직 달아나는 중이면 결과 화면은 그 뒤에 띄운다.
+    if (ended != null) await Future.wait(_tails.toList());
+    if (_disposed) return;
     _syncFromGame();
     busy = false;
     audio.setBgmFast(_vTimers.isNotEmpty);
@@ -604,6 +591,114 @@ class GameController extends ChangeNotifier {
     if (ended != null) {
       audio.setBgmFast(false);
       onEnd?.call(ended);
+    }
+  }
+
+  /// 여기부터 끝까지가 마멋 한 마리의 마무리 연출뿐이라 뒤에서 돌려도 되는 자리.
+  int _tailStart(List<GameEvent> events) {
+    var i = events.length;
+    while (i > 0) {
+      final e = events[i - 1];
+      final ok = e is MarmotFed || e is MarmotFled || e is CookiesReturned || (e is MarmotWoke && e.turnsLeft <= 0);
+      if (!ok) break;
+      i--;
+    }
+    return i;
+  }
+
+  void _startTail(List<GameEvent> events) {
+    for (final e in events) {
+      switch (e) {
+        case CookiesReturned(:final cells):
+          _held.addAll(cells);
+        case MarmotWoke(:final cell):
+          _held.add(cell);
+        case MarmotFled(:final cell):
+          _held.add(cell);
+          _heartsPending++;
+        default:
+          break;
+      }
+    }
+    late final Future<void> run;
+    run = _playTail(events).whenComplete(() => _tails.remove(run));
+    _tails.add(run);
+  }
+
+  /// 입력을 막지 않고 뒤에서 도는 마무리 연출.
+  Future<void> _playTail(List<GameEvent> events) async {
+    final run = _tailRun;
+    for (final e in events) {
+      await _marmotStep(e);
+      if (_disposed || run != _tailRun) return;
+    }
+    AudioService.instance.setBgmFast(_vTimers.isNotEmpty);
+  }
+
+  /// 마멋이 깨고, 먹고, 달아나는 연출 한 토막. 기다리는 사이 판이 되돌려졌으면 멈춘다.
+  Future<void> _marmotStep(GameEvent e, {int eatMs = 900}) async {
+    final run = _tailRun;
+    bool gone() => _disposed || run != _tailRun;
+    final audio = AudioService.instance;
+    final haptic = HapticService.instance;
+    switch (e) {
+      case CookiesReturned(:final cells):
+        for (final c in cells) {
+          _vCookies[c] = 0;
+        }
+        audio.playSfx(Sfx.pickup);
+        notifyListeners();
+        await _wait(220);
+      case MarmotWoke(:final cell, :final turnsLeft):
+        _vCookies[cell] = 0;
+        _vState[cell] = CellState.awake;
+        _vTimers[cell] = turnsLeft;
+        audio.playSfx(Sfx.alarm);
+        haptic.light();
+        audio.setBgmFast(true);
+        notifyListeners();
+        await _wait(650);
+      case MarmotFed(:final fed):
+        for (final (c, _) in fed) {
+          _vFed.add(c);
+          eating.add(c);
+        }
+        audio.playSfx(Sfx.eat);
+        haptic.light();
+        notifyListeners();
+        await _wait(eatMs);
+        if (gone()) return;
+        for (final (c, _) in fed) {
+          eating.remove(c);
+        }
+        notifyListeners();
+        await _wait(120);
+      case MarmotFled(:final cell, :final weight):
+        _vTimers.remove(cell);
+        _vState[cell] = CellState.fled;
+        _held.remove(cell);
+        audio.playSfx(Sfx.flee);
+        haptic.heavy();
+        if (timing.scale > 0) {
+          final fx = FleeFx(_fxId++, cell, weight);
+          flees.add(fx);
+          Future<void>.delayed(timing.ms(1100), () {
+            flees.remove(fx);
+            if (!_disposed) notifyListeners();
+          });
+        }
+        notifyListeners();
+        await _wait(520);
+        if (gone()) return;
+        _heartsPending--;
+        _vHearts--;
+        heartLostCell = cell;
+        heartLostSerial++;
+        audio.playSfx(Sfx.heartLose);
+        notifyListeners();
+        await _wait(380);
+      default:
+        break;
     }
   }
 
