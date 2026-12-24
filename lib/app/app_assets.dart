@@ -60,6 +60,22 @@ class AppAssets {
     Sfx.lose: SoundAssets.lose,
     Sfx.star: SoundAssets.star,
     Sfx.sweep: SoundAssets.sweep,
+    Sfx.combo1: SoundAssets.combo1,
+    Sfx.combo2: SoundAssets.combo2,
+    Sfx.combo3: SoundAssets.combo3,
+    Sfx.combo4: SoundAssets.combo4,
+    Sfx.combo5: SoundAssets.combo5,
+    Sfx.combo6: SoundAssets.combo6,
+    Sfx.combo7: SoundAssets.combo7,
+    Sfx.combo8: SoundAssets.combo8,
+    Sfx.revealMany: SoundAssets.revealMany,
+    Sfx.peek: SoundAssets.peek,
+    Sfx.star1: SoundAssets.star1,
+    Sfx.star2: SoundAssets.star2,
+    Sfx.star3: SoundAssets.star3,
+    Sfx.finale: SoundAssets.finale,
+    Sfx.friend: SoundAssets.friend,
+    Sfx.gift: SoundAssets.gift,
   };
 
   static const bgmNormal = SoundAssets.bgmNormal;

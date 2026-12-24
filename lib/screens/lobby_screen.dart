@@ -10,7 +10,9 @@ import '../services/save_models.dart';
 import '../services/save_service.dart';
 import 'burrow_screen.dart';
 import 'daily_screen.dart';
+import 'friend_dex.dart';
 import 'game_flow.dart';
+import 'mission_tab.dart';
 import 'settings_screen.dart';
 import 'stage_map_screen.dart';
 
@@ -26,11 +28,19 @@ class LobbyScreen extends StatefulWidget {
 
 class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   int _tab = 0;
+  final _starKey = GlobalKey();
+
+  static const _titles = [
+    ('오늘 할 일', '할 일', Icons.checklist_rounded),
+    ('기록', '기록', Icons.history_rounded),
+    ('마멋 도감', '도감', Icons.menu_book_rounded),
+  ];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => SaveService.instance.refreshMissions());
   }
 
   @override
@@ -42,7 +52,9 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   /// 앱을 켜 둔 채 날이 바뀌었을 수 있어, 돌아오면 오늘의 마멋을 새로 그린다.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) setState(() {});
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    setState(() {});
+    SaveService.instance.refreshMissions();
   }
 
   Future<void> _editName() async {
@@ -100,6 +112,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                   children: [
                     _TopBar(
                       data: d,
+                      starKey: _starKey,
                       onEditName: _editName,
                       onSettings: () => Navigator.of(context).push(fadeRoute(const SettingsScreen())),
                     ),
@@ -125,9 +138,13 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                         children: [
                           Positioned.fill(
                             child: EaredCard(
-                              title: _tab == 0 ? '기록' : '마멋 도감',
-                              titleIcon: _tab == 0 ? Icons.history_rounded : Icons.menu_book_rounded,
-                              child: _tab == 0 ? _RecordsTab(data: d) : _DexTab(data: d),
+                              title: _titles[_tab].$1,
+                              titleIcon: _titles[_tab].$3,
+                              child: switch (_tab) {
+                                0 => MissionTab(data: d, starKey: _starKey, header: _Greeting(data: d)),
+                                1 => _RecordsTab(data: d),
+                                _ => _DexTab(data: d),
+                              },
                             ),
                           ),
                           const Positioned(
@@ -151,8 +168,9 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                     // 카드 모서리의 버섯·클로버가 아래로 14 내려와서, 그보다 넓게 띄운다.
                     const SizedBox(height: 16),
                     MarmotTabs(
-                      labels: const ['기록', '마멋 도감'],
-                      icons: const [Icons.history_rounded, Icons.menu_book_rounded],
+                      labels: [for (final t in _titles) t.$2],
+                      icons: [for (final t in _titles) t.$3],
+                      badges: {0: d.missions.readyCount},
                       index: _tab,
                       onChanged: (i) => setState(() => _tab = i),
                     ),
@@ -160,7 +178,15 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const HelloMarmot(height: 90),
+                        // 고른 친구가 있으면 그 친구가 배웅한다.
+                        SizedBox(
+                          width: 108,
+                          height: 90,
+                          child: switch (d.friends.buddy) {
+                            final f? => FittedBox(child: FriendSprite(friend: f, height: 90)),
+                            null => const HelloMarmot(height: 90),
+                          },
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: PrimaryButton(
@@ -186,8 +212,9 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.data, required this.onEditName, required this.onSettings});
+  const _TopBar({required this.data, required this.starKey, required this.onEditName, required this.onSettings});
   final SaveData data;
+  final GlobalKey starKey;
   final VoidCallback onEditName;
   final VoidCallback onSettings;
 
@@ -244,13 +271,26 @@ class _TopBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         WoodPill(
+          key: starKey,
           padding: const EdgeInsets.fromLTRB(9, 4, 14, 7),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Image.asset(Wood.starFull, width: 26, height: 26),
               const SizedBox(width: 4),
-              PillText(Text('${data.totalStars}', style: const TextStyle(color: Wood.text, fontSize: 19, height: 1.1))),
+              // 굴에서 쓸 수 있는 별. 받으면 차르륵 올라간다.
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: data.spendableStars.toDouble()),
+                duration: const Duration(milliseconds: 1100),
+                curve: const Interval(0.6, 1),
+                builder:
+                    (_, v, __) => PillText(
+                      Text(
+                        formatNumber(v.round()),
+                        style: const TextStyle(color: Wood.text, fontSize: 19, height: 1.1),
+                      ),
+                    ),
+              ),
             ],
           ),
         ),
@@ -319,8 +359,9 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _RecordsTab extends StatelessWidget {
-  const _RecordsTab({required this.data});
+/// 때에 맞는 인사와 다음에 할 스테이지.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.data});
   final SaveData data;
 
   String _greeting() => switch (DateTime.now().hour) {
@@ -337,6 +378,29 @@ class _RecordsTab extends StatelessWidget {
     return '다음은 스테이지 $n${const {2, 4, 5, 9}.contains(n % 10) ? '예요' : '이에요'}.';
   }
 
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEAF1CF),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFB5CC7E), width: 2),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.local_florist_rounded, color: Palette.clover),
+        const SizedBox(width: 8),
+        Expanded(child: Text('${_greeting()}\n${_next()}', style: AppText.body.copyWith(height: 1.35))),
+      ],
+    ),
+  );
+}
+
+class _RecordsTab extends StatelessWidget {
+  const _RecordsTab({required this.data});
+  final SaveData data;
+
   static String _ago(DateTime at) {
     final d = DateTime.now().difference(at);
     if (d.inMinutes < 1) return '방금';
@@ -349,23 +413,6 @@ class _RecordsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFEAF1CF),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFB5CC7E), width: 2),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.local_florist_rounded, color: Palette.clover),
-              const SizedBox(width: 8),
-              Expanded(child: Text('${_greeting()}\n${_next()}', style: AppText.body.copyWith(height: 1.35))),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
         Expanded(
           child:
               data.records.isEmpty
@@ -471,6 +518,7 @@ class _DexTab extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
+        FriendDex(book: data.friends),
         for (final (size, name, desc) in _entries)
           Container(
             margin: const EdgeInsets.only(bottom: 10),

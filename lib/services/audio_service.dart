@@ -7,7 +7,17 @@ import '../app/app_assets.dart';
 import 'save_service.dart';
 
 /// 효과음 종류. 파일 경로는 `lib/app/app_assets.dart`에서 연결한다.
-enum Sfx { button, reveal, place, pickup, eat, alarm, calm, flee, heartLose, win, lose, star, sweep }
+enum Sfx {
+  button, reveal, place, pickup, eat, alarm, calm, flee, heartLose, win, lose, star, sweep, //
+  combo1, combo2, combo3, combo4, combo5, combo6, combo7, combo8, //
+  revealMany, peek, star1, star2, star3, finale, friend, gift;
+
+  /// 연속으로 [n]번째(1부터) 먹였을 때의 소리. 여덟 번째부터는 가장 높은 음.
+  static Sfx combo(int n) => values[combo1.index + n.clamp(1, 8) - 1];
+
+  /// 결과 화면의 [n]번째(1~3) 별.
+  static Sfx starAt(int n) => values[star1.index + n.clamp(1, 3) - 1];
+}
 
 /// 배경음·효과음. 어디서든 `AudioService.instance`.
 /// 파일이 없거나 재생에 실패해도 앱은 멈추지 않고 조용히 넘어간다.
@@ -30,7 +40,7 @@ class AudioService {
   /// 로딩 작업 3번: 소리 파일을 미리 읽는다.
   ///
   /// 웹에서는 파일마다 내려받기 한 번이라, 하나씩 기다리면 왕복 시간(약 0.2초)이 파일 수만큼 쌓인다.
-  /// 그래서 효과음(작은 파일 12개)은 한꺼번에 받고, 큰 배경음 두 개는 기다리지 않고 뒤에서 받는다
+  /// 그래서 효과음(작은 파일들)은 한꺼번에 받고, 큰 배경음 두 개는 기다리지 않고 뒤에서 받는다
   /// (배경음은 재생할 때 스트리밍되므로 미리 받기가 끝나지 않아도 된다).
   Future<void> preload() async {
     if (disabled) return;

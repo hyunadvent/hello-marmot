@@ -210,6 +210,22 @@ SOUNDS = {
     "win": ("sfx_win", "승리 징글"),
     "sweep": ("sfx_sweep", "마지막 마멋 뒤 남은 칸이 촤르르 열림(올라가는 마림바)"),
     "lose": ("sfx_lose", "실패(처지는 네 음)"),
+    "combo1": ("sfx_combo_1", "연속으로 먹이기 1번째(한 음씩 올라감)"),
+    "combo2": ("sfx_combo_2", "연속으로 먹이기 2번째(한 음씩 올라감)"),
+    "combo3": ("sfx_combo_3", "연속으로 먹이기 3번째(한 음씩 올라감)"),
+    "combo4": ("sfx_combo_4", "연속으로 먹이기 4번째(한 음씩 올라감)"),
+    "combo5": ("sfx_combo_5", "연속으로 먹이기 5번째(한 음씩 올라감)"),
+    "combo6": ("sfx_combo_6", "연속으로 먹이기 6번째(한 음씩 올라감)"),
+    "combo7": ("sfx_combo_7", "연속으로 먹이기 7번째(한 음씩 올라감)"),
+    "combo8": ("sfx_combo_8", "연속으로 먹이기 8번째(한 음씩 올라감)"),
+    "revealMany": ("sfx_reveal_many", "여러 칸 열기(또르르 오르는 마림바)"),
+    "peek": ("sfx_peek", "숫자를 톡(둘레 덤불이 살랑)"),
+    "star1": ("sfx_star_1", "결과 첫째 별"),
+    "star2": ("sfx_star_2", "결과 둘째 별"),
+    "star3": ("sfx_star_3", "결과 셋째 별(화음)"),
+    "finale": ("sfx_finale", "모두 찾음(빰빠밤)"),
+    "friend": ("sfx_friend", "새 친구 등장(똑똑, 뾰로롱)"),
+    "gift": ("sfx_gift", "선물 받기(짤랑)"),
 }
 
 

@@ -25,6 +25,19 @@ class HapticService {
   /// 짧게: 쌀과자 메뉴, 마멋이 먹을 때 등.
   Future<void> light() => _buzz(const [25], HapticFeedback.lightImpact);
 
+  /// 맞게 먹였을 때: 톡, 톡. 연속으로 맞힐수록 조금씩 묵직해진다.
+  Future<void> feed(int combo) => _buzz([
+    18,
+    40,
+    24 + 4 * combo.clamp(1, 8),
+  ], combo >= 3 ? HapticFeedback.mediumImpact : HapticFeedback.lightImpact);
+
+  /// 판을 다 깬 순간: 빰, 빠, 밤.
+  Future<void> finale() => _buzz(const [30, 110, 30, 130, 80], HapticFeedback.heavyImpact);
+
+  /// 아주 살짝: 숫자를 톡 눌러 둘레를 볼 때.
+  Future<void> tick() => _buzz(const [10], HapticFeedback.selectionClick);
+
   /// 길게: 마멋이 도망갈 때 등.
   Future<void> heavy() => _buzz(const [90], HapticFeedback.vibrate);
 

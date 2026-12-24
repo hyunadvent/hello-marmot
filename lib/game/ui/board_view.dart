@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../app/palette.dart';
+import '../../app/widgets/sparks.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_acts.dart';
 import '../../art/marmot_sprite.dart';
@@ -71,7 +72,147 @@ class BoardView extends StatefulWidget {
   State<BoardView> createState() => _BoardViewState();
 }
 
-class _BoardViewState extends State<BoardView> {
+class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMixin {
+  final _sparks = SparkController();
+
+  /// 새 판이 열릴 때 덤불이 가운데부터 물결치며 돋아난다. 풀던 판이면 바로 보인다.
+  late final _grow = AnimationController(vsync: this, duration: const Duration(milliseconds: 720), value: 1);
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.controller;
+    c.onFx = _onFx;
+    if (!c.started && c.timing.scale > 0) {
+      _grow.forward(from: 0);
+    } else {
+      _grow.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.onFx = null;
+    _grow.dispose();
+    _sparks.dispose();
+    super.dispose();
+  }
+
+  static const _greens = [Color(0xFF9CC45E), Color(0xFFB9D67A), Color(0xFF7FA848)];
+  static const _soils = [Color(0xFFC79A6A), Color(0xFFE2C296)];
+  static const _papers = [
+    Color(0xFFF4CB6C),
+    Color(0xFFE9806E),
+    Color(0xFF9CC45E),
+    Color(0xFFFFF4DC),
+    Color(0xFF8CC7D6),
+    Color(0xFFF2A3A0),
+  ];
+
+  void _onFx(BoardFx fx) {
+    if (!mounted || widget.controller.timing.scale == 0) return;
+    final l = widget.handle.layout, cs = widget.handle.cellSize;
+    Rect rectOf(int cell) => _cellRect(l, cell, cs);
+    switch (fx) {
+      case DigFx(:final cells):
+        for (var i = 0; i < cells.length; i++) {
+          // 누른 칸은 와락, 이어 열리는 칸은 두세 알씩만.
+          _dig(rectOf(cells[i]), cs, i == 0 ? 11 : (cells.length > 24 ? 2 : 3), min(i * 14, 380) / 1000);
+        }
+      case SweepFx(:final cells):
+        for (final c in cells) {
+          _dig(rectOf(c), cs, 3, 0);
+        }
+      case FeedFx(:final cell, :final combo, :final last, :final left):
+        final r = rectOf(cell);
+        _sparks.hush();
+        _sparks.burst(r.center, reach: cs * (0.9 + 0.05 * min(combo, 8)), count: 9 + min(combo, 8));
+        _sparks.add([
+          for (var i = 0; i < 3; i++)
+            Spark(
+              at: r.center + Offset(_sparks.between(-0.3, 0.3) * cs, -cs * 0.2),
+              velocity: Offset(_sparks.between(-0.8, 0.8) * cs, -cs * _sparks.between(1.6, 2.6)),
+              life: 0.95,
+              delay: 0.12 * i,
+              size: cs * 0.13,
+              color: const Color(0xFFF2857A),
+              shape: SparkShape.heart,
+            ),
+        ]);
+        _say(praiseFor(combo), r, cs, combo);
+        // 마지막 하나가 남으면 한 번 더 두근거리게.
+        if (left == 1 && !last) {
+          _sparks.say(
+            SparkText(
+              '이제 한 마리!',
+              at: Offset(l.width * cs / 2, l.height * cs / 2),
+              size: min(38, l.width * cs / 8),
+              color: const Color(0xFFE9806E),
+              delay: 0.75,
+              life: 1.15,
+            ),
+          );
+        }
+      case CheerFx(:final cells):
+        _sparks.hush();
+        for (final c in cells) {
+          final r = rectOf(c);
+          _sparks.add([
+            for (var i = 0; i < min(10, 150 ~/ cells.length); i++)
+              Spark(
+                at: r.center,
+                velocity: Offset(_sparks.between(-3.2, 3.2) * cs, -cs * _sparks.between(5, 11)),
+                gravity: cs * 9,
+                life: _sparks.between(0.9, 1.5),
+                delay: _sparks.between(0, 0.25),
+                size: cs * _sparks.between(0.09, 0.15),
+                spin: _sparks.between(-9, 9),
+                angle: _sparks.between(0, 6),
+                color: _papers[_sparks.random.nextInt(_papers.length)],
+                shape: SparkShape.paper,
+              ),
+          ]);
+        }
+    }
+  }
+
+  /// 칸에서 풀잎과 흙 알갱이가 튀어 오른다.
+  void _dig(Rect r, double cs, int n, double delay) => _sparks.add([
+    for (var i = 0; i < n; i++)
+      () {
+        final leaf = i % 3 != 2;
+        return Spark(
+          at: r.center + Offset(_sparks.between(-0.3, 0.3) * cs, _sparks.between(-0.2, 0.2) * cs),
+          velocity: Offset(_sparks.between(-2.6, 2.6) * cs, -cs * _sparks.between(1.8, 4.6)),
+          gravity: cs * 11,
+          life: _sparks.between(0.45, 0.7),
+          delay: delay,
+          size: cs * (leaf ? _sparks.between(0.1, 0.16) : _sparks.between(0.07, 0.11)),
+          spin: _sparks.between(-9, 9),
+          angle: _sparks.between(0, 6),
+          color: leaf ? _greens[i % _greens.length] : _soils[i % _soils.length],
+          shape: leaf ? SparkShape.blade : SparkShape.crumb,
+        );
+      }(),
+  ]);
+
+  /// 칸 위에 칭찬을 띄운다. 판 밖으로 나가지 않게 안쪽으로 당긴다.
+  void _say(String text, Rect r, double cs, int combo) {
+    const colors = [Color(0xFF8DB84E), Color(0xFFE8A33C), Color(0xFFE9806E), Color(0xFFC274B4)];
+    final size = (cs * (0.4 + 0.02 * min(combo, 8))).clamp(16.0, 30.0);
+    final width = widget.handle.layout.width * cs;
+    final probe = SparkText(text, at: Offset.zero, size: size, color: colors[0]);
+    final half = min(width / 2, probe.width / 2 + size * 0.2);
+    _sparks.say(
+      SparkText(
+        text,
+        at: Offset(r.center.dx.clamp(half, width - half), r.top - size * 0.25),
+        size: size,
+        color: colors[min(combo - 1, 7) ~/ 2],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -99,6 +240,8 @@ class _BoardViewState extends State<BoardView> {
             cs: cs,
             onTap: widget.onTap,
             onLongPress: widget.onLongPress,
+            grow: _grow,
+            sparks: _sparks,
           ),
         );
       },
@@ -113,8 +256,12 @@ class _Board extends StatelessWidget {
     required this.cs,
     required this.onTap,
     required this.onLongPress,
+    required this.grow,
+    required this.sparks,
   });
 
+  final Animation<double> grow;
+  final SparkController sparks;
   final GameController controller;
   final BoardHandle handle;
   final double cs;
@@ -133,10 +280,7 @@ class _Board extends StatelessWidget {
     final frame = l.isHex ? GameArt.hexBoardSize(l.width, l.height) * cs : kSlabPadding.inflateSize(grid);
     final origin =
         l.isHex
-            ? Offset(
-              (frame.width - grid.width) / 2,
-              (frame.height - grid.height) / 2 - GameArt.hexBoardLift * cs,
-            )
+            ? Offset((frame.width - grid.width) / 2, (frame.height - grid.height) / 2 - GameArt.hexBoardLift * cs)
             : Offset(kSlabPadding.left, kSlabPadding.top);
     Rect rectOf(int cell) => _cellRect(l, cell, cs);
     bool leftHalf(int cell) => l.leftOf(cell) + 0.5 < l.width / 2 + 0.01;
@@ -180,25 +324,32 @@ class _Board extends StatelessWidget {
                       pressable: c.stateAt(i) == CellState.closed && !c.isFedAt(i),
                       onTap: () => onTap(i),
                       onLongPress: () => onLongPress(i),
-                      child: CellTile(
-                        key: ValueKey(i),
-                        row: l.rowOf(i),
-                        col: l.colOf(i),
-                        size: cs,
-                        hex: l.isHex,
-                        state: c.stateAt(i),
-                        cookies: c.cookiesAt(i),
-                        number: c.numberAt(i),
-                        fog: c.fogAt(i),
-                        dim: dim && c.remainingAt(i) == 0,
-                        weight: c.weightAt(i),
-                        timer: c.timerAt(i),
-                        isStart: start == i,
-                        eating: c.eating.contains(i),
-                        fed: c.isFedAt(i),
-                        revealDelay: c.revealOrder[i] ?? 0,
-                        sweep: c.sweeping.contains(i),
-                        stepDir: leftHalf(i) ? -1 : 1,
+                      child: _Grow(
+                        grow: grow,
+                        // 가운데에서 멀수록 늦게.
+                        late: min(1, l.distance(i, _middleOf(l)) / max(1, l.width * 0.75)),
+                        child: CellTile(
+                          key: ValueKey(i),
+                          row: l.rowOf(i),
+                          col: l.colOf(i),
+                          size: cs,
+                          hex: l.isHex,
+                          state: c.stateAt(i),
+                          cookies: c.cookiesAt(i),
+                          number: c.numberAt(i),
+                          fog: c.fogAt(i),
+                          dim: dim && c.remainingAt(i) == 0,
+                          weight: c.weightAt(i),
+                          timer: c.timerAt(i),
+                          isStart: start == i,
+                          eating: c.eating.contains(i),
+                          fed: c.isFedAt(i),
+                          revealDelay: c.revealOrder[i] ?? 0,
+                          sweep: c.sweeping.contains(i),
+                          stepDir: leftHalf(i) ? -1 : 1,
+                          nudge: c.nudges[i] ?? 0,
+                          cheer: c.cheering,
+                        ),
                       ),
                     ),
                   ),
@@ -246,6 +397,7 @@ class _Board extends StatelessWidget {
                     right: !leftHalf(f.cell),
                     boardWidth: grid.width,
                   ),
+                Positioned.fill(child: SparkLayer(controller: sparks)),
               ],
             ),
           ),
@@ -253,6 +405,41 @@ class _Board extends StatelessWidget {
       ),
     );
   }
+}
+
+int _middleOf(BoardLayout l) => l.isHex ? l.length ~/ 2 : (l.rows ~/ 2) * l.cols + l.cols ~/ 2;
+
+/// 이어 맞힌 수에 따른 칭찬.
+String praiseFor(int combo) => switch (combo) {
+  1 => '냠냠!',
+  2 => '좋아요!',
+  3 => '3연속!',
+  4 => '멋져요!',
+  5 => '5연속!',
+  6 => '대단해요!',
+  7 => '7연속!',
+  8 => '굉장해요!',
+  _ => '$combo연속!',
+};
+
+/// 판이 처음 나타날 때 칸이 쏙 돋아난다. 돋는 동안에도 누를 수 있다.
+class _Grow extends StatelessWidget {
+  const _Grow({required this.grow, required this.late, required this.child});
+  final Animation<double> grow;
+
+  /// 늦게 돋는 정도(0~1).
+  final double late;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: grow,
+    builder: (_, child) {
+      final t = ((grow.value - late * 0.55) / 0.45).clamp(0.0, 1.0);
+      return Transform.scale(scale: Curves.easeOutBack.transform(t), transformHitTests: false, child: child);
+    },
+    child: child,
+  );
 }
 
 /// 짝꿍 둘을 다 찾으면 사이에 톡 튀어나오는 하트.
@@ -341,7 +528,15 @@ class CellTile extends StatefulWidget {
     this.sweep = false,
     required this.stepDir,
     this.hex = false,
+    this.nudge = 0,
+    this.cheer = false,
   });
+
+  /// 바뀔 때마다 살랑 흔들린다(숫자를 톡 눌러 둘레를 볼 때).
+  final int nudge;
+
+  /// 판을 다 깨 먹은 마멋이 만세를 부르는 중.
+  final bool cheer;
 
   /// 육각형 칸(너비 [size], 높이는 그 1.155배). 마멋·쌀과자 그림은 네모 칸과 같은 크기로 가운데에 놓는다.
   final bool hex;
@@ -380,13 +575,14 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   late final _wake = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), value: 1);
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), value: 1);
   late final _bounce = AnimationController(vsync: this, duration: const Duration(milliseconds: 240), value: 1);
+  late final _nudge = AnimationController(vsync: this, duration: const Duration(milliseconds: 460), value: 1);
   AnimationController? _pulse;
 
   @override
   void initState() {
     super.initState();
     // 늦은 초기화를 dispose에서 처음 건드리지 않도록 미리 만든다.
-    for (final c in [_reveal, _wake, _hop, _bounce]) {
+    for (final c in [_reveal, _wake, _hop, _bounce, _nudge]) {
       c.value = 1;
     }
     _syncPulse();
@@ -407,7 +603,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     _syncPulse();
     if (old.state == CellState.closed && widget.state == CellState.opened) {
       _reveal.value = 0;
-      _reveal.duration = Duration(milliseconds: widget.sweep ? 440 : 240);
+      _reveal.duration = Duration(milliseconds: widget.sweep ? 440 : 340);
       final delay = min(widget.revealDelay * 14, 380);
       Future<void>.delayed(Duration(milliseconds: delay), () {
         if (mounted) _reveal.forward(from: 0);
@@ -425,6 +621,9 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     if (widget.fed && !old.fed) {
       _wake.forward(from: 0);
     }
+    if (widget.nudge != old.nudge) _nudge.forward(from: 0);
+    // 이 숫자의 마멋을 다 찾았다: 통 튀고 옅어진다.
+    if (widget.dim && !old.dim && old.state == CellState.opened) _bounce.forward(from: 0);
   }
 
   @override
@@ -433,6 +632,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     _wake.dispose();
     _hop.dispose();
     _bounce.dispose();
+    _nudge.dispose();
     _pulse?.dispose();
     super.dispose();
   }
@@ -458,11 +658,8 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
     filterQuality: FilterQuality.medium,
   );
 
-  Widget get _glow => Image.asset(
-    widget.hex ? GameArt.hexGlow : GameArt.glowRing,
-    fit: BoxFit.fill,
-    gaplessPlayback: true,
-  );
+  Widget get _glow =>
+      Image.asset(widget.hex ? GameArt.hexGlow : GameArt.glowRing, fit: BoxFit.fill, gaplessPlayback: true);
 
   /// 촤르르 열리는 한 칸: 덤불이 살짝 돌며 튀어 오르고, 바닥이 통통, 반짝이 하나.
   Widget _sweepPop(double t, Widget floor, Widget bush) {
@@ -499,10 +696,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final closedTile = _ground(
-      GameArt.bushAt(widget.row, widget.col),
-      GameArt.hexBushAt(widget.row, widget.col),
-    );
+    final closedTile = _ground(GameArt.bushAt(widget.row, widget.col), GameArt.hexBushAt(widget.row, widget.col));
     switch (widget.state) {
       case CellState.closed when widget.fed:
         return Stack(
@@ -529,6 +723,8 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                 weight: widget.weight,
                 seed: widget.row * 7919 + widget.col * 104729 + widget.weight,
                 intro: _wake.value < 1,
+                cheer: widget.cheer,
+                cheerDelay: (widget.row + widget.col) * 45,
               ),
             ),
             // 맞혔다는 반짝임: 마멋이 나올 때 둘레에서 한 번.
@@ -558,7 +754,18 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            closedTile,
+            AnimatedBuilder(
+              animation: _nudge,
+              builder: (_, child) {
+                final v = _nudge.value;
+                if (v == 1) return child!;
+                return Transform.rotate(
+                  angle: sin(v * pi * 5) * (1 - v) * 0.13,
+                  child: Transform.scale(scale: 1 + 0.07 * sin(pi * v), child: child),
+                );
+              },
+              child: closedTile,
+            ),
             if (widget.cookies > 0)
               ScaleTransition(
                 scale: Tween(begin: 1.3, end: 1.0).animate(CurvedAnimation(parent: _bounce, curve: Curves.easeOutBack)),
@@ -571,10 +778,7 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                 width: s * GameArt.glowRingScale,
                 height: _h * GameArt.glowRingScale,
                 child: IgnorePointer(
-                  child: FadeTransition(
-                    opacity: Tween(begin: 0.45, end: 1.0).animate(_pulse!),
-                    child: _glow,
-                  ),
+                  child: FadeTransition(opacity: Tween(begin: 0.45, end: 1.0).animate(_pulse!), child: _glow),
                 ),
               ),
           ],
@@ -587,21 +791,27 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
           animation: _reveal,
           builder: (context, child) {
             if (widget.sweep && _reveal.value < 1) return _sweepPop(_reveal.value, child!, closedTile);
-            final v = Curves.easeOut.transform(_reveal.value);
+            final t = _reveal.value, v = Curves.easeOut.transform(t);
             return Stack(
               alignment: Alignment.center,
               clipBehavior: Clip.none,
               children: [
-                child!,
-                if (v < 1) Opacity(opacity: 1 - v, child: Transform.scale(scale: 1 - 0.35 * v, child: closedTile)),
+                // 바닥은 통 튀어 자리 잡고, 덤불은 뽑히듯 들리며 사라진다.
+                Transform.scale(scale: t == 1 ? 1 : 0.78 + 0.22 * Curves.easeOutBack.transform(t), child: child),
+                if (v < 1)
+                  Opacity(
+                    opacity: 1 - v,
+                    child: Transform.translate(
+                      offset: Offset(0, -s * 0.22 * v),
+                      child: Transform.scale(scale: 1 + 0.14 * v, child: closedTile),
+                    ),
+                  ),
               ],
             );
           },
           child: Stack(
             children: [
-              alt
-                  ? _ground(GameArt.sandAt(1, 0), GameArt.hexSandAlt)
-                  : _ground(GameArt.sand, GameArt.hexSand),
+              alt ? _ground(GameArt.sandAt(1, 0), GameArt.hexSandAlt) : _ground(GameArt.sand, GameArt.hexSand),
               if (fog != null) _ground(GameArt.fog, GameArt.hexFog),
               if (n > 0)
                 Positioned.fill(
@@ -609,14 +819,22 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
                     child: AnimatedOpacity(
                       duration: const Duration(milliseconds: 200),
                       opacity: widget.dim ? 0.3 : 1,
-                      child: Text(
-                        fog == null ? '$n' : '$n~${n + 1}',
-                        style: TextStyle(
-                          fontFamily: 'Jua',
-                          fontSize: s * (fog == null ? 0.6 : 0.4),
-                          height: 1.0,
-                          color: sniffColor(n),
-                          shadows: const [Shadow(color: Color(0x80FFF4DC), offset: Offset(0, 1.5))],
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([_nudge, _bounce]),
+                        builder:
+                            (_, child) => Transform.scale(
+                              scale: 1 + 0.2 * sin(pi * _nudge.value) + 0.35 * sin(pi * _bounce.value),
+                              child: child,
+                            ),
+                        child: Text(
+                          fog == null ? '$n' : '$n~${n + 1}',
+                          style: TextStyle(
+                            fontFamily: 'Jua',
+                            fontSize: s * (fog == null ? 0.6 : 0.4),
+                            height: 1.0,
+                            color: sniffColor(n),
+                            shadows: const [Shadow(color: Color(0x80FFF4DC), offset: Offset(0, 1.5))],
+                          ),
                         ),
                       ),
                     ),
@@ -690,7 +908,18 @@ class _CellTileState extends State<CellTile> with TickerProviderStateMixin {
 /// 시간표는 칸마다 다른 씨앗(칸 위치)으로 정해 판 전체가 한꺼번에 똑같이 움직이지 않는다.
 /// 모든 프레임의 배에 무게 숫자가 그려져 있다.
 class _FedMarmot extends StatefulWidget {
-  const _FedMarmot({required this.size, required this.weight, required this.seed, this.intro = false});
+  const _FedMarmot({
+    required this.size,
+    required this.weight,
+    required this.seed,
+    this.intro = false,
+    this.cheer = false,
+    this.cheerDelay = 0,
+  });
+
+  /// 모두 찾아 만세를 부르는 중. [cheerDelay]ms 뒤에 시작해 파도처럼 번진다.
+  final bool cheer;
+  final int cheerDelay;
 
   final double size;
   final int weight;
@@ -715,6 +944,16 @@ class _FedMarmotState extends State<_FedMarmot> {
   bool _precached = false;
 
   MarmotSize get _kind => _sizeOf(widget.weight);
+
+  @override
+  void didUpdateWidget(_FedMarmot old) {
+    super.didUpdateWidget(old);
+    if (widget.cheer && !old.cheer) {
+      _timer?.cancel();
+      _queue.clear();
+      _timer = Timer(Duration(milliseconds: widget.cheerDelay), _next);
+    }
+  }
 
   @override
   void initState() {
@@ -776,7 +1015,9 @@ class _FedMarmotState extends State<_FedMarmot> {
 
   void _next() {
     if (!mounted) return;
-    if (_queue.isEmpty) {
+    if (_queue.isEmpty && widget.cheer) {
+      _queue.addAll(const [('cheer1', 210), ('cheer0', 170)]);
+    } else if (_queue.isEmpty) {
       _resting ? _queueAct() : _queueRest();
     }
     final (frame, ms) = _queue.removeAt(0);

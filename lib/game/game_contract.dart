@@ -62,6 +62,8 @@ class GameOutcome {
     required this.seconds,
     required this.fedMarmots,
     required this.nextAction,
+    this.bestCombo = 0,
+    this.beatPar = false,
   });
 
   final GameLaunch launch;
@@ -71,4 +73,8 @@ class GameOutcome {
   final int seconds;
   final Map<int, int> fedMarmots; // 무게 → 정확히 먹인 수 (도감·기록용)
   final NextAction nextAction;
+
+  /// 틀리지 않고 이어 먹인 가장 긴 수, 기준 시간 안에 깼는지(오늘 할 일용).
+  final int bestCombo;
+  final bool beatPar;
 }

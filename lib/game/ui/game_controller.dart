@@ -18,6 +18,40 @@ class FleeFx {
   final int weight;
 }
 
+/// 판 위에 튀는 연출 신호. 판 그림([BoardView])이 받아 알갱이와 글자로 그린다.
+sealed class BoardFx {
+  const BoardFx();
+}
+
+/// 칸이 열려 풀잎과 흙이 튄다. [cells]는 열린 차례.
+class DigFx extends BoardFx {
+  const DigFx(this.cells);
+  final List<int> cells;
+}
+
+/// 맞게 먹였다. [combo]는 틀리지 않고 이어 맞힌 수, [last]면 판의 마지막 마멋.
+class FeedFx extends BoardFx {
+  const FeedFx(this.cell, this.combo, {this.last = false, this.left = 0});
+  final int cell;
+  final int combo;
+  final bool last;
+
+  /// 아직 못 찾은 마멋 수.
+  final int left;
+}
+
+/// 물결처럼 저절로 열리는 칸들.
+class SweepFx extends BoardFx {
+  const SweepFx(this.cells);
+  final List<int> cells;
+}
+
+/// 다 찾은 마멋들이 만세를 부른다.
+class CheerFx extends BoardFx {
+  const CheerFx(this.cells);
+  final List<int> cells;
+}
+
 /// 연출 속도. 테스트에서 0으로 줄일 수 있다.
 class PlaybackTiming {
   const PlaybackTiming({this.scale = 1.0});
@@ -63,6 +97,19 @@ class GameController extends ChangeNotifier {
 
   /// 첫 칸을 연 뒤 열어 줄 안전한 칸 수(연속 성공 선물).
   final int gift;
+
+  /// 판 위에 튀는 연출 신호를 받을 곳(판 그림이 끼운다).
+  void Function(BoardFx fx)? onFx;
+
+  /// 틀리지 않고 이어 맞게 먹인 수와, 이 판에서 가장 길게 이은 수.
+  int combo = 0;
+  int bestCombo = 0;
+
+  /// 숫자를 톡 눌러 살랑 흔든 횟수(칸 번호 → 번호). 바뀐 칸이 흔들린다.
+  final Map<int, int> nudges = {};
+
+  /// 판을 다 깨 마멋들이 함께 만세를 부르는 중.
+  bool cheering = false;
 
   /// 판이 끝났을 때(클리어·실패). 연출이 끝난 뒤 한 번.
   void Function(GameStatus status)? onEnd;
@@ -325,13 +372,29 @@ class GameController extends ChangeNotifier {
         _run([...events, if (fresh && gift > 0) ..._game!.openGift(gift)]);
       }
     } else if (s == CellState.opened) {
-      if ((numberAt(cell) ?? 0) == 0) return;
-      if (!doubleTap) return;
+      if ((numberAt(cell) ?? fogAt(cell) ?? 0) == 0) return;
+      if (!doubleTap) {
+        _peekAround(cell);
+        return;
+      }
       _lastTapCell = null;
       if (!_allowed(ChordInput(cell))) return;
       _run(_game!.chord(cell));
     }
   }
+
+  /// 숫자 칸을 톡: 그 숫자가 세는 닫힌 칸들이 살랑 흔들려 어디를 보는지 알려 준다.
+  void _peekAround(int cell) {
+    nudges[cell] = (nudges[cell] ?? 0) + 1;
+    for (final n in layout.neighbors[cell]) {
+      if (_vState[n] == CellState.closed && !_vFed.contains(n)) nudges[n] = (nudges[n] ?? 0) + 1;
+    }
+    AudioService.instance.playSfx(Sfx.peek);
+    HapticService.instance.tick();
+    notifyListeners();
+  }
+
+  void _missed() => combo = 0;
 
   /// 길게 누르기: 쌀과자 메뉴를 열어도 되면 true.
   bool canOpenMenu(int cell) {
@@ -397,6 +460,8 @@ class GameController extends ChangeNotifier {
     _game = spec.needsGeneration ? null : createGame(launch);
     busy = false;
     hint = null;
+    combo = bestCombo = 0;
+    cheering = false;
     _dropTails();
     revealOrder.clear();
     sweeping.clear();
@@ -505,8 +570,9 @@ class GameController extends ChangeNotifier {
             revealOrder[cells[i]] = i;
             _vState[cells[i]] = CellState.opened;
           }
-          audio.playSfx(Sfx.reveal);
+          audio.playSfx(cells.length < 4 ? Sfx.reveal : Sfx.revealMany);
           haptic.open(cells.length);
+          onFx?.call(DigFx(cells));
           notifyListeners();
           if (!free || !identical(e, events.last)) await _wait(min(90 + cells.length * 14, 420));
         case RestOpened(:final cells):
@@ -520,6 +586,7 @@ class GameController extends ChangeNotifier {
             sweeping.add(c);
             _vState[c] = CellState.opened;
             audio.playSfx(Sfx.star);
+            onFx?.call(SweepFx([c]));
             haptic.light();
             notifyListeners();
             await _wait(300);
@@ -550,6 +617,7 @@ class GameController extends ChangeNotifier {
           lastMarmot = fed.last.$1;
           await _marmotStep(e, eatMs: sweepNext ? 620 : 900); // 마지막 마멋이면 곧바로 촤르르
         case EmptyGuessed(:final cell, :final heartsLeft):
+          _missed();
           haptic.heavy();
           heartLostCell = cell;
           _vHearts = heartsLeft + _heartsPending;
@@ -567,6 +635,7 @@ class GameController extends ChangeNotifier {
         case GameFailed():
           ended = GameStatus.failed;
         case UndoApplied():
+          _missed();
           _dropTails();
           _syncFromGame();
           audio.playSfx(Sfx.pickup);
@@ -582,6 +651,8 @@ class GameController extends ChangeNotifier {
     // 앞 수의 마멋이 아직 달아나는 중이면 결과 화면은 그 뒤에 띄운다.
     if (ended != null) await Future.wait(_tails.toList());
     if (_disposed) return;
+    if (ended == GameStatus.cleared) await _cheer();
+    if (_disposed) return;
     _syncFromGame();
     busy = false;
     audio.setBgmFast(_vTimers.isNotEmpty);
@@ -592,6 +663,17 @@ class GameController extends ChangeNotifier {
       audio.setBgmFast(false);
       onEnd?.call(ended);
     }
+  }
+
+  /// 다 찾았다! 먹은 마멋들이 함께 만세를 부르며 색종이를 뿌린다.
+  Future<void> _cheer() async {
+    if (gate != null || timing.scale == 0 || _vFed.isEmpty) return;
+    cheering = true;
+    onFx?.call(CheerFx(_vFed.toList()));
+    AudioService.instance.playSfx(Sfx.finale);
+    HapticService.instance.finale();
+    notifyListeners();
+    await _wait(800);
   }
 
   /// 여기부터 끝까지가 마멋 한 마리의 마무리 연출뿐이라 뒤에서 돌려도 되는 자리.
@@ -662,9 +744,14 @@ class GameController extends ChangeNotifier {
         for (final (c, _) in fed) {
           _vFed.add(c);
           eating.add(c);
+          combo++;
+          bestCombo = max(bestCombo, combo);
+          final left = remainingOf(1) + remainingOf(2) + remainingOf(3);
+          onFx?.call(FeedFx(c, combo, last: left == 0, left: left));
         }
         audio.playSfx(Sfx.eat);
-        haptic.light();
+        audio.playSfx(Sfx.combo(combo));
+        haptic.feed(combo);
         notifyListeners();
         await _wait(eatMs);
         if (gone()) return;
@@ -677,6 +764,7 @@ class GameController extends ChangeNotifier {
         _vTimers.remove(cell);
         _vState[cell] = CellState.fled;
         _held.remove(cell);
+        _missed();
         audio.playSfx(Sfx.flee);
         haptic.heavy();
         if (timing.scale > 0) {
@@ -720,6 +808,7 @@ class GameController extends ChangeNotifier {
         sweeping.add(c);
         _vState[c] = CellState.opened;
       }
+      onFx?.call(SweepFx(wave));
       haptic.sweepTick(last: --left == 0);
       notifyListeners();
       await _wait(step);
@@ -758,6 +847,8 @@ class GameController extends ChangeNotifier {
       seconds: secs,
       fedMarmots: g?.fedMarmots ?? const {1: 0, 2: 0, 3: 0},
       nextAction: action,
+      bestCombo: bestCombo,
+      beatPar: (g?.isCleared ?? false) && g!.parSeconds > 0 && secs <= g.parSeconds,
     );
   }
 

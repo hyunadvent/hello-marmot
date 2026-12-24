@@ -8,6 +8,8 @@ import '../game/game_contract.dart';
 import 'board_save.dart';
 import 'burrow.dart';
 import 'daily_progress.dart';
+import 'friends.dart';
+import 'missions.dart';
 import 'save_models.dart';
 import 'toss_bridge.dart';
 
@@ -33,6 +35,10 @@ class SaveService extends ChangeNotifier {
     _dailyClear = null;
     return c;
   }
+
+  /// 방금 끝난 판에서 찍은 친구 발자국과 새로 다 한 할 일. 결과 창이 보여 준다.
+  FriendStep? lastFriendStep;
+  List<Mission> lastMissions = const [];
 
   GameSettings get settings => data.settings;
 
@@ -80,6 +86,8 @@ class SaveService extends ChangeNotifier {
     data = SaveData();
     _dailyClear = null;
     _appliedEarly = null;
+    lastFriendStep = null;
+    lastMissions = const [];
     await BoardSave.instance.clear();
     return _commit();
   }
@@ -88,6 +96,52 @@ class SaveService extends ChangeNotifier {
   Future<void> markDailySeen(String what) {
     data.daily.seen.add(what);
     return _commit();
+  }
+
+  /// 오늘 할 일을 날짜에 맞춘다(날이 바뀌었으면 새로 뽑는다).
+  bool _rollMissions() =>
+      data.missions.roll(now(), dailyOpen: data.dailyUnlocked, endlessOpen: data.endlessUnlocked);
+
+  /// 로비를 보일 때 부른다. 새로 뽑았을 때만 저장한다.
+  Future<void> refreshMissions() async {
+    if (_rollMissions()) await _commit();
+  }
+
+  /// 다 한 일의 별을 받는다. 받은 별 수.
+  Future<int> claimMission(Mission m) async {
+    if (!m.ready || !data.missions.missions.contains(m)) return 0;
+    m.claimed = true;
+    data.bonus.total += MissionBoard.starsEach;
+    await _commit();
+    return MissionBoard.starsEach;
+  }
+
+  /// 셋을 다 한 선물 상자를 연다. 받은 별 수.
+  Future<int> claimChest() async {
+    if (!data.missions.chestReady) return 0;
+    data.missions.chestClaimed = true;
+    data.bonus.total += MissionBoard.chestStars;
+    await _commit();
+    return MissionBoard.chestStars;
+  }
+
+  /// 로비에 함께 설 친구를 정한다(null이면 기본 마멋).
+  Future<void> setBuddy(MarmotFriend? f) {
+    if (f == null || data.friends.met.contains(f)) data.friends.buddy = f;
+    return _commit();
+  }
+
+  /// 이 판으로 찍을 발자국: 처음 깨거나 별을 늘리면 1, 하트를 다 지켰으면 하나 더.
+  /// 이미 별 셋인 스테이지와 오늘 깬 오늘의 마멋을 다시 하는 것은 세지 않는다.
+  int _friendSteps(GameOutcome o) {
+    if (!o.cleared) return 0;
+    final fresh = switch (o.launch) {
+      StageLaunch(:final stage) => o.stars > (data.stageStars[stage] ?? 0),
+      DailyLaunch(:final date) => !data.daily.isDone(date),
+      EndlessLaunch() => true,
+      TutorialLaunch() => false,
+    };
+    return fresh ? (o.stars >= 3 ? 2 : 1) : 0;
   }
 
   /// 가구를 별(도장 전용 가구는 도장)로 사서 바로 놓는다. 이미 있거나 값이 모자라면 아무 일도 없이 false.
@@ -149,6 +203,10 @@ class SaveService extends ChangeNotifier {
 
     // 풀던 판을 남겨 두고 나왔으면 아직 진 것이 아니다.
     if (!o.cleared && BoardSave.instance.find(launch) != null) return _commit();
+
+    _rollMissions();
+    lastFriendStep = data.friends.walk(_friendSteps(o));
+    lastMissions = data.missions.apply(o);
 
     String title;
     if (launch is StageLaunch) {

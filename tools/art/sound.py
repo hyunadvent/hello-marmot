@@ -293,6 +293,105 @@ def sfx_sweep():
     return mix(end + 0.6, parts)
 
 
+# ---------------------------------------------------------------- 손맛(연속 성공·별·친구·선물)
+
+COMBO = (72, 74, 76, 79, 81, 84, 86, 88)  # 맞힐 때마다 한 계단씩 오르는 오음계
+
+
+def sfx_combo(k):
+    """연속으로 먹인 k번째(0부터): 마림바 한 음 + 옥타브 위 종. 오를수록 화음이 두꺼워진다."""
+    m = COMBO[k]
+    parts = [(0, marimba(note_hz(m), 0.5, 0.9)), (0.045, bell(note_hz(m + 12), 0.55, 0.32))]
+    if k >= 2:
+        parts.append((0.07, marimba(note_hz(m + 7), 0.4, 0.4)))
+    if k >= 5:
+        parts.append((0.11, bell(note_hz(m + 19), 0.5, 0.22)))
+    return mix(0.65, parts)
+
+
+def sfx_reveal_many():
+    """여러 칸이 한꺼번에 열림: 풀 스치는 소리 위로 또르르 오르는 마림바."""
+    global rng
+    rng = np.random.default_rng(21)
+    parts = []
+    for k, m in enumerate((67, 72, 74, 76, 79)):
+        parts.append((k * 0.05, marimba(note_hz(m), 0.26, 0.4 + 0.05 * k)))
+    for k in range(9):
+        d = rng.uniform(0.02, 0.05)
+        parts.append((k * 0.032, bandpass(noise(d), 2500, 7000) * env(int(SR * d), 0.002, d * 0.4) * rng.uniform(0.4, 0.8)))
+    return mix(0.5, parts)
+
+
+def sfx_peek():
+    """숫자를 톡: 둘레 덤불이 살랑이는 작은 소리."""
+    global rng
+    rng = np.random.default_rng(22)
+    parts = [(0, marimba(note_hz(84), 0.12, 0.5))]
+    for k in range(3):
+        d = 0.035
+        parts.append((0.02 + k * 0.03, bandpass(noise(d), 3000, 7000) * env(int(SR * d), 0.002, 0.012) * 0.35))
+    return mix(0.2, parts)
+
+
+def sfx_star_n(k):
+    """결과 화면 별: 쾅 박히는 낮은 통 + 한 음씩 높아지는 종. 셋째는 화음."""
+    m = (79, 83, 86)[k]
+    parts = [(0, sweep(190, 90, 0.12) * env(int(SR * 0.12), 0.001, 0.05) * 0.7)]
+    parts.append((0.0, bell(note_hz(m), 0.7, 0.8)))
+    parts.append((0.03, marimba(note_hz(m), 0.4, 0.6)))
+    if k == 2:
+        for j, n in enumerate((91, 95, 98)):
+            parts.append((0.07 + j * 0.055, bell(note_hz(n), 0.8, 0.35)))
+    return mix(0.7 if k < 2 else 1.1, parts)
+
+
+def sfx_finale():
+    """모두 찾았을 때: 빰빠밤! 마림바 화음 셋 뒤에 종이 흩날린다."""
+    parts = []
+    for t0, chord, v in ((0, (67, 72, 76), 0.6), (0.14, (69, 74, 77), 0.65), (0.30, (72, 76, 79, 84), 0.9)):
+        for n in chord:
+            parts.append((t0, marimba(note_hz(n), 0.35 if t0 < 0.3 else 1.1, v)))
+        parts.append((t0, tri(note_hz(chord[0] - 24), 0.2 if t0 < 0.3 else 0.8, 0.45)))
+        parts.append((t0, sweep(150, 55, 0.14) * env(int(SR * 0.14), 0.001, 0.06) * 0.8))
+    for j, n in enumerate((84, 88, 91, 96, 100)):
+        parts.append((0.42 + j * 0.07, bell(note_hz(n), 0.8, 0.26)))
+    return mix(1.6, parts)
+
+
+def sfx_friend():
+    """새 친구 등장: 똑똑 → 뾰로롱."""
+    parts = []
+    for t0 in (0, 0.13):
+        parts.append((t0, sweep(520, 380, 0.06) * env(int(SR * 0.06), 0.001, 0.018)))
+    for j, n in enumerate((72, 76, 79, 84, 88, 91)):
+        parts.append((0.42 + j * 0.06, bell(note_hz(n), 0.8, 0.4)))
+        parts.append((0.42 + j * 0.06, marimba(note_hz(n), 0.4, 0.4)))
+    for n in (84, 88, 91):
+        parts.append((0.85, bell(note_hz(n), 1.0, 0.35)))
+    return mix(1.9, parts)
+
+
+def sfx_gift():
+    """선물 받기: 차르륵 짤랑."""
+    parts = []
+    for j, n in enumerate((86, 91, 95, 98)):
+        parts.append((j * 0.045, bell(note_hz(n), 0.5, 0.45)))
+    parts.append((0.0, sweep(500, 1300, 0.1) * env(int(SR * 0.1), 0.002, 0.04) * 0.5))
+    return mix(0.75, parts)
+
+
+def juice() -> None:
+    for k in range(len(COMBO)):
+        write(f"sfx_combo_{k + 1}", sfx_combo(k), peak=0.7, fade=0.04)
+    write("sfx_reveal_many", sfx_reveal_many(), peak=0.8, fade=0.03)
+    write("sfx_peek", sfx_peek(), peak=0.4)
+    for k in range(3):
+        write(f"sfx_star_{k + 1}", sfx_star_n(k), fade=0.05)
+    write("sfx_finale", sfx_finale(), fade=0.08)
+    write("sfx_friend", sfx_friend(), fade=0.08)
+    write("sfx_gift", sfx_gift(), fade=0.05)
+
+
 def main() -> None:
     write("sfx_reveal", sfx_open())
     write("sfx_eat", sfx_feed())
@@ -309,6 +408,7 @@ def main() -> None:
     write("bgm_normal", bgm(104, False), peak=0.6, fade=0)
     write("bgm_fast", bgm(140, True), peak=0.6, fade=0)
     write("sfx_sweep", sfx_sweep(), fade=0.05)
+    juice()
 
 
 if __name__ == "__main__":

@@ -379,7 +379,20 @@ class _StarCount extends StatelessWidget {
         children: [
           Image.asset(Wood.starFull, width: 24, height: 24),
           const SizedBox(width: 4),
-          PillText(Text('$stars', style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1))),
+          PillText(
+            Text.rich(
+              TextSpan(
+                text: '$stars',
+                children: const [
+                  TextSpan(
+                    text: '/${AppConstants.stageCount * 3}',
+                    style: TextStyle(color: Wood.textSub, fontSize: 13),
+                  ),
+                ],
+              ),
+              style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1),
+            ),
+          ),
         ],
       ),
     );

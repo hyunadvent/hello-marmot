@@ -42,8 +42,9 @@ void main() {
       await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const LobbyScreen()));
       await t.pump(const Duration(milliseconds: 800));
       expect(t.getRect(find.text('여덟글자마멋이름')).height, greaterThan(10));
-      await t.tap(find.text('마멋 도감'));
+      await t.tap(find.text('도감'));
       await t.pump(const Duration(milliseconds: 300));
+      await t.dragUntilVisible(find.text('먹인 수 12,345'), find.byType(ListView), const Offset(0, -80));
       expect(find.text('먹인 수 12,345'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());

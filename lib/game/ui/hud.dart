@@ -116,21 +116,26 @@ class TopHud extends StatelessWidget {
                               child: _Pill(
                                 key: keys.pouch,
                                 padding: const EdgeInsets.fromLTRB(9, 4, 13, 7),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Image.asset(ArtAssets.riceBag, width: 28, height: 30),
-                                    const SizedBox(width: 4),
-                                    PillText(Text(
-                                      'x$pouch',
-                                      style: TextStyle(
-                                        fontFamily: _jua,
-                                        fontSize: 21,
-                                        height: 1.1,
-                                        color: pouch < 0 ? Palette.heart : Palette.outline,
+                                child: _Bump(
+                                  value: pouch,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Image.asset(ArtAssets.riceBag, width: 28, height: 30),
+                                      const SizedBox(width: 4),
+                                      PillText(
+                                        Text(
+                                          'x$pouch',
+                                          style: TextStyle(
+                                            fontFamily: _jua,
+                                            fontSize: 21,
+                                            height: 1.1,
+                                            color: pouch < 0 ? Palette.heart : Palette.outline,
+                                          ),
+                                        ),
                                       ),
-                                    )),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -151,15 +156,17 @@ class TopHud extends StatelessWidget {
                                     ValueListenableBuilder<int>(
                                       valueListenable: c.seconds,
                                       builder:
-                                          (_, s, __) => PillText(Text(
-                                            formatTime(s),
-                                            style: const TextStyle(
-                                              fontFamily: _jua,
-                                              fontSize: 20,
-                                              height: 1.1,
-                                              color: Palette.outline,
+                                          (_, s, __) => PillText(
+                                            Text(
+                                              formatTime(s),
+                                              style: const TextStyle(
+                                                fontFamily: _jua,
+                                                fontSize: 20,
+                                                height: 1.1,
+                                                color: Palette.outline,
+                                              ),
                                             ),
-                                          )),
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -182,6 +189,45 @@ class TopHud extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [value]가 바뀔 때마다 통 튀는 자식(주머니·남은 마멋 수).
+class _Bump extends StatefulWidget {
+  const _Bump({required this.value, required this.child});
+  final int value;
+  final Widget child;
+
+  @override
+  State<_Bump> createState() => _BumpState();
+}
+
+class _BumpState extends State<_Bump> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 340), value: 1);
+  }
+
+  @override
+  void didUpdateWidget(_Bump old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    builder: (_, child) => Transform.scale(scale: 1 + 0.22 * sin(pi * _c.value) * (1 - 0.4 * _c.value), child: child),
+    child: widget.child,
+  );
 }
 
 /// 하단: 실행 취소 · 힌트 · 기다리기(타이머 중에만).
@@ -209,7 +255,13 @@ class BottomHud extends StatelessWidget {
             enabled: c.canUndo,
             onTap: c.undo,
           ),
-          _HudButton(key: keys.hint, asset: GameArt.iconBulb, label: '힌트', enabled: !c.busy, onTap: c.requestHint),
+          _HudButton(
+            key: keys.hint,
+            asset: GameArt.iconBulb,
+            label: '힌트',
+            enabled: !c.busy && !c.cheering && (c.game?.isPlaying ?? true),
+            onTap: c.requestHint,
+          ),
           if (showPass) SizedBox(key: keys.pass, width: 84, child: _PassButton(enabled: c.canPass, onTap: c.pass)),
         ],
       ),
@@ -355,30 +407,35 @@ class _RemainingRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: _Pill(
                 padding: const EdgeInsets.fromLTRB(7, 2, 12, 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // 그림 위쪽이 비어 있어 살짝 올려야 알약 가운데에 앉는다.
-                    Transform.translate(
-                      offset: const Offset(0, -2),
-                      child: SizedBox(
-                        width: 34,
-                        height: 34,
-                        child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
+                child: _Bump(
+                  value: c.remainingOf(w),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // 그림 위쪽이 비어 있어 살짝 올려야 알약 가운데에 앉는다.
+                      Transform.translate(
+                        offset: const Offset(0, -2),
+                        child: SizedBox(
+                          width: 34,
+                          height: 34,
+                          child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 3),
-                    PillText(Text(
-                      'x${c.remainingOf(w)}',
-                      style: TextStyle(
-                        fontFamily: _jua,
-                        fontSize: 19,
-                        height: 1.1,
-                        color: c.remainingOf(w) == 0 ? Palette.grassDark : Palette.outline,
+                      const SizedBox(width: 3),
+                      PillText(
+                        Text(
+                          'x${c.remainingOf(w)}',
+                          style: TextStyle(
+                            fontFamily: _jua,
+                            fontSize: 19,
+                            height: 1.1,
+                            color: c.remainingOf(w) == 0 ? Palette.grassDark : Palette.outline,
+                          ),
+                        ),
                       ),
-                    )),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

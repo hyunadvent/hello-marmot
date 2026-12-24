@@ -71,8 +71,14 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: const LobbyScreen()));
     await tester.pump();
     expect(find.text('출발!'), findsOneWidget);
+    expect(find.text('오늘 할 일'), findsOneWidget);
+    await tester.tap(find.text('기록'));
+    await tester.pump();
     expect(find.textContaining('스테이지 1 클리어!'), findsOneWidget);
-    await tester.tap(find.text('마멋 도감').last);
+    await tester.tap(find.text('도감'));
+    await tester.pump();
+    expect(find.text('찾아온 친구들'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('먹인 수 3'), 150, scrollable: find.byType(Scrollable).last);
     await tester.pump();
     expect(find.text('작은 마멋'), findsOneWidget);
     expect(find.text('먹인 수 3'), findsOneWidget);

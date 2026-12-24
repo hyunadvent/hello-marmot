@@ -1,6 +1,8 @@
 import '../app/app_constants.dart';
 import 'burrow.dart';
 import 'daily_progress.dart';
+import 'friends.dart';
+import 'missions.dart';
 
 /// 설정값.
 class GameSettings {
@@ -139,6 +141,8 @@ class SaveData {
     DailyProgress? daily,
     BurrowData? burrow,
     BonusStars? bonus,
+    FriendBook? friends,
+    MissionBoard? missions,
   })  : stageStars = stageStars ?? {},
         stageBest = stageBest ?? {},
         endlessBest = endlessBest ?? {},
@@ -146,7 +150,9 @@ class SaveData {
         records = records ?? [],
         daily = daily ?? DailyProgress(),
         burrow = burrow ?? BurrowData(),
-        bonus = bonus ?? BonusStars();
+        bonus = bonus ?? BonusStars(),
+        friends = friends ?? FriendBook(),
+        missions = missions ?? MissionBoard();
 
   String playerName;
   int exp;
@@ -179,6 +185,12 @@ class SaveData {
 
   /// 무한 모드와 오늘의 마멋 도장으로 받은 굴 꾸미기 별.
   final BonusStars bonus;
+
+  /// 만난 마멋 친구들.
+  final FriendBook friends;
+
+  /// 오늘 할 일.
+  final MissionBoard missions;
 
   /// 한 판으로 얻는 경험치.
   static int expFor({required bool cleared, required int stars}) => cleared ? 30 + stars * 10 : 5;
@@ -239,6 +251,8 @@ class SaveData {
         'daily': daily.toJson(),
         'burrow': burrow.toJson(),
         'bonus': bonus.toJson(),
+        'friends': friends.toJson(),
+        'missions': missions.toJson(),
       };
 
   factory SaveData.fromJson(Map<String, dynamic> j) => SaveData(
@@ -262,5 +276,7 @@ class SaveData {
         daily: DailyProgress.fromJson((j['daily'] as Map?)?.cast<String, dynamic>() ?? {}),
         burrow: BurrowData.fromJson((j['burrow'] as Map?)?.cast<String, dynamic>() ?? {}),
         bonus: BonusStars.fromJson((j['bonus'] as Map?)?.cast<String, dynamic>() ?? {}),
+        friends: FriendBook.fromJson((j['friends'] as Map?)?.cast<String, dynamic>() ?? {}),
+        missions: MissionBoard.fromJson((j['missions'] as Map?)?.cast<String, dynamic>() ?? {}),
       );
 }

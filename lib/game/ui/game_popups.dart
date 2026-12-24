@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../app/format.dart';
@@ -5,6 +7,8 @@ import '../../app/widgets/widgets.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../services/audio_service.dart';
+import '../../services/friends.dart';
+import '../../services/haptic_service.dart';
 import '../../services/next_goal.dart';
 import '../engine/engine.dart';
 import 'game_art.dart';
@@ -93,6 +97,9 @@ Future<ResultChoice> showResultPopup(
   int? streak,
   int nextStage = 1,
   String? starNote,
+  FriendStep? friendStep,
+  MarmotFriend? buddy,
+  List<String> missionsDone = const [],
 }) async {
   final r = await showMarmotPopup<ResultChoice>(
     context,
@@ -110,6 +117,9 @@ Future<ResultChoice> showResultPopup(
         streak: streak,
         nextStage: nextStage,
         starNote: starNote,
+        friendStep: friendStep,
+        buddy: buddy,
+        missionsDone: missionsDone,
       ),
     ),
     actions:
@@ -158,7 +168,19 @@ class _ResultBody extends StatefulWidget {
     this.streak,
     required this.nextStage,
     this.starNote,
+    this.friendStep,
+    this.buddy,
+    this.missionsDone = const [],
   });
+
+  /// 새 친구 쪽으로 찍은 발자국.
+  final FriendStep? friendStep;
+
+  /// 함께 기뻐해 줄 친구(없으면 손 흔드는 마멋).
+  final MarmotFriend? buddy;
+
+  /// 이 판으로 새로 다 한 오늘 할 일.
+  final List<String> missionsDone;
   final int stars;
   final ScoreBreakdown score;
   final int seconds;
@@ -181,6 +203,16 @@ class _ResultBodyState extends State<_ResultBody> {
   /// 별이 다 뜬 뒤 점수를 센다.
   bool _count = false;
 
+  /// 점수를 눌러 펼친 자세한 내역.
+  bool _detail = false;
+  final _sparks = SparkController();
+
+  @override
+  void dispose() {
+    _sparks.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -192,7 +224,15 @@ class _ResultBodyState extends State<_ResultBody> {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
       setState(() => _shown = i + 1);
-      AudioService.instance.playSfx(Sfx.star);
+      AudioService.instance.playSfx(Sfx.starAt(i + 1));
+      HapticService.instance.feed(1 + i * 3);
+      // 별이 박히는 순간(0.16초 뒤)에 반짝이가 튄다. 가운데 별은 조금 위.
+      _sparks.burst(
+        Offset(140 + (i - 1) * 64, i == 1 ? 34 : 50),
+        reach: i == 2 ? 58 : 44,
+        count: 8 + i * 3,
+        delay: 0.16,
+      );
     }
     await Future<void>.delayed(const Duration(milliseconds: 150));
     if (mounted) setState(() => _count = true);
@@ -259,18 +299,35 @@ class _ResultBodyState extends State<_ResultBody> {
                   for (var i = 0; i < 3; i++)
                     Padding(
                       padding: EdgeInsets.only(bottom: i == 1 ? 14 : 0, left: 3, right: 3),
-                      child: AnimatedScale(
-                        scale: i < _shown ? 1 : 0.8,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutBack,
-                        child: Image.asset(
-                          i < _shown ? ArtAssets.starFull : ArtAssets.starEmpty,
-                          width: i == 1 ? 66 : 52,
-                        ),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          Image.asset(ArtAssets.starEmpty, width: i == 1 ? 66 : 52),
+                          if (i < _shown)
+                            // 큰 별이 위에서 날아와 쾅 박힌다.
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: 1),
+                              duration: const Duration(milliseconds: 420),
+                              builder: (_, v, child) {
+                                final land = (v / 0.4).clamp(0.0, 1.0);
+                                final squash = v < 0.4 ? 0.0 : sin((v - 0.4) / 0.6 * pi * 2) * (1 - v) * 0.3;
+                                return Opacity(
+                                  opacity: min(1, land * 2),
+                                  child: Transform.rotate(
+                                    angle: (1 - land) * -0.7,
+                                    child: Transform.scale(scale: 2.6 - 1.6 * land * land + squash, child: child),
+                                  ),
+                                );
+                              },
+                              child: Image.asset(ArtAssets.starFull, width: i == 1 ? 66 : 52),
+                            ),
+                        ],
                       ),
                     ),
                 ],
               ),
+              Positioned.fill(child: SparkLayer(controller: _sparks)),
             ],
           ),
         ),
@@ -281,68 +338,88 @@ class _ResultBodyState extends State<_ResultBody> {
             children: [
               Image.asset(ArtAssets.sparkle, width: 26),
               const SizedBox(width: 10),
-              const MarmotSprite(pose: MarmotPose.victory, height: 90),
+              switch (widget.buddy) {
+                final f? => FriendSprite(friend: f, height: 92, waving: true),
+                null => const MarmotSprite(pose: MarmotPose.victory, height: 90),
+              },
               const SizedBox(width: 10),
               Image.asset(ArtAssets.sparkle, width: 20),
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        _Inset(
-          child: Column(
-            children: [
-              line('정확히 먹인 마멋', s.fedPoints),
-              if (s.calmPenalty != 0) line('진정시킨 마멋', -s.calmPenalty.abs()),
-              if (s.fleePenalty != 0) line('틀린 칸', -s.fleePenalty.abs()),
-              line('남은 하트', s.heartBonus),
-              if (widget.parSeconds > 0)
-                line('시간 ${formatTime(widget.seconds)} / 기준 ${formatTime(widget.parSeconds)}', s.timeBonus),
-            ],
+        if (_detail) ...[
+          const SizedBox(height: 8),
+          _Inset(
+            child: Column(
+              children: [
+                line('정확히 먹인 마멋', s.fedPoints),
+                if (s.calmPenalty != 0) line('진정시킨 마멋', -s.calmPenalty.abs()),
+                if (s.fleePenalty != 0) line('틀린 칸', -s.fleePenalty.abs()),
+                line('남은 하트', s.heartBonus),
+                if (widget.parSeconds > 0)
+                  line('시간 ${formatTime(widget.seconds)} / 기준 ${formatTime(widget.parSeconds)}', s.timeBonus),
+              ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
-          decoration: BoxDecoration(
-            color: Wood.yellow,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Wood.outline, width: 2),
-            boxShadow: const [BoxShadow(color: Wood.rimShade, offset: Offset(0, 3))],
-          ),
-          child: Row(
-            children: [
-              Text('점수', style: _jua.copyWith(fontSize: 19, color: Wood.text)),
-              const Spacer(),
-              if (widget.badge != null)
-                AnimatedScale(
-                  scale: _count ? 1 : 0,
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOutBack,
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.fromLTRB(9, 3, 9, 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE0705C),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Wood.outline, width: 1.5),
-                    ),
-                    child: Text(
-                      widget.badge!,
-                      style: _jua.copyWith(fontSize: 14, height: 1.1, color: const Color(0xFFFFF8EA)),
-                    ),
-                  ),
-                ),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: _count ? s.total.toDouble() : 0),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeOutCubic,
-                builder:
-                    (_, v, __) =>
-                        Text(formatNumber(v.round()), style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text)),
+        Semantics(
+          button: true,
+          label: '점수 자세히 보기',
+          child: GestureDetector(
+            onTap: () => setState(() => _detail = !_detail),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
+              decoration: BoxDecoration(
+                color: Wood.yellow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Wood.outline, width: 2),
+                boxShadow: const [BoxShadow(color: Wood.rimShade, offset: Offset(0, 3))],
               ),
-            ],
+              child: Row(
+                children: [
+                  Text('점수', style: _jua.copyWith(fontSize: 19, color: Wood.text)),
+                  Icon(_detail ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 22, color: Wood.textSub),
+                  const Spacer(),
+                  if (widget.badge != null)
+                    AnimatedScale(
+                      scale: _count ? 1 : 0,
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutBack,
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.fromLTRB(9, 3, 9, 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0705C),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Wood.outline, width: 1.5),
+                        ),
+                        child: Text(
+                          widget.badge!,
+                          style: _jua.copyWith(fontSize: 14, height: 1.1, color: const Color(0xFFFFF8EA)),
+                        ),
+                      ),
+                    ),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: _count ? s.total.toDouble() : 0),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.easeOutCubic,
+                    builder:
+                        (_, v, __) => Text(
+                          formatNumber(v.round()),
+                          style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text),
+                        ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+        if (widget.friendStep case final step?) ...[const SizedBox(height: 10), _FriendSteps(step: step, run: _count)],
+        for (final m in widget.missionsDone) ...[
+          const SizedBox(height: 10),
+          _StarNote(text: '할 일 완료! $m', show: _count),
+        ],
         if (widget.starNote case final note?) ...[const SizedBox(height: 10), _StarNote(text: note, show: _count)],
         if (widget.goal case final goal?) ...[const SizedBox(height: 10), _GoalRow(goal: goal, run: _count)],
         if (widget.streak case final streak?) ...[
@@ -350,6 +427,58 @@ class _ResultBodyState extends State<_ResultBody> {
           StreakBar(streak: streak, nextStage: widget.nextStage),
         ],
       ],
+    );
+  }
+}
+
+/// 새 친구까지 남은 발자국. 이 판에서 찍은 발자국이 하나씩 콩콩 찍힌다.
+class _FriendSteps extends StatelessWidget {
+  const _FriendSteps({required this.step, required this.run});
+  final FriendStep step;
+  final bool run;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = step.need - step.after;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF1CF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFB5CC7E), width: 1.5),
+      ),
+      child: Column(
+        children: [
+          Text(
+            step.found != null ? '똑똑! 누가 찾아왔나 봐요' : '새 친구까지 발자국 $left개',
+            style: _jua.copyWith(fontSize: 16, height: 1.2, color: Wood.text),
+          ),
+          const SizedBox(height: 5),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < step.need; i++)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(3, i.isEven ? 0 : 4, 3, i.isEven ? 4 : 0),
+                  child: Stack(
+                    children: [
+                      const Icon(Icons.pets, size: 21, color: Color(0xFFCBD8A2)),
+                      if (i < step.before)
+                        const Icon(Icons.pets, size: 21, color: Color(0xFF7FA848))
+                      else if (i < step.after)
+                        AnimatedScale(
+                          scale: run ? 1 : 0,
+                          duration: Duration(milliseconds: 360 + 240 * (i - step.before)),
+                          curve: const Interval(0.35, 1, curve: Curves.elasticOut),
+                          child: const Icon(Icons.pets, size: 21, color: Color(0xFFE8894A)),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -645,9 +774,7 @@ Future<void> showHexIntroPopup(BuildContext context) => showMarmotPopup<void>(
     ),
   ),
   actions:
-      (ctx) => [
-        _juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx))),
-      ],
+      (ctx) => [_juaWrap(PrimaryButton(label: '알겠어요', height: 54, fontSize: 19, onPressed: () => Navigator.pop(ctx)))],
 );
 
 /// 새 규칙 소개(41 냇물 · 61 짝꿍 · 81 안개 숫자). 작은 보기 판으로 보여 준다.
@@ -691,12 +818,7 @@ class RuleExample extends StatelessWidget {
 
   static final puzzles = {
     // 왼쪽 마멋만 더해 1. 오른쪽 마멋은 물 건너편.
-    RuleKind.stream: Puzzle.fromRows(
-      ['000', '101', '000'],
-      startCol: 1,
-      startRow: 1,
-      stream: const [(1, 2), (4, 5)],
-    ),
+    RuleKind.stream: Puzzle.fromRows(['000', '101', '000'], startCol: 1, startRow: 1, stream: const [(1, 2), (4, 5)]),
     RuleKind.pairs: Puzzle.fromRows(['110', '000', '000'], startCol: 1, startRow: 1, pairs: true),
     RuleKind.fog: Puzzle.fromRows(['100', '000', '001'], startCol: 1, startRow: 1, fog: const {4: 1}),
   };

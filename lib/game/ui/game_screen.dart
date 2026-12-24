@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app/palette.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
+import '../../screens/friend_popup.dart';
 import '../../screens/game_flow.dart';
 import '../../screens/settings_screen.dart';
 import '../../services/save_models.dart';
@@ -20,6 +21,7 @@ import '../../tutorial/tutorial_overlay.dart';
 import '../engine/engine.dart';
 import '../game_contract.dart';
 import 'board_view.dart';
+import 'clear_banner.dart';
 import 'cookie_menu.dart';
 import 'game_art.dart';
 import 'game_controller.dart';
@@ -50,6 +52,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _stackKey = GlobalKey();
   int? _menuCell;
   bool _leaving = false;
+
+  /// "완벽해요!" 큰 글자가 떠 있는 동안 기다리는 것.
+  Completer<void>? _banner;
 
   GameLaunch get launch => widget.launch;
 
@@ -184,7 +189,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
     }
     for (final p in [...ArtAssets.all, ...GameArt.all]) {
-      if (p.contains('/peek_') || p.contains('_fleeing') || p.contains('/walk_') || p.contains('_sleeping') || GameArt.all.contains(p)) {
+      if (p.contains('/peek_') ||
+          p.contains('_fleeing') ||
+          p.contains('/walk_') ||
+          p.contains('_sleeping') ||
+          GameArt.all.contains(p)) {
         precacheImage(AssetImage(p), context).catchError((_) {});
       }
     }
@@ -259,11 +268,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _menuCell = null);
     if (_tutorial != null && status == GameStatus.cleared) return; // 튜토리얼은 대본이 마무리한다.
-    await Future<void>.delayed(widget.timing.ms(450));
-    if (!mounted) return;
     final g = _c.game!;
+    if (status == GameStatus.cleared && widget.timing.scale > 0) {
+      final banner = Completer<void>();
+      setState(() => _banner = banner);
+      await banner.future;
+      if (!mounted) return;
+    } else {
+      await Future<void>.delayed(widget.timing.ms(450));
+    }
+    if (!mounted) return;
     if (status == GameStatus.cleared) {
-      AudioService.instance.playSfx(Sfx.win);
       final l = launch;
       final stamp = l is DailyLaunch && !SaveService.instance.data.daily.isDone(l.date);
       final hasNext = stamp || l is EndlessLaunch || (l is StageLaunch && l.stage < stageCount);
@@ -275,6 +290,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       final streak = _streak == null || (l is StageLaunch && l.stage >= stageCount) ? null : _streak! + 1;
       await SaveService.instance.applyClearedEarly(outcome);
       if (!mounted) return;
+      // 결과 창이 자리를 잡은 뒤 큰 글자의 그늘을 걷어, 그 사이 화면이 번쩍이지 않게 한다.
+      Future<void>.delayed(widget.timing.ms(260), () {
+        if (mounted) setState(() => _banner = null);
+      });
+      final step = SaveService.instance.lastFriendStep;
+      final buddy = SaveService.instance.data.friends.buddy;
       final choice = await showResultPopup(
         context,
         stars: g.stars,
@@ -293,7 +314,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         streak: streak,
         nextStage: l is StageLaunch ? l.stage + 1 : 1,
         starNote: _starNote(bonus),
+        friendStep: step,
+        buddy: step?.found == buddy ? null : buddy, // 방금 온 친구는 아직 비밀
+        missionsDone: [for (final m in SaveService.instance.lastMissions) m.text],
       );
+      final friend = step?.found;
+      if (friend != null && mounted) await showFriendArrival(context, friend);
       _leave(switch (choice) {
         ResultChoice.next => NextAction.next,
         ResultChoice.retry => NextAction.retry,
@@ -305,7 +331,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         final choice = await showFailPopup(
           context,
           canRevive: g.canRevive,
-          left: {for (final w in const [1, 2, 3]) w: _c.remainingOf(w)},
+          left: {
+            for (final w in const [1, 2, 3]) w: _c.remainingOf(w),
+          },
           total: _c.spec.composition.count,
           streak: _streak ?? 0,
           leaveLabel: _leaveLabel,
@@ -330,7 +358,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     _saveBoard();
     while (true) {
       if (!mounted) return;
-      final choice = await showPausePopup(context, tutorial: _tutorial != null, leaveLabel: _leaveLabel, streak: _c.started ? _streak ?? 0 : 0);
+      final choice = await showPausePopup(
+        context,
+        tutorial: _tutorial != null,
+        leaveLabel: _leaveLabel,
+        streak: _c.started ? _streak ?? 0 : 0,
+      );
       if (!mounted) return;
       switch (choice) {
         case PauseChoice.resume:
@@ -527,6 +560,16 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   builder: (context, _) => HurtFlash(serial: _c.heartLostSerial),
                 ),
               ),
+              if (_banner case final banner?)
+                Positioned.fill(
+                  child: ClearBanner(
+                    perfect: _c.hearts == _c.maxHearts,
+                    duration: widget.timing.ms(1650),
+                    onDone: () {
+                      if (!banner.isCompleted) banner.complete();
+                    },
+                  ),
+                ),
               ListenableBuilder(
                 listenable: _c,
                 builder: (context, _) => _c.generating ? const _GeneratingCover() : const SizedBox.shrink(),
