@@ -5,10 +5,13 @@ import 'package:hello_marmot/game/game_contract.dart';
 import 'package:hello_marmot/game/ui/speech_bubble.dart';
 import 'package:hello_marmot/game/ui/game_controller.dart';
 import 'package:hello_marmot/game/ui/game_screen.dart';
+import 'package:hello_marmot/screens/burrow_screen.dart';
 import 'package:hello_marmot/screens/daily_screen.dart';
 import 'package:hello_marmot/screens/lobby_screen.dart';
 import 'package:hello_marmot/services/audio_service.dart';
 import 'package:hello_marmot/services/board_save.dart';
+import 'package:hello_marmot/services/burrow.dart';
+import 'package:hello_marmot/services/daily_progress.dart';
 import 'package:hello_marmot/services/save_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -145,6 +148,41 @@ void main() {
       await tester.tap(find.text('좋아요'));
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('내일도 한 판이면 별 최대 5개'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
+
+  for (final sz in const [Size(390, 844), Size(320, 568)]) {
+    testWidgets('도장으로 살 다음 가구를 알리고 누르면 굴로 간다 $sz', (tester) async {
+      size(tester, sz);
+      for (var i = 1; i <= 5; i++) {
+        save.data.stageStars[i] = 3;
+      }
+      Future<void> show(int stamps, Iterable<BurrowItem> owned) async {
+        await tester.pumpWidget(const SizedBox());
+        save.data.daily.stars
+          ..clear()
+          ..addAll({for (var i = 1; i <= stamps; i++) DailyProgress.keyOf(DateTime(2026, 10, i)): 1});
+        save.data.burrow.owned
+          ..clear()
+          ..addAll(owned.map((i) => i.id));
+        await tester.pumpWidget(const MaterialApp(home: DailyScreen()));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+      }
+
+      final first = stampItems.first;
+      await show(2, const []);
+      expect(find.text('도장 2/5 - 3개 더 모아요'), findsOneWidget);
+      await show(50, stampItems);
+      expect(find.text('도장 가구를 다 모았어요!'), findsOneWidget);
+      await show(5, const []);
+      expect(find.text('도장 5개로 지금 놓을 수 있어요!'), findsOneWidget);
+      await tester.tap(find.text(first.name));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(BurrowScreen), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
     });

@@ -8,9 +8,11 @@ import '../game/engine/engine.dart' show StageSpec, dailySpecOf;
 import '../game/game_contract.dart';
 import '../game/ui/game_screen.dart';
 import '../services/board_save.dart';
+import '../services/burrow.dart';
 import '../services/daily_progress.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
+import 'burrow_screen.dart';
 import 'game_flow.dart';
 
 /// 지금 시각. 테스트에서 날짜를 정할 때만 바꾼다.
@@ -164,10 +166,10 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
         const SizedBox(height: 8),
         Text(
           [
+            _stampLine(SaveService.instance.data),
             if (c.napsUsed > 0) '낮잠권 ${c.napsUsed}장이 빠진 날을 지켜 줬어요.',
             if (c.milestone) '${c.streak}일을 이어서 만났어요. 대단해요!',
             if (c.gotNap) '낮잠권을 한 장 받았어요.\n하루 쉬어도 기록이 이어져요.',
-            if (!c.milestone && !c.gotNap && c.napsUsed == 0) '마멋 굴을 꾸밀 때 쓸 수 있어요.',
           ].join('\n'),
           style: const TextStyle(fontFamily: 'Jua'),
         ),
@@ -220,11 +222,13 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                             padding: EdgeInsets.zero,
                             children: [
                               _StreakRow(progress: p, today: today),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               _TodayGift(progress: p, today: today),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
+                              _StampGoal(data: SaveService.instance.data),
+                              const SizedBox(height: 8),
                               _Calendar(progress: p, today: today, justStamped: _justStamped, justGift: _justGift),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 8),
                               _TodayBoard(spec: dailySpecOf(today), today: today, stars: p.starsOn(today)),
                             ],
                           ),
@@ -404,6 +408,82 @@ class _TodayGift extends StatelessWidget {
   }
 }
 
+/// 모은 도장으로 다음에 살 전용 가구를 알리는 한 줄.
+String _stampLine(SaveData d) {
+  final item = d.nextStampItem;
+  if (item == null) return '도장 ${d.spendableStamps}개를 모았어요.';
+  final left = d.shortFor(item);
+  return left > 0 ? '도장 $left개 더 모으면\n"${item.name}"!' : '도장으로 "${item.name}"\n놓을 수 있어요!';
+}
+
+/// 도장으로만 사는 다음 가구와 모은 도장. 누르면 마멋 굴로 간다.
+class _StampGoal extends StatelessWidget {
+  const _StampGoal({required this.data});
+  final SaveData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = data.nextStampItem;
+    final have = data.spendableStamps;
+    final all = stampItems.every(data.burrow.has);
+    final shown = item ?? stampItems.firstWhere((i) => !data.burrow.has(i), orElse: () => stampItems.last);
+    final left = item == null ? 0 : data.shortFor(item);
+    final (title, sub) = switch (item) {
+      null when all => ('도장 가구를 다 모았어요!', '모은 도장 $have개'),
+      null => ('부엌을 열면 새 도장 가구', '모은 도장 $have개'),
+      _ when left > 0 => (item.name, '도장 $have/${item.stamps} - $left개 더 모아요'),
+      _ when data.burrowUnlocked => (item.name, '도장 ${item.stamps}개로 지금 놓을 수 있어요!'),
+      _ => (item.name, '스테이지 ${AppConstants.burrowUnlockStage}을 깨면 놓을 수 있어요'),
+    };
+    return Semantics(
+      button: data.burrowUnlocked,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: data.burrowUnlocked ? () => Navigator.of(context).push(fadeRoute(const BurrowScreen())) : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF4CF),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFD9A63C), width: 2),
+          ),
+          child: Row(
+            children: [
+              Image.asset(shown.card, width: 52, height: 52, fit: BoxFit.contain),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(title, style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.2)),
+                    ),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(sub, style: AppText.sub)),
+                    if (item != null) ...[
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: LinearProgressIndicator(
+                          value: (have / item.stamps).clamp(0.0, 1.0),
+                          minHeight: 8,
+                          color: const Color(0xFFE0AE3E),
+                          backgroundColor: Wood.creamDeep,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (data.burrowUnlocked) const Icon(Icons.chevron_right_rounded, color: Wood.text, size: 26),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 이번 달 도장 선물: 도장 수만큼 차오르는 막대와 선물이 놓인 자리.
 class _MonthGifts extends StatelessWidget {
   const _MonthGifts({required this.progress, required this.today});
@@ -484,7 +564,7 @@ class _Calendar extends StatelessWidget {
                 for (var c = 0; c < 7; c++)
                   Expanded(
                     child: SizedBox(
-                      height: 38,
+                      height: 36,
                       child: switch (r * 7 + c - lead + 1) {
                         final d when d < 1 || d > days => null,
                         final d => _day(DateTime(today.year, today.month, d)),
