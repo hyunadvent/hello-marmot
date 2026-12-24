@@ -196,6 +196,21 @@ class SaveData {
     return n < 0 ? 0 : n;
   }
 
+  /// 도장 전용 가구를 살 수 있는 도장(찍은 도장 - 쓴 도장). 도장판의 도장은 줄지 않는다.
+  int get spendableStamps {
+    final n = daily.stampCount - burrow.stampsSpent;
+    return n < 0 ? 0 : n;
+  }
+
+  /// 다음에 살 도장 전용 가구. 다 샀거나 남은 것이 아직 열지 않은 방의 것이면 null.
+  BurrowItem? get nextStampItem => burrow.nextStampItem;
+
+  /// [i]를 살 값에서 모자란 만큼(별 가구는 별, 도장 가구는 도장). 살 수 있으면 0.
+  int shortFor(BurrowItem i) {
+    final n = i.isStamp ? i.stamps - spendableStamps : i.price - spendableStars;
+    return n < 0 ? 0 : n;
+  }
+
   /// 깬 가장 높은 스테이지(없으면 0).
   int get highestCleared =>
       stageStars.keys.fold(0, (a, b) => a > b ? a : b);

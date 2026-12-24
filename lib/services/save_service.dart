@@ -90,9 +90,9 @@ class SaveService extends ChangeNotifier {
     return _commit();
   }
 
-  /// 가구를 별로 사서 바로 놓는다. 이미 있거나 별이 모자라면 아무 일도 없이 false.
+  /// 가구를 별(도장 전용 가구는 도장)로 사서 바로 놓는다. 이미 있거나 값이 모자라면 아무 일도 없이 false.
   Future<bool> buyBurrowItem(BurrowItem i) async {
-    if (data.burrow.has(i) || !data.burrow.isOpen(i.slot.room) || data.spendableStars < i.price) return false;
+    if (data.burrow.has(i) || !data.burrow.isOpen(i.slot.room) || data.shortFor(i) > 0) return false;
     data.burrow.owned.add(i.id);
     data.burrow.placed[i.slot.name] = i.id;
     await _commit();

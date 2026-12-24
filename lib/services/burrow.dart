@@ -5,6 +5,7 @@
 /// - 한 번 산 가구는 언제든 값없이 바꿔 놓을 수 있다.
 /// - 움직이는 가구를 빼면 거실 가구 값의 합은 300개(스테이지 100판의 별 전부), 부엌은 여는 값까지 150개다.
 ///   움직이는 가구는 별을 오래 모아 들이는 특별한 가구라 같은 자리의 다른 가구보다 훨씬 비싸다.
+/// - 도장 전용 가구([BurrowItem.stamps])는 오늘의 마멋 도장으로만 산다. 별 값·다음 목표·방 채우기에는 끼지 않는다.
 library;
 
 /// 굴의 방. 앞 방의 자리를 한 번씩 다 채우고 별 [cost]개를 내면 다음 방을 파낸다.
@@ -71,12 +72,27 @@ enum BurrowSlot {
 
 /// 가구 하나. [say]는 놓았을 때 마멋이 하는 말.
 class BurrowItem {
-  const BurrowItem(this.slot, this.no, this.name, this.price, this.say, {this.moving = false, this.rise = 0});
+  const BurrowItem(this.slot, this.no, this.name, this.price, this.say, {this.moving = false, this.rise = 0})
+    : stamps = 0,
+      spread = 0;
+
+  /// 도장으로만 살 수 있는 가구. 모두 움직인다.
+  const BurrowItem.stamp(this.slot, this.no, this.name, this.stamps, this.say, {this.rise = 0, this.spread = 0})
+    : price = 0,
+      moving = true;
+
   final BurrowSlot slot;
   final int no;
   final String name;
+
+  /// 별 값. 도장 전용 가구는 0.
   final int price;
+
+  /// 도장 값. 별로 사는 가구는 0.
+  final int stamps;
   final String say;
+
+  bool get isStamp => stamps > 0;
 
   /// 놓으면 방 안에서 효과가 움직이는 특별한 가구인지.
   final bool moving;
@@ -84,8 +100,14 @@ class BurrowItem {
   /// 자리보다 위로 더 솟은 높이(키가 큰 가구).
   final double rise;
 
+  /// 자리보다 양옆으로 더 넓은 폭(한쪽).
+  final double spread;
+
   String get id => '${slot.name}_$no';
   String get asset => 'assets/images/burrow/$id.webp';
+
+  /// 상점 카드 그림. 도장 가구는 움직이는 부분까지 겹친 완성 그림을 따로 쓴다.
+  String get card => isStamp ? 'assets/images/burrow/${id}_card.webp' : asset;
 }
 
 const burrowItems = <BurrowItem>[
@@ -149,7 +171,20 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.garland, 1, '옥수수 줄', 1, '겨울 간식 준비 끝!'),
   BurrowItem(BurrowSlot.garland, 2, '말린 꽃다발', 2, '향기가 솔솔 나요.'),
   BurrowItem(BurrowSlot.garland, 3, '별 등 줄', 4, '부엌에 별이 떴어요!'),
+
+  BurrowItem.stamp(BurrowSlot.frame, 4, '보석 나비 액자', 5, '나비가 액자에서 나왔어요!', rise: 18, spread: 5),
+  BurrowItem.stamp(BurrowSlot.plant, 4, '황금 벚꽃 나무', 10, '꽃비가 내려요!', rise: 14, spread: 14),
+  BurrowItem.stamp(BurrowSlot.counter, 4, '초콜릿 분수', 15, '딸기를 퐁당 찍어 먹어요!', rise: 30),
+  BurrowItem.stamp(BurrowSlot.bed, 4, '별빛 왕실 침대', 20, '오늘 밤은 제가 임금님이에요!', rise: 64),
 ];
+
+/// 별로 사는 가구.
+final starItems = List<BurrowItem>.unmodifiable(burrowItems.where((i) => !i.isStamp));
+
+/// 도장으로 사는 가구(값이 싼 것부터).
+final stampItems = List<BurrowItem>.unmodifiable(
+  burrowItems.where((i) => i.isStamp).toList()..sort((a, b) => a.stamps.compareTo(b.stamps)),
+);
 
 /// 굴에서 다음에 별을 쓸 곳: 새 방([room]) 또는 가구([item]).
 class BurrowGoal {
@@ -196,8 +231,8 @@ class BurrowData {
       if (isOpen(r)) r,
   ];
 
-  /// 그 방에 놓을 수 있는 가구의 수.
-  static int totalIn(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r).length;
+  /// 그 방에서 별로 모으는 가구의 수.
+  static int totalIn(BurrowRoom r) => starItems.where((i) => i.slot.room == r).length;
 
   /// 가구를 하나라도 들인 자리 수.
   int filled(BurrowRoom r) => r.slots.where((s) => s.items.any(has)).length;
@@ -221,17 +256,33 @@ class BurrowData {
   /// 지금까지 굴에 쓴 별. 값을 나중에 올리면 이미 산 사람의 별이 줄어드니 값은 내리기만 한다.
   int get spent => burrowItems.where(has).fold(0, (a, i) => a + i.price) + openRooms.fold(0, (a, r) => a + r.cost);
 
+  /// 들인 가구의 수(도장 가구 포함). 식구가 이사 오는 때를 정한다.
   int get count => burrowItems.where(has).length;
-  bool get complete => count == burrowItems.length;
-
   int countIn(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r && has(i)).length;
 
-  /// 열린 방에서 아직 없는 가구 가운데 가장 싼 것.
+  /// 별로 모은 가구의 수. [totalIn]과 견주어 방을 다 채웠는지 본다(도장 가구는 없어도 된다).
+  int collectedIn(BurrowRoom r) => starItems.where((i) => i.slot.room == r && has(i)).length;
+  bool get complete => starItems.every(has);
+
+  // ---- 도장 ----
+
+  /// 도장 가구에 쓴 도장. 도장판의 도장 수는 줄지 않는다.
+  int get stampsSpent => stampItems.where(has).fold(0, (a, i) => a + i.stamps);
+
+  /// 다음에 살 도장 가구: 열린 방에서 아직 없는 것 가운데 가장 싼 것. 없으면 null.
+  BurrowItem? get nextStampItem {
+    for (final i in stampItems) {
+      if (!has(i) && isOpen(i.slot.room)) return i;
+    }
+    return null;
+  }
+
+  /// 열린 방에서 아직 없는 별 가구 가운데 가장 싼 것.
   BurrowItem? get cheapest => cheapestIn(null);
 
   BurrowItem? cheapestIn(BurrowRoom? room) {
     BurrowItem? best;
-    for (final i in burrowItems) {
+    for (final i in starItems) {
       if (has(i) || !isOpen(i.slot.room) || (room != null && i.slot.room != room)) continue;
       if (best == null || i.price < best.price) best = i;
     }

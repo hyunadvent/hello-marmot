@@ -17,6 +17,7 @@ import 'burrow_dig.dart';
 import 'burrow_effects.dart';
 import 'burrow_fireflies.dart';
 import 'burrow_marmot.dart';
+import 'burrow_stamp.dart';
 import 'game_flow.dart';
 
 const _roomW = 390.0, _roomH = 480.0;
@@ -38,9 +39,14 @@ class BurrowBanner extends StatelessWidget {
     final room = next?.room;
     final stars = data.spendableStars;
     final can = open && next != null && stars >= next.price;
+    // 별로 살 것이 없을 때만 도장 가구를 알린다.
+    final stamp = data.nextStampItem;
+    final canStamp = open && !can && stamp != null && data.shortFor(stamp) == 0;
     final sub =
         !open
             ? '스테이지 ${AppConstants.burrowUnlockStage}를 깨면 열려요'
+            : canStamp
+            ? '도장 ${stamp.stamps}개로 특별한 가구를 놓아 보세요'
             : next == null
             ? '가구를 모두 모았어요!'
             : room != null
@@ -58,7 +64,7 @@ class BurrowBanner extends StatelessWidget {
           rimWidth: 4,
           depth: 3,
           height: 58,
-          fill: !open ? Wood.creamDeep : (can ? const Color(0xFFFBE3A4) : const Color(0xFFEBD3B4)),
+          fill: !open ? Wood.creamDeep : (can || canStamp ? const Color(0xFFFBE3A4) : const Color(0xFFEBD3B4)),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
@@ -295,6 +301,47 @@ class _BurrowScreenState extends State<BurrowScreen> {
     }
   }
 
+  /// 도장 수를 눌렀다: 다음에 살 도장 가구를 방에 대어 보여 준다.
+  Future<void> _showStampItem() async {
+    AudioService.instance.playSfx(Sfx.button);
+    final i = _save.data.nextStampItem;
+    if (i == null) {
+      final all = stampItems.every(_save.data.burrow.has);
+      _speak(all ? '도장 가구를 다 모았어요!' : '새 방을 열면 도장 가구가 더 있어요!');
+      return;
+    }
+    if (i.slot.room != _room) {
+      await _pages.animateToPage(
+        i.slot.room.index,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeInOutCubic,
+      );
+      if (!mounted) return;
+    }
+    _readEffect(i);
+    setState(() {
+      _slot = i.slot;
+      _preview = i;
+      _say = null;
+    });
+    _showChip();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealCard(i);
+    });
+  }
+
+  /// 옆에 걸친 카드를 다 보이게 민다.
+  void _revealCard(BurrowItem i) {
+    if (_cardsOf != i.slot || !(_cardsCtl?.hasClients ?? false)) return;
+    unawaited(
+      _cardsCtl!.animateTo(
+        i.no > 2 ? _cardsCtl!.position.maxScrollExtent : 0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  }
+
   void _celebrate(BurrowItem i) {
     setState(() {
       _preview = null;
@@ -307,16 +354,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
 
   Future<void> _tapItem(BurrowItem i) async {
     _readEffect(i);
-    // 옆에 걸친 카드를 누르면 다 보이게 민다.
-    if (_cardsOf == i.slot && (_cardsCtl?.hasClients ?? false)) {
-      unawaited(
-        _cardsCtl!.animateTo(
-          i.no > 2 ? _cardsCtl!.position.maxScrollExtent : 0,
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    }
+    _revealCard(i);
     final b = _save.data.burrow;
     if (!b.has(i)) {
       AudioService.instance.playSfx(Sfx.pickup);
@@ -345,6 +383,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
       final before = {for (final r in b.openRooms) r: b.residentsIn(r).length};
       final dig = b.nextRoom;
       final cracked = dig != null && b.canDig(dig);
+      final full = b.collectedIn(_room) == BurrowData.totalIn(_room);
       if (!await _save.buyBurrowItem(i) || !mounted) return;
       AudioService.instance.playSfx(Sfx.star);
       HapticService.instance.light();
@@ -355,7 +394,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
               if (b.residentsIn(r).length > before[r]!) (r, b.residentsIn(r).last),
           ].firstOrNull ??
           (null, 0);
-      final done = b.countIn(_room) == BurrowData.totalIn(_room);
+      final done = !full && b.collectedIn(_room) == BurrowData.totalIn(_room);
       final crack = !cracked && dig != null && b.canDig(dig);
       if (room == null && !done && !crack) return;
       await Future<void>.delayed(const Duration(milliseconds: 1300));
@@ -419,17 +458,26 @@ class _BurrowScreenState extends State<BurrowScreen> {
                 children: [
                   _Top(title: d.burrow.openRooms.length > 1 ? _room.label : '마멋 굴', stars: d.spendableStars),
                   Expanded(
-                    child: PageView(
-                      controller: _pages,
-                      onPageChanged: _enter,
+                    child: Stack(
                       children: [
-                        for (final r in d.burrow.openRooms)
-                          Center(
-                            key: ValueKey(r),
-                            child: FittedBox(
-                              child: SizedBox(width: _roomW, height: _roomH, child: _roomView(d.burrow, r)),
-                            ),
-                          ),
+                        PageView(
+                          controller: _pages,
+                          onPageChanged: _enter,
+                          children: [
+                            for (final r in d.burrow.openRooms)
+                              Center(
+                                key: ValueKey(r),
+                                child: FittedBox(
+                                  child: SizedBox(width: _roomW, height: _roomH, child: _roomView(d.burrow, r)),
+                                ),
+                              ),
+                          ],
+                        ),
+                        Positioned(
+                          right: 16,
+                          top: 0,
+                          child: StampPill(count: d.spendableStamps, onTap: () => unawaited(_showStampItem())),
+                        ),
                       ],
                     ),
                   ),
@@ -510,12 +558,12 @@ class _BurrowScreenState extends State<BurrowScreen> {
     );
     Widget item(BurrowSlot s) {
       final i = shown(s);
-      final rise = i?.rise ?? 0;
+      final rise = i?.rise ?? 0, spread = i?.spread ?? 0;
       final effect = i == null ? null : ItemEffect.of(i);
       return Positioned(
-        left: s.x - s.w / 2,
+        left: s.x - s.w / 2 - spread,
         top: s.y - s.h / 2 - rise,
-        width: s.w,
+        width: s.w + spread * 2,
         height: s.h + rise,
         child: GestureDetector(
           key: ValueKey('slot_${s.name}'),
@@ -601,8 +649,17 @@ class _BurrowScreenState extends State<BurrowScreen> {
             height: 200,
             child: IgnorePointer(child: _Twinkle(key: ValueKey(_placedNo))),
           ),
-        if (here && _preview != null)
-          const Positioned(left: 0, right: 0, top: 262, child: IgnorePointer(child: Center(child: _PreviewTag()))),
+        if (_preview case final p? when here)
+          Positioned(
+            left: 0,
+            right: 0,
+            // 방 가운데의 키 큰 가구는 가리지 않게 그 위에 띄운다.
+            top:
+                p.isStamp && p.slot.y > 262 && (p.slot.x - _roomW / 2).abs() < 40
+                    ? min(262, p.slot.y - p.slot.h / 2 - p.rise - 34)
+                    : 262,
+            child: const IgnorePointer(child: Center(child: _PreviewTag())),
+          ),
         if (_say case final say? when here)
           ValueListenableBuilder<double>(
             valueListenable: _marmotX,
@@ -675,7 +732,8 @@ class _BurrowScreenState extends State<BurrowScreen> {
                           child: _Chip(
                             label: s.label,
                             selected: s == _slot,
-                            done: s.items.every(b.has),
+                            done: s.items.every((i) => i.isStamp || b.has(i)),
+                            stamp: s.items.any((i) => i.isStamp && !b.has(i)),
                             onTap: () => _select(s),
                           ),
                         ),
@@ -708,7 +766,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
                                 owned: b.has(i),
                                 placed: b.at(_slot) == i,
                                 selected: _preview == null ? b.at(_slot) == i : _preview == i,
-                                affordable: d.spendableStars >= i.price,
+                                affordable: d.shortFor(i) == 0,
                                 onTap: () => _tapItem(i),
                               ),
                             ),
@@ -733,10 +791,11 @@ class _BurrowScreenState extends State<BurrowScreen> {
   Widget _action(SaveData d) {
     final p = _preview;
     if (p != null) {
-      final left = p.price - d.spendableStars;
+      final left = d.shortFor(p);
+      final (unit, price) = p.isStamp ? ('도장', p.stamps) : ('별', p.price);
       return PrimaryButton(
-        label: left <= 0 ? '별 ${p.price}개로 놓기' : '별 $left개가 더 필요해요',
-        icon: left <= 0 ? Icons.star_rounded : null,
+        label: left <= 0 ? '$unit $price개로 놓기' : '$unit $left개가 더 필요해요',
+        icon: left > 0 ? null : (p.isStamp ? Icons.pets : Icons.star_rounded),
         height: 52,
         fontSize: 20,
         onPressed: left <= 0 ? () => _buy(p) : null,
@@ -745,7 +804,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
     final b = d.burrow;
     final small = BurrowData.smallMovesInAt - b.count, large = BurrowData.largeMovesInAt - b.count;
     final baby = BurrowData.babyMovesInAt - b.countIn(BurrowRoom.kitchen);
-    final got = b.countIn(_room), all = BurrowData.totalIn(_room);
+    final got = b.collectedIn(_room), all = BurrowData.totalIn(_room);
     final next = _room.next;
     final empty = next == null || b.isOpen(next) ? 0 : _room.slots.length - b.filled(_room);
     final hint =
@@ -881,12 +940,21 @@ class _Top extends StatelessWidget {
 
 /// 자리 이름표.
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.done, required this.onTap});
+  const _Chip({
+    required this.label,
+    required this.selected,
+    required this.done,
+    required this.stamp,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
 
-  /// 그 자리 가구를 모두 모았는지.
+  /// 그 자리의 별 가구를 모두 모았는지.
   final bool done;
+
+  /// 아직 사지 않은 도장 가구가 있는지.
+  final bool stamp;
   final VoidCallback onTap;
 
   @override
@@ -911,6 +979,7 @@ class _Chip extends StatelessWidget {
             children: [
               Text(label, style: TextStyle(color: selected ? Wood.text : Wood.textSub, fontSize: 16, height: 1.1)),
               if (done) ...[const SizedBox(width: 3), const Icon(Icons.check_rounded, size: 16, color: _green)],
+              if (stamp) ...[const SizedBox(width: 4), const StampMark(size: 17)],
             ],
           ),
         ),
@@ -954,61 +1023,75 @@ class _ItemCard extends StatelessWidget {
                 ),
               ),
             )
-            : Image.asset(item.asset, height: 54, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+            : Image.asset(item.card, height: 54, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+    final royal = item.isStamp;
+    final text = royal ? RoyalCard.text : Wood.text, sub = royal ? RoyalCard.textSub : Wood.textSub;
+    final body = Column(
+      children: [
+        SizedBox(
+          height: 56,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [art, if (item.moving) const Positioned(right: -1, top: -3, child: _MovingMark())],
+          ),
+        ),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(item.name, style: TextStyle(color: text, fontSize: 14.5, height: 1.15)),
+        ),
+        const Spacer(),
+        if (owned)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              placed ? '놓았어요' : '바꿔 놓기',
+              style: TextStyle(
+                color: placed ? (royal ? const Color(0xFFCDEB96) : _green) : sub,
+                fontSize: 14,
+                height: 1.15,
+              ),
+            ),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (royal)
+                StampMark(size: 18, dim: !affordable)
+              else
+                Image.asset(affordable ? Wood.starFull : Wood.starEmpty, width: 17, height: 17),
+              SizedBox(width: royal ? 5 : 3),
+              Text(
+                '${royal ? item.stamps : item.price}',
+                style: TextStyle(color: affordable ? text : sub, fontSize: 16, height: 1.1),
+              ),
+            ],
+          ),
+      ],
+    );
     return Semantics(
       button: true,
       selected: selected,
+      label: royal && !owned ? '도장 ${item.stamps}개로 사는 가구' : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          height: 112,
-          padding: const EdgeInsets.fromLTRB(5, 7, 5, 6),
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFFFFF0C4) : Wood.creamDeep,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: selected ? Wood.outline : Wood.innerLine, width: selected ? 2.4 : 1.4),
-          ),
-          child: Column(
-            children: [
-              SizedBox(
-                height: 56,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [art, if (item.moving) const Positioned(right: -1, top: -3, child: _MovingMark())],
-                ),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(item.name, style: const TextStyle(color: Wood.text, fontSize: 14.5, height: 1.15)),
-              ),
-              const Spacer(),
-              if (owned)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    placed ? '놓았어요' : '바꿔 놓기',
-                    style: TextStyle(color: placed ? _green : Wood.textSub, fontSize: 14, height: 1.15),
+        child:
+            royal
+                ? RoyalCard(selected: selected, child: body)
+                : AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: 112,
+                  padding: const EdgeInsets.fromLTRB(5, 7, 5, 6),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFFFFF0C4) : Wood.creamDeep,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: selected ? Wood.outline : Wood.innerLine, width: selected ? 2.4 : 1.4),
                   ),
-                )
-              else
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset(affordable ? Wood.starFull : Wood.starEmpty, width: 17, height: 17),
-                    const SizedBox(width: 3),
-                    Text(
-                      '${item.price}',
-                      style: TextStyle(color: affordable ? Wood.text : Wood.textSub, fontSize: 16, height: 1.1),
-                    ),
-                  ],
+                  child: body,
                 ),
-            ],
-          ),
-        ),
       ),
     );
   }

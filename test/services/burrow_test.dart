@@ -24,10 +24,14 @@ void main() {
     await save.load();
   });
 
-  test('자리마다 가구 세 가지(움직이는 가구가 있으면 네 가지), 뒤로 갈수록 비싸고, 방마다 합한 값이 정한 대로다', () {
+  test('자리마다 별 가구 세 가지(움직이는 가구가 있으면 네 가지), 뒤로 갈수록 비싸고, 방마다 합한 값이 정한 대로다', () {
     expect({for (final i in burrowItems) i.id}.length, burrowItems.length);
     for (final s in BurrowSlot.values) {
-      final p = [for (final i in s.items) i.price];
+      final stars = [
+        for (final i in s.items)
+          if (!i.isStamp) i,
+      ];
+      final p = [for (final i in stars) i.price];
       expect(
         [
           for (final i in s.items)
@@ -47,7 +51,7 @@ void main() {
     expect(sum(BurrowRoom.kitchen) + BurrowRoom.kitchen.cost, 150);
     expect(
       {
-        for (final i in burrowItems)
+        for (final i in starItems)
           if (i.moving) i.id: i.price,
       },
       {'lamp_4': 22, 'window_4': 28, 'shelf_4': 32, 'stove_4': 36, 'table_4': 40},
@@ -56,7 +60,7 @@ void main() {
 
   test('그림이 모두 있다(배율 세 가지)', () {
     final all = [
-      for (final i in burrowItems) i.asset,
+      for (final i in burrowItems) ...[i.asset, i.card],
       for (final i in burrowItems) ...ItemEffect.frames(i),
       for (final n in [
         'dirt', 'grass_edge', 'rim', 'wall_0', 'floor_0', 'tunnel', 'crack', 'snack', 'dig_bg', //
@@ -167,6 +171,87 @@ void main() {
     expect(save.data.spendableStars, 0);
   });
 
+  group('도장 전용 가구', () {
+    void stamps(int n) {
+      for (var i = 0; i < n; i++) {
+        save
+                .data
+                .daily
+                .stars['2026-${(i ~/ 28 + 1).toString().padLeft(2, '0')}-${(i % 28 + 1).toString().padLeft(2, '0')}'] =
+            1;
+      }
+    }
+
+    test('값은 5·10·15·20개, 자리가 모두 다르고 두 방에 있으며 모두 움직인다', () {
+      expect({for (final i in stampItems) i.id: i.stamps}, {'frame_4': 5, 'plant_4': 10, 'counter_4': 15, 'bed_4': 20});
+      expect({for (final i in stampItems) i.slot}.length, 4);
+      expect({for (final i in stampItems) i.slot.room}, BurrowRoom.values.toSet());
+      for (final i in stampItems) {
+        expect((i.moving, i.price), (true, 0));
+        expect(ItemEffect.of(i), isNotNull);
+        expect(i.slot.items.where((o) => o.moving), [i], reason: '움직이는 별 가구와 자리가 겹치지 않는다');
+      }
+    });
+
+    test('도장으로만 사고, 도장판·별은 줄지 않으며, 저장한 뒤 다시 읽어도 그대로다', () async {
+      stamps(12);
+      save.data.stageStars.addAll({for (var s = 1; s <= 10; s++) s: 3});
+      final stars = save.data.spendableStars;
+      expect((save.data.spendableStamps, save.data.nextStampItem), (12, _i('frame_4')));
+      expect(save.data.shortFor(_i('bed_4')), 8);
+      expect(await save.buyBurrowItem(_i('bed_4')), isFalse, reason: '별이 많아도 도장이 모자라면 못 산다');
+      expect(await save.buyBurrowItem(_i('frame_4')), isTrue);
+      expect(await save.buyBurrowItem(_i('frame_4')), isFalse, reason: '두 번 사지 않는다');
+      expect(await save.buyBurrowItem(_i('plant_4')), isFalse, reason: '7개로는 모자라다');
+      void check() {
+        expect((save.data.spendableStamps, save.data.daily.stampCount), (7, 12));
+        expect(save.data.daily.stampsInMonth(DateTime(2026)), 12);
+        expect((save.data.spendableStars, save.data.burrow.spent, save.data.totalStars), (stars, 0, 30));
+        expect(save.data.burrow.at(BurrowSlot.frame), _i('frame_4'));
+        expect((save.data.nextStampItem, save.data.shortFor(_i('plant_4'))), (_i('plant_4'), 3));
+      }
+
+      check();
+      await save.load();
+      check();
+      // 별 가구를 사도 도장은 그대로고, 한 번 산 도장 가구는 값없이 바꿔 놓는다.
+      await save.buyBurrowItem(_i('frame_1'));
+      expect((save.data.spendableStamps, save.data.spendableStars), (7, stars - 3));
+      await save.placeBurrowItem(_i('frame_4'));
+      expect(save.data.burrow.at(BurrowSlot.frame), _i('frame_4'));
+      expect((save.data.spendableStamps, save.data.spendableStars), (7, stars - 3));
+    });
+
+    test('도장 50개면 넷을 모두 산다. 부엌 것은 부엌을 연 뒤에 산다', () async {
+      stamps(50);
+      expect(await save.buyBurrowItem(_i('counter_4')), isFalse, reason: '닫힌 방');
+      for (final id in ['frame_4', 'plant_4', 'bed_4']) {
+        expect(await save.buyBurrowItem(_i(id)), isTrue);
+      }
+      expect((save.data.spendableStamps, save.data.nextStampItem), (15, null));
+      save.data.burrow.rooms.add(BurrowRoom.kitchen.name);
+      expect(save.data.nextStampItem, _i('counter_4'));
+      expect(await save.buyBurrowItem(_i('counter_4')), isTrue);
+      expect((save.data.spendableStamps, save.data.nextStampItem), (0, null));
+      expect(await save.openBurrowRoom(BurrowRoom.kitchen), isFalse);
+    });
+
+    test('별만 모으는 사람이 막히지 않는다: 다음 목표·방 채우기·완성에 끼지 않는다', () {
+      final b = BurrowData();
+      expect(b.goal?.item?.isStamp, isFalse);
+      expect((BurrowData.totalIn(BurrowRoom.living), BurrowData.totalIn(BurrowRoom.kitchen)), (34, 25));
+      b.owned.addAll(starItems.where((i) => i.slot.room == BurrowRoom.living).map((i) => i.id));
+      expect(b.collectedIn(BurrowRoom.living), BurrowData.totalIn(BurrowRoom.living));
+      expect((b.cheapest, b.canDig(BurrowRoom.kitchen)), (null, true));
+      b.rooms.add(BurrowRoom.kitchen.name);
+      b.owned.addAll(starItems.map((i) => i.id));
+      expect((b.complete, b.goal), (true, null));
+      // 도장 가구만으로는 별 가구를 채운 것으로 치지 않는다.
+      final only = BurrowData(owned: {for (final i in stampItems) i.id});
+      expect((only.collectedIn(BurrowRoom.living), only.count, only.spent, only.stampsSpent), (0, 4, 0, 50));
+    });
+  });
+
   test('예전 저장과 모르는 가구가 섞인 저장도 읽는다', () {
     expect(SaveData.fromJson({'v': 1}).burrow.count, 0);
     final d = SaveData.fromJson({
@@ -188,6 +273,13 @@ void main() {
     expect(old.burrow.openRooms, [BurrowRoom.living]);
     expect((old.burrow.at(BurrowSlot.bed), old.burrow.at(BurrowSlot.wall)), (_i('bed_1'), _i('wall_1')));
     expect((old.bonus.total, old.spendableStars), (0, 2));
+    // 도장 가구가 없던 때의 저장: 그동안 찍은 도장을 모두 쓸 수 있다.
+    final stamped = SaveData.fromJson({
+      'daily': {
+        'stars': {for (var i = 1; i <= 6; i++) '2026-12-0$i': 2},
+      },
+    });
+    expect((stamped.spendableStamps, stamped.shortFor(_i('frame_4')), stamped.shortFor(_i('plant_4'))), (6, 0, 4));
   });
 
   test('다음 목표: 별을 새로 얻은 판에서만 굴 가구를 알려 준다', () {

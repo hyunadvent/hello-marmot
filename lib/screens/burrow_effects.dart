@@ -22,6 +22,10 @@ class ItemEffect extends StatelessWidget {
     'shelf_4' => const ItemEffect._(_aquarium),
     'table_4' => const ItemEffect._(_hearth),
     'stove_4' => const ItemEffect._(_heartSteam),
+    'frame_4' => const ItemEffect._(_butterflies),
+    'plant_4' => const ItemEffect._(_blossoms),
+    'counter_4' => const ItemEffect._(_chocolate),
+    'bed_4' => const ItemEffect._(_royalBed),
     _ => null,
   };
 
@@ -43,6 +47,26 @@ class ItemEffect extends StatelessWidget {
       ],
       'table_4' => [for (var k = 0; k < 12; k++) 'fire_$k', 'ember_0', 'ember_1', 'fire_glow'],
       'stove_4' => [for (var k = 0; k < 30; k++) 'hsteam_$k', 'fire_glow'],
+      'frame_4' => [
+        for (final s in ['a', 'b', 'c'])
+          for (var k = 0; k < 8; k++) 'butter_${s}_$k',
+        'jewel_dust',
+        ..._glints,
+      ],
+      'plant_4' => [
+        for (var k = 0; k < 24; k++) 'canopy_$k',
+        for (var k = 0; k < 8; k++) 'petal_$k',
+        'rose_glow',
+        ..._glints,
+      ],
+      'counter_4' => [for (var k = 0; k < 12; k++) 'choco_$k', ..._glints],
+      'bed_4' => [
+        for (var k = 0; k < 24; k++) 'drape_$k',
+        for (var k = 0; k < 4; k++) 'meteor_$k',
+        'stardust',
+        'royal_glow',
+        ..._glints,
+      ],
       _ => const <String>[],
     })
       '$_img/$n.webp',
@@ -250,6 +274,193 @@ List<Widget> _heartSteam(double t) {
   return [
     glowAt('fire_glow', const Offset(58, 178), 62 + 6 * warm, 0.5 + 0.4 * warm, 0.8),
     if (k < 30) _sprite('hsteam_$k', const Offset(42, 58), 84, 124),
+  ];
+}
+
+// ---- 도장 전용 가구 ----
+
+const _glints = ['twinkle_0', 'twinkle_1', 'twinkle_2', 'twinkle_3'];
+
+/// 금과 보석이 번갈아 반짝인다: 자리, 크기, 때. 한 바퀴에 [cycles]번씩.
+List<Widget> _glint(double t, List<(Offset, double, double)> spots, [int cycles = 9]) => [
+  for (final (at, size, start) in spots)
+    if (_frame(t, cycles, 16, start) case final k when k < 6)
+      _sprite('twinkle_${const [0, 1, 2, 2, 3, 1][k]}', at, size, size),
+];
+
+// ---- 보석 나비 액자 (80×92) ----
+
+/// 나비: 그림, 너비, 노니는 곳, 폭, 높이, 도는 횟수(가로·세로), 때.
+const _butters = [
+  ('c', 25.0, Offset(44, 40), 34.0, 24.0, 3, 5, 0.3),
+  ('b', 28.0, Offset(34, 62), 44.0, 26.0, 4, 3, 0.62),
+  ('a', 34.0, Offset(42, 44), 56.0, 40.0, 2, 3, 0.0),
+];
+
+List<Widget> _butterflies(double t) {
+  final dust = <Widget>[], flies = <Widget>[];
+  for (final (kind, size, home, w, h, fx, fy, start) in _butters) {
+    Offset at(double t) {
+      final a = (t + start) * 2 * pi;
+      return home + Offset(w * sin(a * fx), h * sin(a * fy + 0.8) + 2.4 * sin(a * 41));
+    }
+
+    final p = at(t), v = at(t + 0.002) - p;
+    // 지나온 길에 보석 가루가 반짝이며 내려앉는다.
+    const n = 7;
+    for (var i = 0; i < n; i++) {
+      final step = 1 / 160;
+      final u = ((t * 160) % 1 + i) / n; // 0 방금 ~ 1 사라짐
+      final from = at(t - u * n * step);
+      final s = size * 0.36 * (1 - 0.6 * u);
+      dust.add(_sprite('jewel_dust', from + Offset(0, 5 + 16 * u * u), s, s, opacity: 0.95 * (1 - u)));
+    }
+    flies.add(_sprite('butter_${kind}_${_frame(t, 54, 8, start)}', p, size, size * 0.9, flip: v.dx < 0));
+  }
+  return [
+    ..._glint(t, const [
+      (Offset(40, 6), 13, 0.0),
+      (Offset(8, 42), 10, 0.3),
+      (Offset(72, 62), 10, 0.55),
+      (Offset(14, 22), 10, 0.8),
+    ]),
+    ...dust,
+    ...flies,
+  ];
+}
+
+// ---- 황금 벚꽃 나무 (94×106) ----
+
+/// 꽃잎: 떨어지는 곳, 옆으로 흐르는 폭, 크기, 때, 한 바퀴에 떨어지는 횟수.
+const _petals = [
+  (Offset(18, 48), -20.0, 8.5, 0.0, 5),
+  (Offset(34, 40), -24.0, 7.5, 0.35, 4),
+  (Offset(50, 46), 16.0, 7.0, 0.7, 5),
+  (Offset(66, 44), 26.0, 8.5, 0.15, 4),
+  (Offset(78, 50), 18.0, 7.5, 0.5, 5),
+  (Offset(28, 30), -36.0, 6.5, 0.82, 4),
+  (Offset(70, 28), 38.0, 7.0, 0.62, 4),
+];
+
+List<Widget> _blossoms(double t) {
+  final v = 0.5 + 0.5 * _wave(t, 6);
+  return [
+    glowAt('rose_glow', const Offset(47, 40), 160 + 14 * v, 0.5 + 0.25 * v),
+    _sprite('canopy_${_frame(t, 7, 24)}', const Offset(47, 53), 94, 106),
+    for (final (from, drift, size, at, times) in _petals)
+      () {
+        final u = (t * times + at) % 1;
+        return _sprite(
+          'petal_${_frame(t, times * 5, 8, at)}',
+          from + Offset(drift * u + 6 * sin(u * 4 * pi + at * 9), (103 - from.dy) * u),
+          size,
+          size,
+          opacity: min(1, min(u * 7, (1 - u) * 5)),
+        );
+      }(),
+    ..._glint(t, const [
+      (Offset(24, 79), 12, 0.0),
+      (Offset(69, 79), 11, 0.4),
+      (Offset(45, 66), 10, 0.7),
+      (Offset(54, 88), 9, 0.2),
+    ]),
+  ];
+}
+
+// ---- 초콜릿 분수 (104×134) ----
+
+List<Widget> _chocolate(double t) => [
+  _sprite('choco_${_frame(t, 22, 12)}', const Offset(52, 40), 76, 84),
+  ..._glint(t, const [
+    (Offset(26, 64), 13, 0.0),
+    (Offset(78, 66), 12, 0.35),
+    (Offset(44, 102), 12, 0.6),
+    (Offset(16, 120), 10, 0.85),
+    (Offset(88, 97), 10, 0.2),
+    (Offset(68, 41), 10, 0.5),
+  ]),
+];
+
+// ---- 별빛 왕실 침대 (150×168) ----
+
+/// 캐노피 안쪽 밤하늘에 떨어지는 별똥별: 때, 나타나는 곳, 크기.
+const _bedFalls = [
+  (0.05, Offset(112, 38), 28.0),
+  (0.24, Offset(84, 34), 22.0),
+  (0.39, Offset(120, 48), 34.0),
+  (0.58, Offset(98, 36), 24.0),
+  (0.74, Offset(118, 42), 32.0),
+  (0.90, Offset(80, 36), 24.0),
+];
+
+List<Widget> _royalBed(double t) {
+  final v = 0.5 + 0.5 * _wave(t, 5);
+  const sky = Rect.fromLTRB(17, 40, 133, 90);
+  return [
+    glowAt('royal_glow', const Offset(75, 78), 250 + 16 * v, 0.34 + 0.18 * v),
+    Positioned.fromRect(
+      rect: sky,
+      child: ClipRect(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: -sky.left,
+              top: -sky.top,
+              width: 150,
+              height: 168,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ..._glint(t, const [
+                    (Offset(46, 64), 13, 0.0),
+                    (Offset(62, 74), 10, 0.3),
+                    (Offset(76, 60), 12, 0.55),
+                    (Offset(84, 82), 9, 0.75),
+                    (Offset(54, 84), 9, 0.15),
+                    (Offset(112, 82), 10, 0.45),
+                  ], 11),
+                  for (final (start, from, size) in _bedFalls)
+                    if (((t - start) % 1) / (1.5 / _sec) case final u when u < 1)
+                      _sprite(
+                        'meteor_${_frame(t, 288, 4)}',
+                        from + Offset(-62 * u + size / 4, 62 * u - size / 4),
+                        size,
+                        size,
+                        opacity: min(1, min(u / 0.18, (1 - u) / 0.3)),
+                      ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    _sprite('drape_${_frame(t, 7, 24)}', const Offset(75, 84), 150, 168),
+    // 왕관에서 흘러나온 별 가루가 지붕을 타고 내려와 침대 앞으로 흩날린다.
+    for (var i = 0; i < 10; i++)
+      () {
+        final u = (t * 4 + i * 0.1) % 1;
+        final side = i.isEven ? -1.0 : 1.0, far = 0.35 + 0.65 * ((i * 7) % 10) / 9;
+        final size = 9.0 - (i % 3) * 1.6;
+        return _sprite(
+          'stardust',
+          Offset(75 + side * far * 78 * sqrt(u) + 4 * sin(u * 9 + i), 6 + 14 * u + 118 * u * u),
+          size,
+          size,
+          opacity: min(1, min(u * 8, (1 - u) * 2.2)),
+          angle: u * 5 * side,
+        );
+      }(),
+    ..._glint(t, const [
+      (Offset(75, 5), 17, 0.0),
+      (Offset(10, 17), 12, 0.3),
+      (Offset(140, 17), 12, 0.6),
+      (Offset(10, 87), 11, 0.8),
+      (Offset(140, 87), 11, 0.45),
+      (Offset(69, 145), 12, 0.15),
+      (Offset(116, 149), 10, 0.7),
+    ]),
   ];
 }
 

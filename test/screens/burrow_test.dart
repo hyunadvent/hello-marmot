@@ -7,6 +7,7 @@ import 'package:hello_marmot/screens/burrow_effects.dart';
 import 'package:hello_marmot/screens/burrow_fireflies.dart';
 import 'package:hello_marmot/screens/burrow_marmot.dart';
 import 'package:hello_marmot/screens/burrow_screen.dart';
+import 'package:hello_marmot/screens/burrow_stamp.dart';
 import 'package:hello_marmot/screens/lobby_screen.dart';
 import 'package:hello_marmot/services/audio_service.dart';
 import 'package:hello_marmot/services/burrow.dart';
@@ -30,6 +31,10 @@ void main() {
   }
 
   void clearTo(int n, {int stars = 3}) => save.data.stageStars.addAll({for (var i = 1; i <= n; i++) i: stars});
+
+  void stamps(int n) => save.data.daily.stars.addAll({
+    for (var i = 0; i < n; i++) '${2020 + i ~/ 28}-01-${(i % 28 + 1).toString().padLeft(2, '0')}': 1,
+  });
 
   Future<void> close(WidgetTester t) => t.pumpWidget(const SizedBox());
 
@@ -86,6 +91,9 @@ void main() {
     await t.tap(find.text('별 6개가 더 필요해요'));
     await t.pump();
     expect(save.data.burrow.count, 0);
+    await t.pump(const Duration(milliseconds: 300));
+    await t.ensureVisible(find.text('짚 둥지'));
+    await t.pump();
     await t.tap(find.text('짚 둥지'));
     await t.pump();
     await t.tap(find.text('별 4개로 놓기'));
@@ -322,48 +330,124 @@ void main() {
     });
   }
 
-  testWidgets('애니메이션을 끈 기기에서는 움직이는 가구가 한 장면으로 멈춰 있다', (t) async {
+  for (final s in const [Size(390, 844), Size(320, 568)]) {
+    for (final item in stampItems) {
+      testWidgets('도장 가구 ${item.id}: 모자라면 몇 개인지 알리고, 모이면 도장으로 산다 $s', (t) async {
+        size(t, s);
+        final kitchen = item.slot.room == BurrowRoom.kitchen;
+        await fill(kitchen: kitchen);
+        // 다음 도장 가구가 이것이 되도록 더 싼 것은 이미 샀다고 둔다.
+        final had = stampItems.where((i) => i.stamps < item.stamps);
+        save.data.burrow.owned.addAll(had.map((i) => i.id));
+        final used = had.fold(0, (a, i) => a + i.stamps);
+        stamps(used + item.stamps - 2);
+        final stars = save.data.spendableStars;
+        await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+        await t.pump();
+        // 가진 도장을 누르면 그 가구가 있는 방과 자리로 가서 대어 보여 준다.
+        await t.tap(find.byType(StampPill));
+        for (var i = 0; i < 14; i++) {
+          await t.pump(const Duration(milliseconds: 60));
+        }
+        expect(find.byType(RoyalCard), findsOneWidget);
+        expect(find.text(item.name), findsOneWidget);
+        expect(find.text('미리 보는 중'), findsOneWidget);
+        expect(find.byType(ItemEffect), findsOneWidget);
+        await t.tap(find.text('도장 2개가 더 필요해요'));
+        await t.pump();
+        expect(save.data.burrow.has(item), isFalse);
+        stamps(used + item.stamps);
+        await save.setTutorialDone(true); // 화면을 새로 그리게
+        await t.pump();
+        final before = save.data.spendableStars;
+        await t.tap(find.text('도장 ${item.stamps}개로 놓기'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 700));
+        expect(save.data.burrow.at(item.slot), item);
+        expect((save.data.spendableStamps, save.data.spendableStars), (0, before));
+        expect(before, stars + 2, reason: '도장 두 개를 더 찍은 판의 별만 늘었다');
+        expect(find.text('놓았어요'), findsOneWidget);
+        final seen = <String>{};
+        for (var i = 0; i < 500; i++) {
+          await t.pump(const Duration(milliseconds: 50));
+          for (final m in t.widgetList<Image>(
+            find.descendant(of: find.byType(ItemEffect), matching: find.byType(Image)),
+          )) {
+            seen.add((m.image as AssetImage).assetName);
+          }
+        }
+        expect(seen, ItemEffect.frames(item).toSet());
+        expect(t.takeException(), isNull);
+        await close(t);
+      });
+    }
+  }
+
+  testWidgets('거실을 별로 다 채운 뒤 도장 가구를 사도 완성 축하가 다시 나오지 않는다', (t) async {
     size(t, const Size(390, 844));
-    clearTo(100);
-    final item = burrowItems.firstWhere((i) => i.id == 'table_4');
-    await save.buyBurrowItem(item);
-    await t.pumpWidget(
-      const MaterialApp(home: MediaQuery(data: MediaQueryData(disableAnimations: true), child: BurrowScreen())),
-    );
+    clearTo(5);
+    save.data.burrow.owned.addAll(starItems.where((i) => i.slot.room == BurrowRoom.living).map((i) => i.id));
+    stamps(5);
+    await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
     await t.pump();
-    List<String> now() => [
-      for (final m in t.widgetList<Image>(find.descendant(of: find.byType(ItemEffect), matching: find.byType(Image))))
-        (m.image as AssetImage).assetName,
-    ];
-    final first = now();
-    expect(first, isNotEmpty);
-    await t.pump(const Duration(milliseconds: 730));
-    expect(now(), first);
+    expect(find.text('34/34'), findsOneWidget);
+    await t.tap(find.byType(StampPill));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('도장 5개로 놓기'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('꾸미기 완성'), findsNothing);
+    expect(find.text('34/34'), findsOneWidget);
     await close(t);
   });
 
-  testWidgets('마멋은 오래 두어도 방 안에서만 움직인다', (t) async {
-    size(t, const Size(390, 844));
-    clearTo(100);
-    save.data.bonus.total = 200; // 움직이는 가구까지 모두 놓는다
-    for (final i in burrowItems) {
-      await save.buyBurrowItem(i);
-    }
-    await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
-    await t.pump();
-    final xs = <double>{};
-    for (var i = 0; i < 1500; i++) {
-      await t.pump(const Duration(milliseconds: 110));
-      for (final p in t.widgetList<AnimatedPositioned>(
-        find.descendant(of: find.byType(BurrowMarmot), matching: find.byType(AnimatedPositioned)),
-      )) {
-        final x = p.left! + BurrowMarmot.frame / 2;
-        expect(x, inInclusiveRange(60, 330));
-        xs.add(x);
+  for (final id in ['table_4', 'bed_4']) {
+    testWidgets('애니메이션을 끈 기기에서는 움직이는 가구가 한 장면으로 멈춰 있다 $id', (t) async {
+      size(t, const Size(390, 844));
+      clearTo(100);
+      stamps(20);
+      final item = burrowItems.firstWhere((i) => i.id == id);
+      await save.buyBurrowItem(item);
+      await t.pumpWidget(
+        const MaterialApp(home: MediaQuery(data: MediaQueryData(disableAnimations: true), child: BurrowScreen())),
+      );
+      await t.pump();
+      List<String> now() => [
+        for (final m in t.widgetList<Image>(find.descendant(of: find.byType(ItemEffect), matching: find.byType(Image))))
+          (m.image as AssetImage).assetName,
+      ];
+      final first = now();
+      expect(first, isNotEmpty);
+      await t.pump(const Duration(milliseconds: 730));
+      expect(now(), first);
+      await close(t);
+    });
+
+    testWidgets('마멋은 오래 두어도 방 안에서만 움직인다', (t) async {
+      size(t, const Size(390, 844));
+      clearTo(100);
+      save.data.bonus.total = 200; // 움직이는 가구까지 모두 놓는다
+      stamps(50);
+      for (final i in burrowItems) {
+        await save.buyBurrowItem(i);
       }
-    }
-    expect(xs.length, greaterThan(20));
-    expect(t.takeException(), isNull);
-    await close(t);
-  });
+      await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+      await t.pump();
+      final xs = <double>{};
+      for (var i = 0; i < 1500; i++) {
+        await t.pump(const Duration(milliseconds: 110));
+        for (final p in t.widgetList<AnimatedPositioned>(
+          find.descendant(of: find.byType(BurrowMarmot), matching: find.byType(AnimatedPositioned)),
+        )) {
+          final x = p.left! + BurrowMarmot.frame / 2;
+          expect(x, inInclusiveRange(60, 330));
+          xs.add(x);
+        }
+      }
+      expect(xs.length, greaterThan(20));
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
 }
