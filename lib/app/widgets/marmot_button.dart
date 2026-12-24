@@ -118,7 +118,7 @@ class PrimaryButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: fontSize + 4), const SizedBox(width: 8)],
-          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize), overflow: TextOverflow.ellipsis)),
+          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize), overflow: TextOverflow.fade, softWrap: false)),
         ],
       ),
     );
@@ -161,7 +161,7 @@ class SecondaryButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: fontSize + 2), const SizedBox(width: 6)],
-          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize), overflow: TextOverflow.ellipsis)),
+          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize), overflow: TextOverflow.fade, softWrap: false)),
         ],
       ),
     );

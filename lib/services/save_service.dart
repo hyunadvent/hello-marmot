@@ -9,6 +9,7 @@ import 'board_save.dart';
 import 'burrow.dart';
 import 'daily_progress.dart';
 import 'save_models.dart';
+import 'toss_bridge.dart';
 
 /// 저장 데이터(shared_preferences에 JSON 한 덩어리). 어디서든 `SaveService.instance`.
 /// 값이 바뀌면 `notifyListeners()`로 알리므로 `ListenableBuilder`로 화면을 갱신할 수 있다.
@@ -53,7 +54,9 @@ class SaveService extends ChangeNotifier {
   Future<void> _commit() async {
     notifyListeners();
     _prefs ??= await SharedPreferences.getInstance();
-    await _prefs!.setString(_key, jsonEncode(data.toJson()));
+    final raw = jsonEncode(data.toJson());
+    TossBridge.save(_key, raw);
+    await _prefs!.setString(_key, raw);
   }
 
   Future<void> updateSettings(GameSettings s) {

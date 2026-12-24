@@ -23,6 +23,10 @@ class AudioService {
   bool _fast = false;
   String? _playing;
 
+  /// 다른 앱으로 넘어가 있는 동안 true. 그동안은 아무 소리도 새로 내지 않는다.
+  bool _away = false;
+  final _sfx = <AudioPlayer>{};
+
   /// 로딩 작업 3번: 소리 파일을 미리 읽는다.
   ///
   /// 웹에서는 파일마다 내려받기 한 번이라, 하나씩 기다리면 왕복 시간(약 0.2초)이 파일 수만큼 쌓인다.
@@ -66,16 +70,28 @@ class AudioService {
     } catch (_) {}
   }
 
-  Future<void> pauseBgm() async {
+  /// 앱이 가려지면 배경음과 울리던 효과음을 바로 멈춘다.
+  Future<void> pause() async {
+    _away = true;
     if (disabled) return;
-    try {
-      await _bgm?.pause();
-    } catch (_) {}
+    final ringing = _sfx.toList();
+    _sfx.clear();
+    await Future.wait([
+      _quiet(() async => _bgm?.pause()),
+      for (final p in ringing) _quiet(p.dispose),
+    ]);
   }
 
-  /// 멈춘 자리에서 이어 튼다.
-  Future<void> resumeBgm() async {
+  /// 돌아오면 배경음을 멈춘 자리에서 이어 튼다.
+  Future<void> resume() async {
+    _away = false;
     if (_wantBgm) await _syncBgm();
+  }
+
+  Future<void> _quiet(Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (_) {}
   }
 
   /// 설정(배경음 켜기/끄기)이 바뀌었을 때 부른다.
@@ -84,7 +100,7 @@ class AudioService {
   Future<void> _syncBgm() async {
     if (disabled) return;
     try {
-      final on = _wantBgm && SaveService.instance.settings.bgm;
+      final on = _wantBgm && !_away && SaveService.instance.settings.bgm;
       if (!on) {
         await _bgm?.pause();
         return;
@@ -106,12 +122,15 @@ class AudioService {
 
   /// 효과음 한 번.
   Future<void> playSfx(Sfx sfx) async {
-    if (disabled || !SaveService.instance.settings.sfx) return;
+    if (disabled || _away || !SaveService.instance.settings.sfx) return;
     final path = AppAssets.sfxPaths[sfx];
     if (path == null) return;
     try {
       final p = AudioPlayer();
-      p.onPlayerComplete.listen((_) => p.dispose());
+      _sfx.add(p);
+      p.onPlayerComplete.listen((_) {
+        if (_sfx.remove(p)) p.dispose();
+      });
       await p.play(AssetSource(path));
     } catch (e) {
       if (kDebugMode) debugPrint('효과음 재생 실패: $e');

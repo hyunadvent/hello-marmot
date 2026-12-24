@@ -6,6 +6,7 @@ import '../screens/game_flow.dart';
 import '../services/audio_service.dart';
 import '../services/boot_splash.dart';
 import '../services/loading_task.dart';
+import '../services/toss_bridge.dart';
 import 'app_constants.dart';
 import 'theme.dart';
 import 'widgets/phone_frame.dart';
@@ -28,6 +29,7 @@ class _MarmotAppState extends State<MarmotApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    TossBridge.onBack(_back);
   }
 
   @override
@@ -39,11 +41,17 @@ class _MarmotAppState extends State<MarmotApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      AudioService.instance.resumeBgm();
+      AudioService.instance.resume();
     } else if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       // 웹은 탭을 가리면 hidden만 온다(paused는 오지 않는다).
-      AudioService.instance.pauseBgm();
+      AudioService.instance.pause();
     }
+  }
+
+  /// 토스의 뒤로 가기: 창이나 화면을 하나 닫고, 더 닫을 것이 없으면 종료 확인을 띄운다.
+  Future<void> _back() async {
+    final nav = _navKey.currentState;
+    if (nav == null || !await nav.maybePop()) TossBridge.close();
   }
 
   /// 타이틀로. 웹은 HTML 첫 화면이 덮고 있으므로 바로 바꿔 끼우고, 다 그려진 뒤 첫 화면을 걷는다.

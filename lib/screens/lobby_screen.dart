@@ -216,10 +216,14 @@ class _TopBar extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             Expanded(
-                              child: Text(
-                                data.playerName,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Wood.text, fontSize: 15.5, height: 1.1),
+                              // 글꼴에 말줄임표가 없어 자르면 네모로 보인다. 좁으면 이름을 줄여 다 보여 준다.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  data.playerName,
+                                  style: const TextStyle(color: Wood.text, fontSize: 15.5, height: 1.1),
+                                ),
                               ),
                             ),
                           ],
@@ -404,7 +408,8 @@ class _RecordsTab extends StatelessWidget {
                                       Expanded(
                                         child: Text(
                                           '${r.title} ${r.cleared ? '클리어!' : '실패'}',
-                                          overflow: TextOverflow.ellipsis,
+                                          overflow: TextOverflow.fade,
+                                          softWrap: false,
                                           style: AppText.heading,
                                         ),
                                       ),

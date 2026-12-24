@@ -626,7 +626,7 @@ class _MessageStripState extends State<_MessageStrip> {
                           child: Text(
                             keepWords(text),
                             maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
+                            overflow: TextOverflow.fade,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontFamily: 'Jua',

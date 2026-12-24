@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/game_contract.dart';
 import 'daily_progress.dart';
+import 'toss_bridge.dart';
 
 /// 풀던 판을 저장해 두는 곳. 스테이지·오늘의 마멋·무한 모드마다 한 판씩만 남는다.
 /// 한 수마다 저장하므로 진행 기록(SaveService)과 따로 둔다.
@@ -68,6 +69,8 @@ class BoardSave {
 
   Future<void> _write() async {
     _prefs ??= await SharedPreferences.getInstance();
-    await _prefs!.setString(_key, jsonEncode(_slots));
+    final raw = jsonEncode(_slots);
+    TossBridge.save(_key, raw);
+    await _prefs!.setString(_key, raw);
   }
 }

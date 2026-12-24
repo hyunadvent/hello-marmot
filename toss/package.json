@@ -1,0 +1,17 @@
+{
+  "name": "hello-marmot-toss",
+  "private": true,
+  "description": "헬로우 마멋을 토스(앱인토스) 미니앱으로 묶는 도구",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node build.mjs --preview",
+    "measure": "node measure.mjs"
+  },
+  "dependencies": {
+    "@apps-in-toss/web-framework": "^3.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -1,6 +1,6 @@
 """웹 빌드(build/web)를 캐시 없이 띄우는 로컬 서버.
 
-실행: python tools/serve_web.py [포트]   (기본 8765)
+실행: python tools/serve_web.py [포트] [폴더]   (기본 8765, build/web)
 python -m http.server 는 캐시 헤더를 주지 않아 브라우저가 옛 그림(png)을 계속 쓰는 일이 있다.
 여기서는 모든 응답에 Cache-Control: no-store 를 붙여, 다시 빌드한 그림이 바로 보이게 한다.
 """
@@ -9,7 +9,7 @@ import http.server
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "build" / "web"
+ROOT = Path(__file__).resolve().parents[1] / (sys.argv[2] if len(sys.argv) > 2 else "build/web")
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
