@@ -70,12 +70,15 @@ enum BurrowSlot {
 
 /// 가구 하나. [say]는 놓았을 때 마멋이 하는 말.
 class BurrowItem {
-  const BurrowItem(this.slot, this.no, this.name, this.price, this.say);
+  const BurrowItem(this.slot, this.no, this.name, this.price, this.say, {this.moving = false});
   final BurrowSlot slot;
   final int no;
   final String name;
   final int price;
   final String say;
+
+  /// 놓으면 방 안에서 효과가 움직이는 특별한 가구인지.
+  final bool moving;
 
   String get id => '${slot.name}_$no';
   String get asset => 'assets/images/burrow/$id.webp';
@@ -100,6 +103,7 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.lamp, 1, '등불', 5, '이제 안 무서워요!'),
   BurrowItem(BurrowSlot.lamp, 2, '버섯 등', 10, '은은하게 빛나요.'),
   BurrowItem(BurrowSlot.lamp, 3, '달 모빌', 17, '달님, 안녕?'),
+  BurrowItem(BurrowSlot.lamp, 4, '반딧불 유리등', 22, '반딧불이 친구들이 왔어요!', moving: true),
   BurrowItem(BurrowSlot.window, 1, '풀밭 창문', 5, '바깥이 보여요!'),
   BurrowItem(BurrowSlot.window, 2, '눈 오는 창문', 9, '눈이 펑펑 와요!'),
   BurrowItem(BurrowSlot.window, 3, '무지개 창문', 16, '알록달록 예뻐요!'),
@@ -185,6 +189,9 @@ class BurrowData {
   ];
 
   /// 가구를 하나라도 들인 자리 수.
+  /// 그 방에 놓을 수 있는 가구의 수.
+  static int totalIn(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r).length;
+
   int filled(BurrowRoom r) => r.slots.where((s) => s.items.any(has)).length;
 
   /// 앞 방을 다 채워 벽에 금이 갔고, 별만 내면 파낼 수 있는지.

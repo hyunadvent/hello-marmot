@@ -698,6 +698,71 @@ def lamp_3():
     return c.result()
 
 
+def lamp_4():
+    """반딧불 유리등: 뚜껑이 살짝 열린 유리병. 날아다니는 반딧불이는 fly_*로 따로 그려 화면에서 움직인다."""
+    c = Canvas(96, 112, 5, 3)
+    rope(c, 48, 0, 24)
+    glow(c, 48, 72, 30, 28, (255, 240, 140), 120, 7)
+    c.arc(48, 49, 21.5, 27, 180, 360, OL, 4.2); c.arc(48, 49, 21.5, 27, 180, 360, (232, 192, 120), 1.9)  # 철사 손잡이
+    body = catmull([(28, 48), (24, 58), (23, 76), (26, 94), (34, 101), (48, 102), (62, 101), (70, 94), (73, 76), (72, 58), (68, 48)], n=10)
+    c.poly(body, (226, 244, 226, 178), None)
+    glow(c, 48, 82, 17, 14, (255, 236, 120), 210, 5)
+    # 병 바닥의 이끼와 꽃
+    c.blob([(27, 92), (34, 87), (42, 90), (50, 85), (58, 89), (69, 91), (66, 98), (48, 101), (31, 98)], (150, 196, 98), OL, 1.4, n=8)
+    c.blob([(33, 92), (42, 93), (50, 89), (58, 92), (52, 95), (38, 96)], (184, 220, 128), None, n=8)
+    leaf(c, 60, 89, 8, -70, (170, 212, 112), (92, 140, 62)); leaf(c, 57, 90, 6, -120, (150, 200, 100), (92, 140, 62))
+    c.line(curve((38, 91), (36, 84), (38, 77)), OL, 2.6); c.line(curve((38, 91), (36, 84), (38, 77)), (130, 176, 88), 1.2)
+    starbloom(c, 38, 75, 6.2, (255, 206, 214))
+    for x, y, r in ((55, 70, 2.6), (46, 62, 2.1), (62, 79, 1.9)):  # 병 속에 남은 빛
+        glow(c, x, y, r * 2.6, r * 2.6, (255, 246, 150), 220, 2); c.dot(x, y, r * 0.72, (255, 255, 226))
+    c.poly(body, None, OL, 2.0)
+    c.line(curve((30, 58), (28.6, 72), (30.6, 88)), (255, 255, 255, 215), 2.8); c.line(curve((66.6, 60), (67.4, 68), (67, 74)), (255, 255, 255, 170), 1.8)
+    # 목의 리본과 비스듬히 열린 코르크
+    c.poly(rrect_pts(28, 42, 68, 50, 3), (236, 250, 240, 230), OL, 1.7)
+    c.poly(rrect_pts(27, 47, 69, 53, 2.6), (244, 150, 132), OL, 1.6); c.line([(31, 49), (64, 49)], (255, 202, 188), 1.3)
+    for s in (-1, 1):
+        c.blob([(48, 50), (48 + s * 7, 45), (48 + s * 12, 48), (48 + s * 11, 55), (48 + s * 5, 54)], (244, 150, 132), OL, 1.5, n=8)
+    c.ellipse(48, 50.4, 3.2, 3.4, (255, 202, 188), OL, 1.4)
+    k = math.radians(-14)
+    q = [(48 + (x - 48) * math.cos(k) - (y - 38) * math.sin(k), 38 + (x - 48) * math.sin(k) + (y - 38) * math.cos(k)) for x, y in rrect_pts(33, 30, 63, 39, 3)]
+    c.poly(q, (222, 172, 114), OL, 1.7)
+    for x, y in ((41, 36.4), (49, 34.6), (55, 32.6)):
+        c.dot(x, y, 1.0, (180, 128, 80))
+    return c.result()
+
+
+def fly(k: int) -> Image.Image:
+    """반딧불이(오른쪽을 봄). 날개를 올림(0)·펼침(1)·내림(2) 세 장."""
+    c = Canvas(28, 28, 8, 3)
+    glow(c, 9.5, 17, 6, 5.4, (255, 240, 120), 235, 2)
+    up = (-1, -0.36, 0.86)[k]  # 날개 끝 높이
+    def wing(x, l, a):
+        tip = (x - 5.2 + abs(up), 13 + l * up)
+        c.blob([(x, 13.6), (x + 1.2, 13 + (tip[1] - 13) * 0.55), (tip[0] + 1.8, tip[1] - 0.8), (tip[0] - 1.6, tip[1] + 0.8), (x - 4.6, 13 + (tip[1] - 13) * 0.42)], (238, 250, 255, a), OL, 0.9, n=8)
+
+    wing(16.4, 8.6, 255)  # 먼 날개는 몸 뒤
+    c.blob([(4.6, 17.4), (7, 13.6), (12, 13), (13.4, 16.6), (11.6, 20), (7, 20.4)], (255, 244, 130), OL, 1.1, n=10)  # 빛나는 꽁무니
+    c.ellipse(8.4, 16, 2.0, 1.4, (255, 255, 224), None)
+    c.blob([(11.6, 13.4), (16, 11.8), (18.4, 14.6), (16.6, 18.4), (12.2, 19.2)], (150, 104, 76), OL, 1.1, n=10)
+    wing(13.8, 9.6, 255)  # 가까운 날개는 몸 앞
+    c.ellipse(20, 14.6, 4.0, 3.9, (116, 78, 62), OL, 1.1)
+    c.dot(21.4, 13.9, 1.15, (255, 255, 255)); c.dot(21.7, 14.1, 0.7, (40, 26, 20))
+    c.ellipse(20.2, 16.4, 1.0, 0.6, (244, 158, 138), None)
+    c.line(curve((20.6, 11), (21.6, 8.4), (24, 7.6), n=6), OL, 0.9); c.line(curve((22, 11.4), (23.8, 9.8), (25.8, 10), n=6), OL, 0.9)
+    return c.result()
+
+
+def fly_glow() -> Image.Image:
+    """둥글게 번지는 빛. 크기와 세기는 화면에서 바꾼다."""
+    n = 240
+    y, x = np.mgrid[:n, :n]
+    r = np.clip(np.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2), 0, 1)
+    a = np.zeros((n, n, 4), np.uint8)
+    a[..., :3] = (255, 238, 130)
+    a[..., 3] = (255 * (0.55 * (1 - r) ** 2 + 0.45 * np.exp(-(r * 3.4) ** 2) * (1 - r))).astype(np.uint8)
+    return Image.fromarray(a)
+
+
 # ---------------------------------------------------------------- 창문 (104×104)
 
 
@@ -1031,7 +1096,8 @@ def plant_3():
 
 ITEM_H = {"bed": 104, "table": 96, "rug": 68, "lamp": 112, "window": 104, "shelf": 92, "frame": 74, "plant": 92}
 SURF = ["dirt", "grass_edge", "rim"] + [f"{s}_{k}" for s in ("wall", "floor") for k in range(4)]
-ITEMS = [f"{s}_{k}" for s in ITEM_H for k in (1, 2, 3)]
+ITEMS = [f"{s}_{k}" for s in ITEM_H for k in (1, 2, 3)] + ["lamp_4"]
+FX = ["fly_0", "fly_1", "fly_2", "fly_glow"]  # 반딧불 유리등에서 나와 날아다니는 것
 MARMOTS = [f"marmots_{s}" for s in ("small", "medium", "large")]
 
 
@@ -1049,6 +1115,12 @@ def marmots(size: str) -> None:
 
 
 def job(name: str) -> str:
+    if name == "fly_glow":
+        save(fly_glow(), name, 80)
+        return name
+    if name in FX:
+        save(fly(int(name[-1])), name, 28)
+        return name
     kind, _, k = name.rpartition("_")
     if kind == "marmots":
         marmots(k)
@@ -1078,7 +1150,7 @@ def sheet() -> None:
 
 
 def main(*picks: str) -> None:
-    todo = [n for n in SURF + ITEMS + MARMOTS if not picks or any(p in n for p in picks)]
+    todo = [n for n in SURF + ITEMS + FX + MARMOTS if not picks or any(p in n for p in picks)]
     with ProcessPoolExecutor(5) as ex:
         list(ex.map(job, todo))
     BUILD.mkdir(parents=True, exist_ok=True)

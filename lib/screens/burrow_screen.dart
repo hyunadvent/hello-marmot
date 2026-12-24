@@ -14,6 +14,7 @@ import '../services/haptic_service.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
 import 'burrow_dig.dart';
+import 'burrow_fireflies.dart';
 import 'burrow_marmot.dart';
 import 'game_flow.dart';
 
@@ -121,6 +122,8 @@ class _BurrowScreenState extends State<BurrowScreen> {
   /// 요리사가 바닥에 내려놓은 간식 쟁반의 x.
   double? _snackX;
   double _lastSnackX = 250;
+  ScrollController? _cardsCtl;
+  BurrowSlot? _cardsOf;
   Timer? _snackTimer;
   final _chips = ScrollController();
   bool _busy = false;
@@ -166,6 +169,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
   void dispose() {
     _sayTimer?.cancel();
     _snackTimer?.cancel();
+    _cardsCtl?.dispose();
     _pages.dispose();
     _marmotX.dispose();
     _chips.dispose();
@@ -292,6 +296,16 @@ class _BurrowScreenState extends State<BurrowScreen> {
   }
 
   Future<void> _tapItem(BurrowItem i) async {
+    // 옆에 걸친 카드를 누르면 다 보이게 민다.
+    if (_cardsOf == i.slot && (_cardsCtl?.hasClients ?? false)) {
+      unawaited(
+        _cardsCtl!.animateTo(
+          i.no > 2 ? _cardsCtl!.position.maxScrollExtent : 0,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
     final b = _save.data.burrow;
     if (!b.has(i)) {
       AudioService.instance.playSfx(Sfx.pickup);
@@ -328,7 +342,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
         for (final r in b.openRooms)
           if (b.residentsIn(r).length > before[r]!) (r, b.residentsIn(r).last),
       ].firstOrNull ?? (null, 0);
-      final done = b.countIn(_room) == _room.slots.length * 3;
+      final done = b.countIn(_room) == BurrowData.totalIn(_room);
       final crack = !cracked && dig != null && b.canDig(dig);
       if (room == null && !done && !crack) return;
       await Future<void>.delayed(const Duration(milliseconds: 1300));
@@ -349,7 +363,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
         await _party(
           title: b.complete ? '굴 꾸미기 완성!' : '${_room.label} 꾸미기 완성!',
           size: MarmotSize.medium,
-          text: '${_room.label} 가구 ${_room.slots.length * 3}가지를 모두 모았어요.\n이제 마음껏 바꿔 놓아 보세요!',
+          text: '${_room.label} 가구 ${BurrowData.totalIn(_room)}가지를 모두 모았어요.\n이제 마음껏 바꿔 놓아 보세요!',
         );
       }
       if (crack && mounted) {
@@ -512,6 +526,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
         surface(room.slots.firstWhere((s) => s.isFloor), 318, 146),
         Positioned.fill(child: IgnorePointer(child: Image.asset('$_img/rim.webp', fit: BoxFit.fill))),
         for (final s in _order[room]!) item(s),
+        if (living && shown(BurrowSlot.lamp)?.id == 'lamp_4') const Positioned.fill(child: LampGlow()),
         if (room.previous case final prev?) _Tunnel(to: prev, left: true, onTap: () => _goRoom(prev)),
         if (room.next case final next?)
           if (b.isOpen(next))
@@ -541,6 +556,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
                       : null,
               onTap: w == residents.first ? _greet : null,
             ),
+        if (living && shown(BurrowSlot.lamp)?.id == 'lamp_4') const Positioned.fill(child: Fireflies()),
         if (!living)
           Positioned(
             left: (_snackX ?? _lastSnackX) - 32,
@@ -593,6 +609,17 @@ class _BurrowScreenState extends State<BurrowScreen> {
 
   // ---- 아래 고르는 판 ----
 
+  /// 카드 줄을 옆으로 미는 손잡이. 자리마다 새로 만들고, 놓은 가구가 보이는 곳에서 시작한다.
+  ScrollController _cards(double start) {
+    if (_cardsOf != _slot) {
+      final old = _cardsCtl;
+      WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+      _cardsOf = _slot;
+      _cardsCtl = ScrollController(initialScrollOffset: max(0, start));
+    }
+    return _cardsCtl!;
+  }
+
   Widget _panel(SaveData d) {
     final b = d.burrow;
     return Container(
@@ -635,26 +662,39 @@ class _BurrowScreenState extends State<BurrowScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    for (final i in _slot.items)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: _ItemCard(
-                            item: i,
-                            owned: b.has(i),
-                            placed: b.at(_slot) == i,
-                            selected: _preview == null ? b.at(_slot) == i : _preview == i,
-                            affordable: d.spendableStars >= i.price,
-                            onTap: () => _tapItem(i),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final items = _slot.items;
+                  // 네 가지가 넘으면 다음 카드가 살짝 보이게 좁혀 옆으로 민다.
+                  final more = items.length > 3;
+                  final w = (box.maxWidth - (more ? 12 : 24)) / (more ? 3.4 : 3);
+                  final at = items.indexWhere((i) => b.at(_slot) == i);
+                  return SingleChildScrollView(
+                    key: ValueKey('cards_${_slot.name}'),
+                    controller: more ? _cards(at > 2 ? w * items.length + 24 - box.maxWidth : 0) : null,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        for (final i in items)
+                          SizedBox(
+                            width: w,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: _ItemCard(
+                                item: i,
+                                owned: b.has(i),
+                                placed: b.at(_slot) == i,
+                                selected: _preview == null ? b.at(_slot) == i : _preview == i,
+                                affordable: d.spendableStars >= i.price,
+                                onTap: () => _tapItem(i),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                  ],
-                ),
+                      ],
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 8),
               Padding(
@@ -683,7 +723,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
     final b = d.burrow;
     final small = BurrowData.smallMovesInAt - b.count, large = BurrowData.largeMovesInAt - b.count;
     final baby = BurrowData.babyMovesInAt - b.countIn(BurrowRoom.kitchen);
-    final got = b.countIn(_room), all = _room.slots.length * 3;
+    final got = b.countIn(_room), all = BurrowData.totalIn(_room);
     final next = _room.next;
     final empty = next == null || b.isOpen(next) ? 0 : _room.slots.length - b.filled(_room);
     final hint =
@@ -910,7 +950,17 @@ class _ItemCard extends StatelessWidget {
           ),
           child: Column(
             children: [
-              SizedBox(height: 56, child: Center(child: art)),
+              SizedBox(
+                height: 56,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    art,
+                    if (item.moving) const Positioned(right: -1, top: -3, child: _MovingMark()),
+                  ],
+                ),
+              ),
               const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -940,6 +990,26 @@ class _ItemCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 움직이는 효과가 있는 가구라는 표시.
+class _MovingMark extends StatelessWidget {
+  const _MovingMark();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '움직이는 가구',
+    child: Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFD95E),
+        shape: BoxShape.circle,
+        border: Border.all(color: Wood.outline, width: 1.4),
+      ),
+      child: const Icon(Icons.auto_awesome_rounded, size: 12, color: Wood.outline),
+    ),
+  );
 }
 
 /// 옆방으로 이어진 굴길. 누르거나 방을 옆으로 밀어 넘어간다.

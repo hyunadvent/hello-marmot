@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/ui/speech_bubble.dart' show keepWords;
 import 'package:hello_marmot/art/marmot_acts.dart';
 import 'package:hello_marmot/screens/burrow_dig.dart';
+import 'package:hello_marmot/screens/burrow_fireflies.dart';
 import 'package:hello_marmot/screens/burrow_marmot.dart';
 import 'package:hello_marmot/screens/burrow_screen.dart';
 import 'package:hello_marmot/screens/lobby_screen.dart';
@@ -231,6 +232,46 @@ void main() {
     expect(t.takeException(), isNull);
     await close(t);
   });
+
+  for (final s in const [Size(390, 844), Size(320, 568)]) {
+    testWidgets('반딧불 유리등: 대어 보면 반딧불이가 날고, 다른 조명으로 바꾸면 사라진다 $s', (t) async {
+      size(t, s);
+      clearTo(20);
+      await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+      await t.pump();
+      expect(find.byType(Fireflies), findsNothing);
+      await t.tap(find.byKey(const ValueKey('slot_lamp')));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.ensureVisible(find.text('반딧불 유리등'));
+      await t.pump();
+      await t.tap(find.text('반딧불 유리등'));
+      await t.pump();
+      expect(find.byType(Fireflies), findsOneWidget);
+      expect(save.data.burrow.count, 0);
+      await t.tap(find.text('별 22개로 놓기'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 700));
+      expect(save.data.burrow.at(BurrowSlot.lamp)?.id, 'lamp_4');
+      expect(save.data.spendableStars, 38);
+      // 한 바퀴(24초) 내내 방 안에서만 난다.
+      for (var i = 0; i < 250; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        for (final p in t.widgetList<Positioned>(
+          find.descendant(of: find.byType(Fireflies), matching: find.byType(Positioned)),
+        )) {
+          expect(p.left! + p.width! / 2, inInclusiveRange(40, 350));
+          expect(p.top! + p.height! / 2, inInclusiveRange(50, 400));
+        }
+      }
+      await t.ensureVisible(find.text('등불'));
+      await t.pump();
+      await t.tap(find.text('등불'));
+      await t.pump();
+      expect(find.byType(Fireflies), findsNothing);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
 
   testWidgets('마멋은 오래 두어도 방 안에서만 움직인다', (t) async {
     size(t, const Size(390, 844));
