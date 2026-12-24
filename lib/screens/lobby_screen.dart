@@ -147,7 +147,8 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    // 카드 모서리의 버섯·클로버가 아래로 14 내려와서, 그보다 넓게 띄운다.
+                    const SizedBox(height: 16),
                     MarmotTabs(
                       labels: const ['기록', '마멋 도감'],
                       icons: const [Icons.history_rounded, Icons.menu_book_rounded],
