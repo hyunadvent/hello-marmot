@@ -34,7 +34,7 @@ class ArtAssets {
     MarmotPose.victory => 1.2500,
     MarmotPose.sleeping => 1.3438,
     MarmotPose.eating => 1.1500,
-    MarmotPose.fleeing => 1.2250,
+    MarmotPose.fleeing => 1.1500,
   };
 
   /// 칸 안에 넣는 얼굴(흙구멍에서 내민 상반신, 정사각 1x 64). 칸 크기 그대로 겹쳐 그린다.
@@ -52,7 +52,7 @@ class ArtAssets {
   static String walk(MarmotSize size, int frame) =>
       'assets/images/marmot/walk_${size.name}_${frame % walkFrames}.png';
   static const walkFrames = 4;
-  static const walkAspect = 1.3188;
+  static const walkAspect = 1.0312;
 
   // ---------------------------------------------------------------- 칸 (64×64 정사각)
 

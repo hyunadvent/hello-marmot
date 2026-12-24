@@ -78,11 +78,12 @@ def _kind(name: str) -> str | None:
     return None
 
 
-def main() -> None:
+def main(names: list[str] | None = None) -> None:
+    """[names]를 주면 그 그림만 바꾼다(방금 다시 만든 것만 물들일 때)."""
     n = 0
     for src in sorted(HIRES.glob("*.png")):
         kind = _kind(src.stem)
-        if kind is None:
+        if kind is None or (names is not None and src.stem not in names):
             continue
         base = IMG / src.name
         if not base.exists():

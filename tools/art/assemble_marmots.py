@@ -17,7 +17,7 @@ from marmots_sheet import STANDING
 from vec import DIRT, DIRT_D, DIRT_L, OUTLINE, Canvas, grass_tuft
 
 SIZES = ("small", "medium", "large")
-POSES = ("idle", "wave", "alarmed", "hiding", "victory", "sleeping", "eating", "fleeing")
+POSES = ("idle", "wave", "alarmed", "hiding", "victory", "sleeping", "eating")  # 도망·걷기는 walk_frames.py
 SPRITE_H = 160  # 1x 논리 높이(2.0x·3.0x 폴더에 320·480px)
 PEEK_H = 64  # 칸 얼굴 1x 높이
 
@@ -126,12 +126,9 @@ def main() -> None:
             save_multi(im, f"marmot/{s}_{pose}", SPRITE_H)
         print(pose, imgs["medium"].size)
     for s in SIZES:
-        walk = unify({str(k): load(s, f"walk_{k}") for k in range(4)}, "walk")
-        for k, im in walk.items():
-            save_multi(im, f"marmot/walk_{s}_{k}", SPRITE_H)
         for mood in ("calm", "alarmed", "happy", "eating"):
             save_multi(peek(s, mood), f"marmot/peek_{s}_{mood}", PEEK_H)
-    print("peek, walk 완료")
+    print("peek 완료")
 
 
 if __name__ == "__main__":

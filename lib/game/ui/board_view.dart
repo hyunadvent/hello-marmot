@@ -929,7 +929,7 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
     final cs = cell.width;
     final distance = (right ? widget.boardWidth - cell.left : cell.right) + cs;
     final h = cs * 0.95;
-    final w = h * ArtAssets.marmotAspect(MarmotPose.fleeing);
+    final w = h * ArtAssets.walkAspect;
     return Positioned(
       left: cell.left + (cs - w) / 2,
       top: cell.center.dy + cs / 2 - h,
@@ -938,21 +938,27 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
       child: IgnorePointer(
         child: AnimatedBuilder(
           animation: _c,
-          builder: (context, child) {
+          builder: (context, _) {
             final t = Curves.easeIn.transform(_c.value);
-            final bob = -sin(_c.value * pi * 10).abs() * cs * 0.12;
+            // 한 장에 65ms씩, 발을 재게 놀리며 달아난다.
+            final frame = _c.value * _c.duration!.inMilliseconds ~/ 65;
+            final bob = -sin(_c.value * pi * 10).abs() * cs * 0.07;
             return Opacity(
               opacity: (1 - (_c.value - 0.7).clamp(0.0, 0.3) / 0.3),
               child: Transform.translate(
                 offset: Offset((right ? 1 : -1) * distance * t, bob - cs * 0.15 * sin(_c.value * pi)),
-                child: child,
+                child: Transform.flip(
+                  flipX: !right,
+                  child: Image.asset(
+                    ArtAssets.walk(_sizeOf(widget.weight), frame),
+                    height: h,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
               ),
             );
           },
-          child: Transform.flip(
-            flipX: !right,
-            child: MarmotSprite(size: _sizeOf(widget.weight), pose: MarmotPose.fleeing, height: h),
-          ),
         ),
       ),
     );

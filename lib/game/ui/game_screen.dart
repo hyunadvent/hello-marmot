@@ -183,7 +183,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       }
     }
     for (final p in [...ArtAssets.all, ...GameArt.all]) {
-      if (p.contains('/peek_') || p.contains('_fleeing') || p.contains('_sleeping') || GameArt.all.contains(p)) {
+      if (p.contains('/peek_') || p.contains('_fleeing') || p.contains('/walk_') || p.contains('_sleeping') || GameArt.all.contains(p)) {
         precacheImage(AssetImage(p), context).catchError((_) {});
       }
     }
