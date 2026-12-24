@@ -1,9 +1,10 @@
-/// 마멋 굴 꾸미기: 방마다 꾸밀 자리, 자리마다 가구 세 가지, 별로 치르는 값.
+/// 마멋 굴 꾸미기: 방마다 꾸밀 자리, 자리마다 가구 세 가지(움직이는 가구가 더 있기도 하다), 별로 치르는 값.
 ///
 /// - 별은 스테이지·오늘의 마멋·무한 모드에서 얻는다. 가구를 사거나 방을 파도 지도와 로비에 보이는
 ///   모은 별은 줄지 않고, "쓸 수 있는 별"만 줄어든다.
 /// - 한 번 산 가구는 언제든 값없이 바꿔 놓을 수 있다.
-/// - 거실 가구 값을 모두 더하면 300개(스테이지 100판의 별 전부), 부엌은 여는 값까지 150개다.
+/// - 움직이는 가구를 빼면 거실 가구 값의 합은 300개(스테이지 100판의 별 전부), 부엌은 여는 값까지 150개다.
+///   움직이는 가구는 별을 오래 모아 들이는 특별한 가구라 같은 자리의 다른 가구보다 훨씬 비싸다.
 library;
 
 /// 굴의 방. 앞 방의 자리를 한 번씩 다 채우고 별 [cost]개를 내면 다음 방을 파낸다.
@@ -70,7 +71,7 @@ enum BurrowSlot {
 
 /// 가구 하나. [say]는 놓았을 때 마멋이 하는 말.
 class BurrowItem {
-  const BurrowItem(this.slot, this.no, this.name, this.price, this.say, {this.moving = false});
+  const BurrowItem(this.slot, this.no, this.name, this.price, this.say, {this.moving = false, this.rise = 0});
   final BurrowSlot slot;
   final int no;
   final String name;
@@ -79,6 +80,9 @@ class BurrowItem {
 
   /// 놓으면 방 안에서 효과가 움직이는 특별한 가구인지.
   final bool moving;
+
+  /// 자리보다 위로 더 솟은 높이(키가 큰 가구).
+  final double rise;
 
   String get id => '${slot.name}_$no';
   String get asset => 'assets/images/burrow/$id.webp';
@@ -97,6 +101,7 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.table, 1, '그루터기 식탁', 5, '도토리 드실래요?'),
   BurrowItem(BurrowSlot.table, 2, '둥근 찻상', 10, '따뜻한 차 한 잔 어때요?'),
   BurrowItem(BurrowSlot.table, 3, '쌀과자 잔칫상', 18, '오늘은 잔칫날이에요!'),
+  BurrowItem(BurrowSlot.table, 4, '모닥불 벽난로', 40, '타닥타닥, 코코아 드실래요?', moving: true, rise: 40),
   BurrowItem(BurrowSlot.rug, 1, '나뭇잎 깔개', 4, '숲에서 주워 왔어요.'),
   BurrowItem(BurrowSlot.rug, 2, '줄무늬 깔개', 8, '데굴데굴 구르기 좋아요!'),
   BurrowItem(BurrowSlot.rug, 3, '무지개 깔개', 14, '무지개를 밟았어요!'),
@@ -107,9 +112,11 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.window, 1, '풀밭 창문', 5, '바깥이 보여요!'),
   BurrowItem(BurrowSlot.window, 2, '눈 오는 창문', 9, '눈이 펑펑 와요!'),
   BurrowItem(BurrowSlot.window, 3, '무지개 창문', 16, '알록달록 예뻐요!'),
+  BurrowItem(BurrowSlot.window, 4, '별똥별 창문', 28, '별똥별이다! 소원 빌어요!', moving: true),
   BurrowItem(BurrowSlot.shelf, 1, '도토리 선반', 5, '간식이 가득해요!'),
   BurrowItem(BurrowSlot.shelf, 2, '그림책 선반', 9, '무슨 책부터 읽을까요?'),
   BurrowItem(BurrowSlot.shelf, 3, '꿀단지 찬장', 15, '달콤한 냄새가 나요!'),
+  BurrowItem(BurrowSlot.shelf, 4, '물방울 어항', 32, '물고기야, 안녕? 뻐끔뻐끔!', moving: true),
   BurrowItem(BurrowSlot.frame, 1, '클로버 액자', 3, '행운이 올 거예요.'),
   BurrowItem(BurrowSlot.frame, 2, '가족사진', 8, '다 같이 찍었어요!'),
   BurrowItem(BurrowSlot.frame, 3, '뻐꾸기시계', 14, '뻐꾹! 간식 시간이에요.'),
@@ -126,6 +133,7 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.stove, 1, '흙 화덕', 4, '불을 지폈어요. 따뜻해요!'),
   BurrowItem(BurrowSlot.stove, 2, '벽돌 화덕', 7, '보글보글 끓고 있어요.'),
   BurrowItem(BurrowSlot.stove, 3, '무지개 오븐', 12, '케이크가 부풀어요!'),
+  BurrowItem(BurrowSlot.stove, 4, '하트 무지개 오븐', 36, '김이 하트 모양이에요!', moving: true),
   BurrowItem(BurrowSlot.sink, 1, '나무 물통', 3, '물이 차가워요!'),
   BurrowItem(BurrowSlot.sink, 2, '돌 개수대', 6, '손부터 씻을게요.'),
   BurrowItem(BurrowSlot.sink, 3, '거품 개수대', 10, '비눗방울이 몽글몽글!'),
@@ -188,10 +196,10 @@ class BurrowData {
       if (isOpen(r)) r,
   ];
 
-  /// 가구를 하나라도 들인 자리 수.
   /// 그 방에 놓을 수 있는 가구의 수.
   static int totalIn(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r).length;
 
+  /// 가구를 하나라도 들인 자리 수.
   int filled(BurrowRoom r) => r.slots.where((s) => s.items.any(has)).length;
 
   /// 앞 방을 다 채워 벽에 금이 갔고, 별만 내면 파낼 수 있는지.
@@ -211,8 +219,7 @@ class BurrowData {
   // ---- 별 ----
 
   /// 지금까지 굴에 쓴 별. 값을 나중에 올리면 이미 산 사람의 별이 줄어드니 값은 내리기만 한다.
-  int get spent =>
-      burrowItems.where(has).fold(0, (a, i) => a + i.price) + openRooms.fold(0, (a, r) => a + r.cost);
+  int get spent => burrowItems.where(has).fold(0, (a, i) => a + i.price) + openRooms.fold(0, (a, r) => a + r.cost);
 
   int get count => burrowItems.where(has).length;
   bool get complete => count == burrowItems.length;

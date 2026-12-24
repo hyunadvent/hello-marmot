@@ -5,6 +5,7 @@ import 'package:hello_marmot/app/app_constants.dart';
 import 'package:hello_marmot/art/art_assets.dart';
 import 'package:hello_marmot/art/marmot_acts.dart';
 import 'package:hello_marmot/game/game_contract.dart';
+import 'package:hello_marmot/screens/burrow_effects.dart';
 import 'package:hello_marmot/screens/burrow_marmot.dart';
 import 'package:hello_marmot/services/burrow.dart';
 import 'package:hello_marmot/services/next_goal.dart';
@@ -23,32 +24,46 @@ void main() {
     await save.load();
   });
 
-  test('자리마다 가구 세 가지, 뒤로 갈수록 비싸고, 방마다 합한 값이 정한 대로다', () {
+  test('자리마다 가구 세 가지(움직이는 가구가 있으면 네 가지), 뒤로 갈수록 비싸고, 방마다 합한 값이 정한 대로다', () {
     expect({for (final i in burrowItems) i.id}.length, burrowItems.length);
     for (final s in BurrowSlot.values) {
       final p = [for (final i in s.items) i.price];
-      expect(p.length, s == BurrowSlot.lamp ? 4 : 3, reason: s.label);
+      expect(
+        [
+          for (final i in s.items)
+            if (!i.moving) i,
+        ].length,
+        3,
+        reason: s.label,
+      );
+      expect(s.items.indexWhere((i) => i.moving), anyOf(-1, 3), reason: '움직이는 가구는 맨 뒤 ${s.label}');
       expect(p, [...p]..sort(), reason: s.label);
       expect(p.toSet().length, p.length, reason: s.label);
     }
-    int sum(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r).fold(0, (a, i) => a + i.price);
+    int sum(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r && !i.moving).fold(0, (a, i) => a + i.price);
     expect(BurrowRoom.living.slots.length, 10);
     expect(BurrowRoom.kitchen.slots.length, 8);
-    // 스테이지 별 전부 + 움직이는 가구(반딧불 유리등) 22개
-    expect(sum(BurrowRoom.living), AppConstants.stageCount * 3 + 22);
+    expect(sum(BurrowRoom.living), AppConstants.stageCount * 3);
     expect(sum(BurrowRoom.kitchen) + BurrowRoom.kitchen.cost, 150);
+    expect(
+      {
+        for (final i in burrowItems)
+          if (i.moving) i.id: i.price,
+      },
+      {'lamp_4': 22, 'window_4': 28, 'shelf_4': 32, 'stove_4': 36, 'table_4': 40},
+    );
   });
 
   test('그림이 모두 있다(배율 세 가지)', () {
     final all = [
       for (final i in burrowItems) i.asset,
+      for (final i in burrowItems) ...ItemEffect.frames(i),
       for (final n in [
         'dirt', 'grass_edge', 'rim', 'wall_0', 'floor_0', 'tunnel', 'crack', 'snack', 'dig_bg', //
         for (var k = 1; k <= 5; k++) 'dig_$k',
         for (var k = 0; k < 3; k++) 'clod_$k',
-        for (var k = 0; k < 3; k++) 'fly_$k',
-        'fly_glow',
-      ]) 'assets/images/burrow/$n.webp',
+      ])
+        'assets/images/burrow/$n.webp',
       for (final w in [1, 2, 3])
         for (final f in ArtAssets.fedFrames)
           if (f != 'place') BurrowMarmot.asset(w, f),
@@ -98,9 +113,9 @@ void main() {
     expect(n(0).residentsIn(BurrowRoom.living), [2]);
     expect(n(BurrowData.smallMovesInAt).residentsIn(BurrowRoom.living), [2, 1]);
     expect(n(BurrowData.largeMovesInAt).residentsIn(BurrowRoom.living), [2, 1, 3]);
-    expect(n(31).residentsIn(BurrowRoom.kitchen), isEmpty);
-    expect(n(31).complete, isFalse, reason: '부엌이 남았다');
-    expect(n(31).cheapest, isNull, reason: '닫힌 방의 가구는 살 수 없다');
+    expect(n(34).residentsIn(BurrowRoom.kitchen), isEmpty);
+    expect(n(34).complete, isFalse, reason: '부엌이 남았다');
+    expect(n(34).cheapest, isNull, reason: '닫힌 방의 가구는 살 수 없다');
   });
 
   test('부엌이 열리면 마멋이 방마다 나뉘어 지낸다', () {
@@ -115,7 +130,7 @@ void main() {
     expect(n(10, 0).residentsIn(BurrowRoom.kitchen), [2]);
     expect(n(12, 0).residentsIn(BurrowRoom.living), [1, 3]);
     expect(n(12, BurrowData.babyMovesInAt).residentsIn(BurrowRoom.kitchen), [2, 1]);
-    expect(n(31, 24).complete, isTrue);
+    expect(n(34, 25).complete, isTrue);
   });
 
   test('부엌은 거실 열 자리를 채우고 별 20개를 내야 열린다. 쓴 별에 들어가고 저장된다', () async {

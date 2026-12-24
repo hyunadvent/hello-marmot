@@ -2,26 +2,28 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'burrow_effects.dart';
+
 const _img = 'assets/images/burrow';
 
 /// 반딧불 유리등의 한가운데(방 그림 390×480 좌표). 병 입구는 이보다 위에 있다.
 const _jar = Offset(196, 94);
 const _mouth = Offset(196, 62);
 
-/// 효과가 한 바퀴 도는 시간. 모든 움직임이 이 안에서 딱 맞게 이어져 튀지 않는다.
-const _loop = Duration(seconds: 24);
-
 /// 유리등이 숨 쉬듯 방을 비추는 빛. 가구 위, 마멋 뒤에 둔다.
 class LampGlow extends StatelessWidget {
   const LampGlow({super.key});
 
   @override
-  Widget build(BuildContext context) => _Loop(
+  Widget build(BuildContext context) => EffectLoop(
     builder: (t) {
       final v = 0.5 + 0.5 * sin(t * 2 * pi * 8);
       return Stack(
         clipBehavior: Clip.none,
-        children: [_glow(_jar, 290 + 26 * v, 0.6 + 0.3 * v), _glow(const Offset(196, 408), 290, 0.3 + 0.16 * v, 0.36)],
+        children: [
+          glowAt('fly_glow', _jar, 290 + 26 * v, 0.6 + 0.3 * v),
+          glowAt('fly_glow', const Offset(196, 408), 290, 0.3 + 0.16 * v, 0.36),
+        ],
       );
     },
   );
@@ -42,7 +44,7 @@ class Fireflies extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => _Loop(
+  Widget build(BuildContext context) => EffectLoop(
     builder: (t) {
       final all = <Widget>[];
       for (final f in _flies) {
@@ -55,11 +57,11 @@ class Fireflies extends StatelessWidget {
         // 지나온 길에 남는 빛 자취.
         for (var n = 6; n >= 1; n--) {
           final q = f.at((t - n * 0.0042) % 1);
-          all.add(_glow(q, size * (0.95 - n * 0.1), (0.95 - n * 0.13) * blink * out));
+          all.add(glowAt('fly_glow', q, size * (0.95 - n * 0.1), (0.95 - n * 0.13) * blink * out));
         }
         all
-          ..add(_glow(p, size * (3.4 + 1.2 * blink), 0.6 + 0.4 * blink))
-          ..add(_glow(p, size * 1.7, 0.5 + 0.5 * blink))
+          ..add(glowAt('fly_glow', p, size * (3.4 + 1.2 * blink), 0.6 + 0.4 * blink))
+          ..add(glowAt('fly_glow', p, size * 1.7, 0.5 + 0.5 * blink))
           ..add(
             Positioned(
               left: p.dx - size / 2,
@@ -86,18 +88,6 @@ class Fireflies extends StatelessWidget {
   );
 }
 
-Widget _glow(Offset at, double size, double opacity, [double flat = 1]) => Positioned(
-  left: at.dx - size / 2,
-  top: at.dy - size * flat / 2,
-  width: size,
-  height: size * flat,
-  child: Image.asset(
-    '$_img/fly_glow.webp',
-    fit: BoxFit.fill,
-    opacity: AlwaysStoppedAnimation(opacity.clamp(0.0, 1.0)),
-  ),
-);
-
 class _Fly {
   const _Fly(this.home, this.w, this.h, this.start, this.fx, this.fy, this.size);
   final Offset home;
@@ -120,38 +110,4 @@ class _Fly {
     final p = inside * ((1 - k) * (1 - k)) + _mouth * (2 * k * (1 - k)) + roam * (k * k);
     return p;
   }
-}
-
-/// 0~1을 [_loop] 동안 되풀이한다. 애니메이션을 끈 기기에서는 한 장면으로 멈춰 있다.
-class _Loop extends StatefulWidget {
-  const _Loop({required this.builder});
-  final Widget Function(double t) builder;
-
-  @override
-  State<_Loop> createState() => _LoopState();
-}
-
-class _LoopState extends State<_Loop> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: _loop, value: 0.4);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: RepaintBoundary(child: AnimatedBuilder(animation: _c, builder: (_, __) => widget.builder(_c.value))),
-  );
 }

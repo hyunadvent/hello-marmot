@@ -14,6 +14,7 @@ import '../services/haptic_service.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
 import 'burrow_dig.dart';
+import 'burrow_effects.dart';
 import 'burrow_fireflies.dart';
 import 'burrow_marmot.dart';
 import 'game_flow.dart';
@@ -161,7 +162,16 @@ class _BurrowScreenState extends State<BurrowScreen> {
   /// 그 방의 가구 그림을 미리 읽는다.
   void _readAhead(BurrowRoom r) {
     for (final i in burrowItems) {
-      if (i.slot.room == r && !i.slot.isSurface) precacheImage(AssetImage(i.asset), context);
+      if (i.slot.room != r || i.slot.isSurface) continue;
+      precacheImage(AssetImage(i.asset), context);
+      // 효과 그림은 놓았거나 대어 볼 때만 읽는다(장수가 많다).
+      if (_save.data.burrow.at(i.slot) == i) _readEffect(i);
+    }
+  }
+
+  void _readEffect(BurrowItem i) {
+    for (final f in ItemEffect.frames(i)) {
+      precacheImage(AssetImage(f), context);
     }
   }
 
@@ -296,6 +306,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
   }
 
   Future<void> _tapItem(BurrowItem i) async {
+    _readEffect(i);
     // 옆에 걸친 카드를 누르면 다 보이게 민다.
     if (_cardsOf == i.slot && (_cardsCtl?.hasClients ?? false)) {
       unawaited(
@@ -338,10 +349,12 @@ class _BurrowScreenState extends State<BurrowScreen> {
       AudioService.instance.playSfx(Sfx.star);
       HapticService.instance.light();
       _celebrate(i);
-      final (room, weight) = [
-        for (final r in b.openRooms)
-          if (b.residentsIn(r).length > before[r]!) (r, b.residentsIn(r).last),
-      ].firstOrNull ?? (null, 0);
+      final (room, weight) =
+          [
+            for (final r in b.openRooms)
+              if (b.residentsIn(r).length > before[r]!) (r, b.residentsIn(r).last),
+          ].firstOrNull ??
+          (null, 0);
       final done = b.countIn(_room) == BurrowData.totalIn(_room);
       final crack = !cracked && dig != null && b.canDig(dig);
       if (room == null && !done && !crack) return;
@@ -497,11 +510,13 @@ class _BurrowScreenState extends State<BurrowScreen> {
     );
     Widget item(BurrowSlot s) {
       final i = shown(s);
+      final rise = i?.rise ?? 0;
+      final effect = i == null ? null : ItemEffect.of(i);
       return Positioned(
         left: s.x - s.w / 2,
-        top: s.y - s.h / 2,
+        top: s.y - s.h / 2 - rise,
         width: s.w,
-        height: s.h,
+        height: s.h + rise,
         child: GestureDetector(
           key: ValueKey('slot_${s.name}'),
           behavior: HitTestBehavior.opaque,
@@ -512,7 +527,14 @@ class _BurrowScreenState extends State<BurrowScreen> {
                   : _Pop(
                     key: ValueKey('${i.id}_${_justPlaced == i ? _placedNo : 0}'),
                     hanging: s.hangs,
-                    child: Image.asset(i.asset, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      children: [
+                        Image.asset(i.asset, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+                        if (effect != null) effect,
+                      ],
+                    ),
                   ),
         ),
       );
@@ -955,10 +977,7 @@ class _ItemCard extends StatelessWidget {
                 child: Stack(
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
-                  children: [
-                    art,
-                    if (item.moving) const Positioned(right: -1, top: -3, child: _MovingMark()),
-                  ],
+                  children: [art, if (item.moving) const Positioned(right: -1, top: -3, child: _MovingMark())],
                 ),
               ),
               const SizedBox(height: 2),
@@ -968,9 +987,12 @@ class _ItemCard extends StatelessWidget {
               ),
               const Spacer(),
               if (owned)
-                Text(
-                  placed ? '놓았어요' : '바꿔 놓기',
-                  style: TextStyle(color: placed ? _green : Wood.textSub, fontSize: 14, height: 1.15),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    placed ? '놓았어요' : '바꿔 놓기',
+                    style: TextStyle(color: placed ? _green : Wood.textSub, fontSize: 14, height: 1.15),
+                  ),
                 )
               else
                 Row(
