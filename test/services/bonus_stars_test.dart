@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/game_contract.dart';
-import 'package:hello_marmot/services/daily_progress.dart';
 import 'package:hello_marmot/services/save_models.dart';
 import 'package:hello_marmot/services/save_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,17 +54,16 @@ void main() {
     expect((save.data.totalStars, save.data.spendableStars), (3, 3));
   });
 
-  test('오늘의 마멋 7일 연속마다 별 5개. 같은 날 다시 해도 한 번만', () async {
+  test('도장마다 별 2개, 7일 연속마다 5개, 이번 달 도장 10개에 20개. 같은 날 다시 해도 한 번만', () async {
     final got = <int>[];
     for (var d = 1; d <= 14; d++) {
       today = DateTime(2026, 12, d, 12);
       got.add(await play(DailyLaunch(today)));
       expect(await play(DailyLaunch(today)), 0);
     }
-    expect(got, [0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 5]);
+    expect(got, [2, 2, 2, 2, 2, 2, 7, 2, 2, 22, 2, 2, 2, 7]);
     expect(save.data.totalStars, 0);
-    expect(save.data.spendableStars, 14 * 3 + 10);
-    expect(DailyProgress.weekStars, 5);
+    expect(save.data.spendableStars, 14 * (3 + 2) + 10 + 20);
   });
 
   test('굴 별이 없던 예전 저장은 0개로 읽는다', () {

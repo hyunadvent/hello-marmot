@@ -82,7 +82,7 @@ void main() {
     expect(save.data.totalStars, 0);
   });
 
-  testWidgets('오늘의 마멋 7일째 결과 창이 굴 별 5개를 알린다', (t) async {
+  testWidgets('오늘의 마멋 7일째 결과 창이 도장·연속 별을 알린다', (t) async {
     final day = DateTime(2026, 12, 21);
     for (var i = 6; i >= 1; i--) {
       save.data.daily.clear(DateTime(2026, 12, 21 - i), 1);
@@ -90,8 +90,8 @@ void main() {
     final launch = DailyLaunch(day);
     final g = MarmotGame(dailyPuzzle(day))..open(dailyPuzzle(day).start);
     await win(t, launch, g);
-    expect(find.text('7일 연속! 굴 꾸미기 별 5개'), findsOneWidget);
-    expect(save.data.bonus.total, 5);
+    expect(find.text('오늘 도장 선물! 굴 꾸미기 별 7개'), findsOneWidget);
+    expect(save.data.bonus.total, 7);
     await close(t);
   });
 

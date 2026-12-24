@@ -34,14 +34,16 @@ class DailyBanner extends StatelessWidget {
     final open = data.dailyUnlocked;
     final done = data.daily.isDone(today);
     final streak = data.daily.streakOn(today);
+    // 오늘 한 판으로 받을 수 있는 별 전부(판의 별 3개 + 도장 선물).
+    final most = 3 + data.daily.giftIfCleared(today).total;
     final sub =
         !open
             ? '스테이지 ${AppConstants.dailyUnlockStage}을 깨면 열려요'
             : done
             ? '오늘 도장을 받았어요!'
             : streak > 0
-            ? '오늘도 하면 ${streak + 1}일째예요'
-            : '${_weekdays[today.weekday - 1]}요일 - ${dailySpecOf(today).label}';
+            ? '오늘도 하면 ${streak + 1}일째, 별 최대 $most개!'
+            : '한 판만 해도 별 최대 $most개!';
     return Semantics(
       button: open,
       child: GestureDetector(
@@ -78,6 +80,7 @@ class DailyBanner extends StatelessWidget {
                 ),
               ),
               if (open && done && !compact) StarRow(filled: data.daily.starsOn(today), size: 20),
+              if (open && !done && !compact) Image.asset(Wood.starFull, width: 28, height: 28),
               if (open && !done && !compact) const Icon(Icons.chevron_right_rounded, color: Wood.text, size: 28),
             ],
           ),
@@ -98,6 +101,9 @@ class DailyScreen extends StatefulWidget {
 class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
   /// 방금 찍은 도장(쾅 찍히는 연출을 한 번 한다).
   String? _justStamped;
+
+  /// 그 도장으로 받은 굴 꾸미기 별.
+  int _justGift = 0;
 
   @override
   void initState() {
@@ -128,28 +134,40 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     final c = SaveService.instance.takeDailyClear();
-    setState(() => _justStamped = c == null ? null : DailyProgress.keyOf(launch.date));
-    if (c == null || !(c.milestone || c.gotNap || c.napsUsed > 0 || c.bonus > 0)) return;
+    setState(() {
+      _justStamped = c == null ? null : DailyProgress.keyOf(launch.date);
+      _justGift = c?.gift.total ?? 0;
+    });
+    if (c == null) return;
     // 도장이 찍히는 것을 먼저 보여 준다.
-    await Future<void>.delayed(const Duration(milliseconds: 750));
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
     if (mounted) await _celebrate(c);
   }
 
   Future<void> _celebrate(DailyClear c) => showMarmotPopup<void>(
     context,
     title: '${c.streak}일째 만나요!',
-    overlay: c.milestone || c.bonus > 0 ? const Confetti() : null,
+    overlay: c.milestone || c.gift.total > c.gift.stamp ? const Confetti() : null,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        MarmotSprite(pose: c.milestone || c.bonus > 0 ? MarmotPose.victory : MarmotPose.sleeping, height: 100),
+        MarmotSprite(pose: MarmotPose.victory, height: 100),
         const SizedBox(height: 10),
+        _GiftCount(c.gift.total),
+        const SizedBox(height: 4),
+        for (final (label, n) in [
+          ('오늘 도장', c.gift.stamp),
+          ('${c.streak}일 연속', c.gift.week),
+          ('이번 달 도장 ${c.gift.monthCount}개', c.gift.month),
+        ])
+          if (n > 0) Text('$label +$n', style: AppText.sub.copyWith(fontSize: 16)),
+        const SizedBox(height: 8),
         Text(
           [
             if (c.napsUsed > 0) '낮잠권 ${c.napsUsed}장이 빠진 날을 지켜 줬어요.',
             if (c.milestone) '${c.streak}일을 이어서 만났어요. 대단해요!',
-            if (c.bonus > 0) '굴 꾸미기 별 ${c.bonus}개를 받았어요!',
             if (c.gotNap) '낮잠권을 한 장 받았어요.\n하루 쉬어도 기록이 이어져요.',
+            if (!c.milestone && !c.gotNap && c.napsUsed == 0) '마멋 굴을 꾸밀 때 쓸 수 있어요.',
           ].join('\n'),
           style: const TextStyle(fontFamily: 'Jua'),
         ),
@@ -202,8 +220,10 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                             padding: EdgeInsets.zero,
                             children: [
                               _StreakRow(progress: p, today: today),
-                              const SizedBox(height: 12),
-                              _Calendar(progress: p, today: today, justStamped: _justStamped),
+                              const SizedBox(height: 10),
+                              _TodayGift(progress: p, today: today),
+                              const SizedBox(height: 10),
+                              _Calendar(progress: p, today: today, justStamped: _justStamped, justGift: _justGift),
                               const SizedBox(height: 12),
                               _TodayBoard(spec: dailySpecOf(today), today: today, stars: p.starsOn(today)),
                             ],
@@ -242,6 +262,31 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// 받은 별을 크게 보여 준다. 통 하고 튀어나온다.
+class _GiftCount extends StatelessWidget {
+  const _GiftCount(this.count);
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0.3, end: 1),
+    duration: const Duration(milliseconds: 520),
+    curve: Curves.elasticOut,
+    builder: (_, v, child) => Transform.scale(scale: v, child: child),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(Wood.starFull, width: 40, height: 40),
+          const SizedBox(width: 6),
+          Text('굴 꾸미기 별 $count개', style: const TextStyle(fontFamily: 'Jua', color: Wood.text, fontSize: 24)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// 연속 기록과 낮잠권.
@@ -297,7 +342,7 @@ class _StreakRow extends StatelessWidget {
           style: AppText.sub,
         ),
         Text(
-          '${progress.daysToBonus(today)}일 더 이으면 굴 꾸미기 별 ${DailyProgress.weekStars}개를 받아요.',
+          '${progress.daysToBonus(today)}일 더 이으면 별 ${DailyProgress.weekStars}개를 더 받아요.',
           style: AppText.sub,
         ),
       ],
@@ -305,12 +350,109 @@ class _StreakRow extends StatelessWidget {
   }
 }
 
+/// 오늘 한 판으로 받을 별. 도장을 받은 뒤에는 내일 받을 별을 알려 준다.
+class _TodayGift extends StatelessWidget {
+  const _TodayGift({required this.progress, required this.today});
+  final DailyProgress progress;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = progress.isDone(today);
+    final day = done ? DateTime(today.year, today.month, today.day + 1) : today;
+    final g = progress.giftIfCleared(day);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: done ? const Color(0xFFEAF1CF) : const Color(0xFFFBE3A4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Wood.innerLine, width: 1.4),
+      ),
+      child: Row(
+        children: [
+          Image.asset(Wood.starFull, width: 34, height: 34),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${done ? '내일도' : '오늘'} 한 판이면 별 최대 ${3 + g.total}개',
+                    style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.2),
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    [
+                      '판 1~3',
+                      '도장 ${g.stamp}',
+                      if (g.week > 0) '연속 ${g.week}',
+                      if (g.month > 0) '이번 달 ${g.month}',
+                    ].join(' + '),
+                    style: AppText.sub,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 이번 달 도장 선물: 도장 수만큼 차오르는 막대와 선물이 놓인 자리.
+class _MonthGifts extends StatelessWidget {
+  const _MonthGifts({required this.progress, required this.today});
+  final DailyProgress progress;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = progress.stampsInMonth(today);
+    final next = progress.nextMonthGift(today);
+    final last = DailyProgress.monthGifts.keys.last;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: (count / last).clamp(0.0, 1.0),
+              minHeight: 10,
+              color: _stampGreen,
+              backgroundColor: Wood.cream,
+            ),
+          ),
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              next == null
+                  ? '도장 $count개! 이번 달 선물을 다 받았어요'
+                  : count + 1 >= next.$1
+                  ? '다음 도장을 찍으면 별 ${next.$2}개를 더 받아요'
+                  : '도장 $count개 - ${next.$1}개를 모으면 별 ${next.$2}개',
+              style: AppText.sub,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 이번 달 도장판(일요일부터). 깬 날은 발자국, 낮잠권을 쓴 날은 달.
 class _Calendar extends StatelessWidget {
-  const _Calendar({required this.progress, required this.today, required this.justStamped});
+  const _Calendar({required this.progress, required this.today, required this.justStamped, required this.justGift});
   final DailyProgress progress;
   final DateTime today;
   final String? justStamped;
+  final int justGift;
 
   @override
   Widget build(BuildContext context) {
@@ -328,6 +470,8 @@ class _Calendar extends StatelessWidget {
         children: [
           Text('${today.month}월 도장판', style: const TextStyle(color: Wood.text, fontSize: 17)),
           const SizedBox(height: 4),
+          _MonthGifts(progress: progress, today: today),
+          const SizedBox(height: 6),
           Row(
             children: [
               for (final w in const ['일', '월', '화', '수', '목', '금', '토'])
@@ -402,10 +546,49 @@ class _Calendar extends StatelessWidget {
                   border: Border.all(color: const Color(0xFFE8894A), width: 2),
                 )
                 : null,
-        child: mark,
+        child:
+            DailyProgress.keyOf(d) == justStamped && justGift > 0
+                ? Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [mark, _RisingStars(justGift)])
+                : mark,
       ),
     );
   }
+}
+
+/// 찍힌 도장 위로 떠오르는 "별 +n".
+class _RisingStars extends StatelessWidget {
+  const _RisingStars(this.count);
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: -14,
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1800),
+      builder: (_, v, child) {
+        // 도장이 찍힌 뒤(0.25)에 떠올라 끝에서 옅어진다.
+        final t = ((v - 0.25) / 0.75).clamp(0.0, 1.0);
+        final opacity = t < 0.7 ? (t * 8).clamp(0.0, 1.0) : (1 - t) / 0.3;
+        return Transform.translate(offset: Offset(0, -26 * Curves.easeOut.transform(t)), child: Opacity(opacity: opacity, child: child));
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Wood.cream,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Wood.innerLine, width: 1.4),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(Wood.starFull, width: 18, height: 18),
+            Text(' +$count', style: const TextStyle(color: Wood.text, fontSize: 16, height: 1.1)),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// 오늘 판 소개: 요일 이름, 판 모양, 숨어 있는 마멋.

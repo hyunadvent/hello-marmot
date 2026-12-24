@@ -54,6 +54,31 @@ void main() {
     expect(p.clear(d(11), 1)!.streak, 2);
   });
 
+  test('이번 달 선물은 이어서 하지 않아도 도장 수로, 한 달에 한 번씩 받는다', () {
+    final p = DailyProgress();
+    final got = <int, int>{};
+    // 하루 걸러 하루: 연속은 자꾸 끊겨도 도장은 쌓인다.
+    for (var i = 1; i <= 31; i += 3) {
+      final c = p.clear(d(i), 1)!;
+      if (c.gift.month > 0) got[p.stampsInMonth(d(i))] = c.gift.month;
+    }
+    expect(got, {10: 20});
+    expect(p.nextMonthGift(d(31)), (20, 40));
+    // 다음 달에는 처음부터 다시.
+    expect(p.stampsInMonth(DateTime(2027, 1, 1)), 0);
+    expect(p.nextMonthGift(DateTime(2027, 1, 1)), (10, 20));
+    expect(p.stampCount, 11);
+  });
+
+  test('업데이트 전에 이미 10개를 넘겼으면 다음 도장에서 선물을 받는다', () {
+    final p = DailyProgress(stars: {for (var i = 1; i <= 12; i++) DailyProgress.keyOf(d(i)): 1}, last: DailyProgress.keyOf(d(12)));
+    expect(p.clear(d(13), 1)!.gift.month, 20);
+    expect(p.clear(d(14), 1)!.gift.month, 0);
+    // 지난 날짜로 되돌려 깨면 선물이 없다.
+    final q = DailyProgress()..clear(d(10), 1);
+    expect(q.giftIfCleared(d(5)).total, 0);
+  });
+
   test('저장했다가 읽어도 같고, 예전 저장에는 기본값', () {
     final s = SaveData();
     s.daily

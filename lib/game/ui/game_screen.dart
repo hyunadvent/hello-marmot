@@ -8,7 +8,6 @@ import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../screens/game_flow.dart';
 import '../../screens/settings_screen.dart';
-import '../../services/daily_progress.dart';
 import '../../services/save_models.dart';
 import '../../services/audio_service.dart';
 import '../../services/board_save.dart';
@@ -253,7 +252,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       final n = SaveService.instance.data.bonus.endlessOn(SaveService.now());
       return '굴 꾸미기 별 $bonus개! (오늘 $n/$max)';
     }
-    return bonus > 0 ? '${DailyProgress.weekDays}일 연속! 굴 꾸미기 별 $bonus개' : null;
+    return bonus > 0 ? '오늘 도장 선물! 굴 꾸미기 별 $bonus개' : null;
   }
 
   Future<void> _onEnd(GameStatus status) async {

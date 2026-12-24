@@ -177,7 +177,7 @@ class SaveData {
   /// 마멋 굴에 모은 가구.
   final BurrowData burrow;
 
-  /// 무한 모드와 연속 기록으로 받은 굴 꾸미기 별.
+  /// 무한 모드와 오늘의 마멋 도장으로 받은 굴 꾸미기 별.
   final BonusStars bonus;
 
   /// 한 판으로 얻는 경험치.

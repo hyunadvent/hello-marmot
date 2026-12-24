@@ -107,10 +107,10 @@ class SaveService extends ChangeNotifier {
     return true;
   }
 
-  /// 이 판을 깨면 새로 받을 굴 꾸미기 별(무한 모드 하루 3개까지, 오늘의 마멋 7일 연속마다 5개).
+  /// 이 판을 깨면 새로 받을 굴 꾸미기 별(무한 모드 하루 3개까지, 오늘의 마멋은 도장·연속·이번 달 선물).
   int bonusFor(GameLaunch launch) => switch (launch) {
     EndlessLaunch() => data.bonus.endlessLeft(now()) > 0 ? 1 : 0,
-    DailyLaunch(:final date) => data.daily.bonusIfCleared(date),
+    DailyLaunch(:final date) => data.daily.giftIfCleared(date).total,
     _ => 0,
   };
 
@@ -167,7 +167,7 @@ class SaveService extends ChangeNotifier {
       title = '오늘의 마멋';
       if (o.cleared) {
         final c = data.daily.clear(launch.date, o.stars);
-        data.bonus.total += c?.bonus ?? 0;
+        data.bonus.total += c?.gift.total ?? 0;
         _dailyClear = c ?? _dailyClear;
       }
     } else if (launch is EndlessLaunch) {

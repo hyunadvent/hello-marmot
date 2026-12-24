@@ -66,7 +66,7 @@ void main() {
         ..clear(DateTime(2026, 12, 20), 1);
       await tester.pumpWidget(const MaterialApp(home: LobbyScreen()));
       await tester.pump();
-      expect(find.text('오늘도 하면 3일째예요'), findsOneWidget);
+      expect(find.text('오늘도 하면 3일째, 별 최대 5개!'), findsOneWidget);
       await tester.tap(find.text('오늘의 마멋'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -114,6 +114,41 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });
+
+  for (final sz in const [Size(390, 844), Size(320, 568)]) {
+    testWidgets('도장을 받으면 받은 별이 내역과 함께 보인다 $sz', (tester) async {
+      size(tester, sz);
+      await unlock();
+      // 연속 7일이면서 이번 달 10번째 도장이 되는 날.
+      for (final n in [10, 11, 12, 15, 16, 17, 18, 19, 20]) {
+        save.data.daily.clear(DateTime(2026, 12, n), 1);
+      }
+      save.data.daily.naps = 0;
+      final gift = save.data.daily.giftIfCleared(_today);
+      expect((gift.stamp, gift.month), (2, 20));
+      await tester.pumpWidget(const MaterialApp(home: DailyScreen()));
+      await tester.pump();
+      expect(find.text('오늘 한 판이면 별 최대 ${3 + gift.total}개'), findsOneWidget);
+      expect(find.text('다음 도장을 찍으면 별 20개를 더 받아요'), findsOneWidget);
+      await tester.tap(find.text('시작!'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      tester.state<NavigatorState>(find.byType(Navigator)).pop(_outcome(DailyLaunch(_today)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('굴 꾸미기 별 ${gift.total}개'), findsOneWidget);
+      expect(find.text('오늘 도장 +2'), findsOneWidget);
+      expect(find.text('이번 달 도장 10개 +20'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('좋아요'));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('내일도 한 판이면 별 최대 5개'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
 
   test('오늘의 마멋을 깨면 도장 결과가 한 번 나온다', () async {
     await save.applyOutcome(_outcome(DailyLaunch(_today)));
