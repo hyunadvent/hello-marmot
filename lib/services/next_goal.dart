@@ -22,7 +22,14 @@ const _sizeNames = {1: '작은', 2: '중간', 3: '큰'};
 
 /// 방금 [launch]를 깬 뒤의 다음 목표. [d]는 이 판을 반영하기 전 기록이다.
 /// 방금 이룬 것이 있으면 그것을, 아니면 가장 가까운 것을 고른다.
-NextGoal? nextGoalAfter(SaveData d, GameLaunch launch, {required int stars, required Map<int, int> fed}) {
+/// [bonus]는 이 판으로 받을 굴 꾸미기 별.
+NextGoal? nextGoalAfter(
+  SaveData d,
+  GameLaunch launch, {
+  required int stars,
+  required Map<int, int> fed,
+  int bonus = 0,
+}) {
   final goals = <NextGoal>[];
 
   if (launch is StageLaunch && launch.stage > d.highestCleared) {
@@ -55,23 +62,27 @@ NextGoal? nextGoalAfter(SaveData d, GameLaunch launch, {required int stars, requ
     }
   }
 
-  // 굴에 놓을 가장 싼 가구. 이미 살 수 있으면 목표가 아니다.
-  final item = d.burrow.cheapest;
-  if (d.burrowUnlocked && item != null && d.spendableStars < item.price) {
+  // 굴에서 다음에 별을 쓸 곳(새 방 또는 가장 싼 가구). 이미 살 수 있으면 목표가 아니다.
+  final next = d.burrow.goal;
+  if (d.burrowUnlocked && next != null && d.spendableStars < next.price) {
     final int had = switch (launch) {
       StageLaunch(:final stage) => d.stageStars[stage] ?? 0,
       DailyLaunch(:final date) => d.daily.starsOn(date),
       _ => stars,
     };
-    final int value = d.spendableStars + max(0, stars - had);
+    final int value = d.spendableStars + max<int>(0, stars - had) + bonus;
     // 이 판에서 별을 새로 얻었을 때만 보여 준다(막대가 멈춰 있지 않게).
     if (value > d.spendableStars) {
+      final left = next.price - value;
+      final room = next.room, item = next.item;
       goals.add(
         NextGoal(
-          value >= item.price ? '굴에 "${item.name}" 놓을 별을 모았어요!' : '별 ${item.price - value}개 더 모으면 굴에 "${item.name}"',
+          room != null
+              ? (left <= 0 ? '굴에 ${room.label}을 파낼 별을 모았어요!' : '별 $left개 더 모으면 굴에 ${room.label}이 생겨요')
+              : (left <= 0 ? '굴에 "${item!.name}" 놓을 별을 모았어요!' : '별 $left개 더 모으면 굴에 "${item!.name}"'),
           before: d.spendableStars,
           value: value,
-          target: item.price,
+          target: next.price,
         ),
       );
     }

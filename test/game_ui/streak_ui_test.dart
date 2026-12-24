@@ -51,10 +51,12 @@ void main() {
         goal: const NextGoal('2판만 더 깨면 새 구역 "꿀벌 언덕"', before: 6, value: 7, target: 9),
         streak: 4,
         nextStage: 13,
+        starNote: '굴 꾸미기 별 1개! (오늘 1/3)',
       );
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
+      expect(find.text('굴 꾸미기 별 1개! (오늘 1/3)'), findsOneWidget);
       expect(find.text('연속 성공 4판'), findsOneWidget);
       expect(find.text('다음 판에 안전한 칸 2개 선물!'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -1,10 +1,30 @@
-/// 마멋 굴 꾸미기: 꾸밀 자리 열 곳, 자리마다 가구 세 가지, 별로 치르는 값.
+/// 마멋 굴 꾸미기: 방마다 꾸밀 자리, 자리마다 가구 세 가지, 별로 치르는 값.
 ///
-/// - 별은 스테이지와 오늘의 마멋에서 얻는다. 가구를 사도 지도와 로비에 보이는 모은 별은 줄지 않고,
-///   "쓸 수 있는 별"만 줄어든다.
+/// - 별은 스테이지·오늘의 마멋·무한 모드에서 얻는다. 가구를 사거나 방을 파도 지도와 로비에 보이는
+///   모은 별은 줄지 않고, "쓸 수 있는 별"만 줄어든다.
 /// - 한 번 산 가구는 언제든 값없이 바꿔 놓을 수 있다.
-/// - 값을 모두 더하면 300개(스테이지 100판의 별 전부)라 오늘의 마멋까지 하면 별 셋을 다 못 받아도 다 모을 수 있다.
+/// - 거실 가구 값을 모두 더하면 300개(스테이지 100판의 별 전부), 부엌은 여는 값까지 150개다.
 library;
+
+/// 굴의 방. 앞 방의 자리를 한 번씩 다 채우고 별 [cost]개를 내면 다음 방을 파낸다.
+enum BurrowRoom {
+  living('거실', 0),
+  kitchen('부엌', 20);
+
+  const BurrowRoom(this.label, this.cost);
+  final String label;
+
+  /// 방을 파내는 값.
+  final int cost;
+
+  List<BurrowSlot> get slots => [
+    for (final s in BurrowSlot.values)
+      if (s.room == this) s,
+  ];
+
+  BurrowRoom? get previous => index == 0 ? null : values[index - 1];
+  BurrowRoom? get next => index + 1 < values.length ? values[index + 1] : null;
+}
 
 /// 꾸밀 자리. [x]·[y]는 390×480 방 그림에서 가구 가운데, [w]·[h]는 가구 그림 크기.
 enum BurrowSlot {
@@ -17,14 +37,30 @@ enum BurrowSlot {
   window('창문', 104, 150, 104, 104),
   shelf('선반', 292, 184, 112, 92),
   frame('벽 장식', 196, 206, 70, 74),
-  plant('화분', 200, 304, 66, 92);
+  plant('화분', 200, 304, 66, 92),
 
-  const BurrowSlot(this.label, this.x, this.y, this.w, this.h);
+  kwall('벽', 195, 200, 390, 480, BurrowRoom.kitchen),
+  kfloor('바닥', 195, 400, 390, 480, BurrowRoom.kitchen),
+  stove('화덕', 84, 266, 116, 206, BurrowRoom.kitchen),
+  sink('개수대', 298, 310, 112, 116, BurrowRoom.kitchen),
+  counter('조리대', 190, 316, 104, 104, BurrowRoom.kitchen),
+  cupboard('그릇장', 292, 182, 112, 92, BurrowRoom.kitchen),
+  tools('조리 도구', 182, 190, 96, 84, BurrowRoom.kitchen),
+  garland('천장 걸이', 195, 64, 190, 74, BurrowRoom.kitchen);
+
+  const BurrowSlot(this.label, this.x, this.y, this.w, this.h, [this.room = BurrowRoom.living]);
   final String label;
   final double x, y, w, h;
+  final BurrowRoom room;
+
+  bool get isWall => this == wall || this == kwall;
+  bool get isFloor => this == floor || this == kfloor;
 
   /// 방 전체에 까는 자리(벽·바닥)인지.
-  bool get isSurface => this == wall || this == floor;
+  bool get isSurface => isWall || isFloor;
+
+  /// 천장에 매달리는 자리인지.
+  bool get hangs => this == lamp || this == garland;
 
   List<BurrowItem> get items => [
     for (final i in burrowItems)
@@ -76,17 +112,58 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.plant, 1, '새싹 화분', 3, '무럭무럭 자라렴!'),
   BurrowItem(BurrowSlot.plant, 2, '해바라기 화분', 7, '꽃이 웃고 있어요!'),
   BurrowItem(BurrowSlot.plant, 3, '수정 화분', 13, '반짝반짝해요!'),
+
+  BurrowItem(BurrowSlot.kwall, 1, '체크 벽지', 3, '산뜻한 부엌이 됐어요!'),
+  BurrowItem(BurrowSlot.kwall, 2, '꽃 타일 벽', 6, '반들반들 윤이 나요.'),
+  BurrowItem(BurrowSlot.kwall, 3, '딸기밭 벽지', 10, '딸기를 따고 싶어요!'),
+  BurrowItem(BurrowSlot.kfloor, 1, '둥근 돌바닥', 3, '시원해서 좋아요.'),
+  BurrowItem(BurrowSlot.kfloor, 2, '엇갈린 마루', 6, '지그재그로 걸어요!'),
+  BurrowItem(BurrowSlot.kfloor, 3, '꽃 타일 바닥', 10, '꽃을 밟고 춤춰요!'),
+  BurrowItem(BurrowSlot.stove, 1, '흙 화덕', 4, '불을 지폈어요. 따뜻해요!'),
+  BurrowItem(BurrowSlot.stove, 2, '벽돌 화덕', 7, '보글보글 끓고 있어요.'),
+  BurrowItem(BurrowSlot.stove, 3, '무지개 오븐', 12, '케이크가 부풀어요!'),
+  BurrowItem(BurrowSlot.sink, 1, '나무 물통', 3, '물이 차가워요!'),
+  BurrowItem(BurrowSlot.sink, 2, '돌 개수대', 6, '손부터 씻을게요.'),
+  BurrowItem(BurrowSlot.sink, 3, '거품 개수대', 10, '비눗방울이 몽글몽글!'),
+  BurrowItem(BurrowSlot.counter, 1, '그루터기 도마', 3, '송송 썰어 볼까요?'),
+  BurrowItem(BurrowSlot.counter, 2, '반죽 조리대', 6, '조물조물 반죽해요.'),
+  BurrowItem(BurrowSlot.counter, 3, '디저트 진열대', 9, '하나만 먹어도 돼요?'),
+  BurrowItem(BurrowSlot.cupboard, 1, '접시 선반', 2, '접시가 반짝거려요.'),
+  BurrowItem(BurrowSlot.cupboard, 2, '찻잔 그릇장', 5, '무슨 잔에 마실까요?'),
+  BurrowItem(BurrowSlot.cupboard, 3, '별빛 그릇장', 8, '손님 오면 꺼낼래요!'),
+  BurrowItem(BurrowSlot.tools, 1, '나무 국자 걸이', 2, '국자는 제 거예요!'),
+  BurrowItem(BurrowSlot.tools, 2, '구리 냄비 걸이', 3, '댕댕 소리가 나요!'),
+  BurrowItem(BurrowSlot.tools, 3, '앞치마 걸이', 5, '오늘은 누가 요리사?'),
+  BurrowItem(BurrowSlot.garland, 1, '옥수수 줄', 1, '겨울 간식 준비 끝!'),
+  BurrowItem(BurrowSlot.garland, 2, '말린 꽃다발', 2, '향기가 솔솔 나요.'),
+  BurrowItem(BurrowSlot.garland, 3, '별 등 줄', 4, '부엌에 별이 떴어요!'),
 ];
+
+/// 굴에서 다음에 별을 쓸 곳: 새 방([room]) 또는 가구([item]).
+class BurrowGoal {
+  const BurrowGoal.room(BurrowRoom this.room) : item = null;
+  const BurrowGoal.item(BurrowItem this.item) : room = null;
+  final BurrowRoom? room;
+  final BurrowItem? item;
+
+  int get price => room?.cost ?? item!.price;
+}
 
 /// 저장되는 굴 상태.
 class BurrowData {
-  BurrowData({Set<String>? owned, Map<String, String>? placed}) : owned = owned ?? {}, placed = placed ?? {};
+  BurrowData({Set<String>? owned, Map<String, String>? placed, Set<String>? rooms})
+    : owned = owned ?? {},
+      placed = placed ?? {},
+      rooms = rooms ?? {};
 
   /// 산 가구 [BurrowItem.id].
   final Set<String> owned;
 
   /// 자리 이름 → 지금 놓인 가구 id.
   final Map<String, String> placed;
+
+  /// 파낸 방 이름. 거실은 처음부터 열려 있어 적지 않는다.
+  final Set<String> rooms;
 
   bool has(BurrowItem i) => owned.contains(i.id);
 
@@ -99,32 +176,90 @@ class BurrowData {
     return null;
   }
 
-  /// 지금까지 가구에 쓴 별. 값을 나중에 올리면 이미 산 사람의 별이 줄어드니 값은 내리기만 한다.
-  int get spent => burrowItems.where(has).fold(0, (a, i) => a + i.price);
+  // ---- 방 ----
+
+  bool isOpen(BurrowRoom r) => r.cost == 0 || rooms.contains(r.name);
+  List<BurrowRoom> get openRooms => [
+    for (final r in BurrowRoom.values)
+      if (isOpen(r)) r,
+  ];
+
+  /// 가구를 하나라도 들인 자리 수.
+  int filled(BurrowRoom r) => r.slots.where((s) => s.items.any(has)).length;
+
+  /// 앞 방을 다 채워 벽에 금이 갔고, 별만 내면 파낼 수 있는지.
+  bool canDig(BurrowRoom r) {
+    final p = r.previous;
+    return p != null && !isOpen(r) && isOpen(p) && filled(p) == p.slots.length;
+  }
+
+  /// 다음에 파낼 방(모두 열었으면 null).
+  BurrowRoom? get nextRoom {
+    for (final r in BurrowRoom.values) {
+      if (!isOpen(r)) return r;
+    }
+    return null;
+  }
+
+  // ---- 별 ----
+
+  /// 지금까지 굴에 쓴 별. 값을 나중에 올리면 이미 산 사람의 별이 줄어드니 값은 내리기만 한다.
+  int get spent =>
+      burrowItems.where(has).fold(0, (a, i) => a + i.price) + openRooms.fold(0, (a, r) => a + r.cost);
 
   int get count => burrowItems.where(has).length;
   bool get complete => count == burrowItems.length;
 
-  /// 아직 없는 가구 가운데 가장 싼 것.
-  BurrowItem? get cheapest {
+  int countIn(BurrowRoom r) => burrowItems.where((i) => i.slot.room == r && has(i)).length;
+
+  /// 열린 방에서 아직 없는 가구 가운데 가장 싼 것.
+  BurrowItem? get cheapest => cheapestIn(null);
+
+  BurrowItem? cheapestIn(BurrowRoom? room) {
     BurrowItem? best;
     for (final i in burrowItems) {
-      if (!has(i) && (best == null || i.price < best.price)) best = i;
+      if (has(i) || !isOpen(i.slot.room) || (room != null && i.slot.room != room)) continue;
+      if (best == null || i.price < best.price) best = i;
     }
     return best;
   }
+
+  /// 다음에 별을 쓸 곳. 벽에 금이 간 방이 있으면 그 방이 먼저다.
+  BurrowGoal? get goal {
+    final r = nextRoom;
+    if (r != null && canDig(r)) return BurrowGoal.room(r);
+    final i = cheapest;
+    return i == null ? null : BurrowGoal.item(i);
+  }
+
+  // ---- 식구 ----
 
   /// 가구를 이만큼 모으면 작은 마멋과 큰 마멋이 차례로 이사 온다.
   static const smallMovesInAt = 5;
   static const largeMovesInAt = 12;
 
-  /// 굴에 사는 마멋 무게.
-  List<int> get residents => [2, if (count >= smallMovesInAt) 1, if (count >= largeMovesInAt) 3];
+  /// 부엌 가구를 이만큼 모으면 간식 냄새를 맡고 막내(작은 마멋)가 부엌에 온다.
+  static const babyMovesInAt = 5;
 
-  Map<String, dynamic> toJson() => {'owned': owned.toList(), 'placed': placed};
+  /// [r]에 사는 마멋 무게. 맨 앞이 말을 하는 대표 마멋이다.
+  /// 부엌이 열리면 중간 마멋이 요리사로 옮겨 가고, 거실은 작은 마멋과 큰 마멋이 지킨다.
+  List<int> residentsIn(BurrowRoom r) {
+    final small = count >= smallMovesInAt, large = count >= largeMovesInAt;
+    if (!isOpen(BurrowRoom.kitchen)) return r == BurrowRoom.living ? [2, if (small) 1, if (large) 3] : const [];
+    return switch (r) {
+      BurrowRoom.living => [1, if (large) 3],
+      BurrowRoom.kitchen => [2, if (countIn(r) >= babyMovesInAt) 1],
+    };
+  }
+
+  /// 굴에 사는 마멋 수.
+  int get population => openRooms.fold(0, (a, r) => a + residentsIn(r).length);
+
+  Map<String, dynamic> toJson() => {'owned': owned.toList(), 'placed': placed, 'rooms': rooms.toList()};
 
   factory BurrowData.fromJson(Map<String, dynamic> j) => BurrowData(
     owned: {for (final e in (j['owned'] as List?) ?? []) '$e'},
     placed: {for (final e in ((j['placed'] as Map?) ?? {}).entries) '${e.key}': '${e.value}'},
+    rooms: {for (final e in (j['rooms'] as List?) ?? []) '$e'},
   );
 }

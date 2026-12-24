@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hello_marmot/game/ui/speech_bubble.dart' show keepWords;
+import 'package:hello_marmot/art/marmot_acts.dart';
+import 'package:hello_marmot/screens/burrow_dig.dart';
 import 'package:hello_marmot/screens/burrow_marmot.dart';
 import 'package:hello_marmot/screens/burrow_screen.dart';
 import 'package:hello_marmot/screens/lobby_screen.dart';
@@ -50,7 +52,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(find.byType(BurrowScreen), findsOneWidget);
-      for (final slot in BurrowSlot.values) {
+      for (final slot in BurrowRoom.living.slots) {
         await t.ensureVisible(find.text(slot.label));
         await t.pump();
         await t.tap(find.text(slot.label));
@@ -116,6 +118,117 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(BurrowMarmot), findsNWidgets(2));
+    await close(t);
+  });
+
+  /// 거실 열 자리를 채운다. [kitchen]이면 부엌까지 연다.
+  Future<void> fill({bool kitchen = false}) async {
+    clearTo(100);
+    for (final s in BurrowRoom.living.slots) {
+      await save.buyBurrowItem(s.items.first);
+    }
+    if (kitchen) await save.openBurrowRoom(BurrowRoom.kitchen);
+  }
+
+  for (final s in const [Size(390, 844), Size(360, 640), Size(320, 568), Size(430, 932)]) {
+    testWidgets('금이 간 벽을 파내면 부엌이 열리고, 옆으로 밀어 오간다 $s', (t) async {
+      size(t, s);
+      await fill();
+      final before = save.data.spendableStars;
+      await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+      await t.pump(const Duration(milliseconds: 800));
+      expect(find.byKey(const ValueKey('tunnel_kitchen')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('crack_kitchen')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.text('별 20개로 파내기'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.byType(BurrowDigScreen), findsOneWidget);
+      expect(save.data.spendableStars, before - 20);
+      for (var i = 0; i < 90; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        expect(t.takeException(), isNull);
+      }
+      expect(find.byType(BurrowDigScreen), findsNothing);
+      expect(find.text('부엌'), findsOneWidget);
+      for (final slot in BurrowRoom.kitchen.slots) {
+        await t.ensureVisible(find.text(slot.label));
+        await t.pump();
+        await t.tap(find.text(slot.label));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        for (final i in slot.items) {
+          expect(find.text(i.name), findsOneWidget);
+        }
+      }
+      await t.fling(find.byType(PageView), const Offset(250, 0), 1200);
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+      }
+      expect(find.text('거실'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('tunnel_kitchen')));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+      }
+      expect(find.text('부엌'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
+  testWidgets('파내는 장면은 누르면 건너뛴다', (t) async {
+    size(t, const Size(390, 844));
+    await fill();
+    await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+    await t.pump(const Duration(milliseconds: 800));
+    await t.tap(find.byKey(const ValueKey('crack_kitchen')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('별 20개로 파내기'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byType(BurrowDigScreen));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byType(BurrowDigScreen), findsNothing);
+    expect(find.text('부엌'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('부엌 마멋은 굽고 나르고 먹으며, 오래 두어도 방 안에서만 움직인다', (t) async {
+    size(t, const Size(390, 844));
+    await fill(kitchen: true);
+    save.data.bonus.total = 200; // 스테이지 별만으로는 두 방을 다 못 채운다
+    for (final i in burrowItems) {
+      await save.buyBurrowItem(i);
+    }
+    await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('tunnel_kitchen')));
+    final frames = <String>{};
+    for (var i = 0; i < 2000; i++) {
+      await t.pump(const Duration(milliseconds: 90));
+      if (i < 12) continue; // 넘어가는 동안은 두 방이 함께 있다
+      expect(find.byType(BurrowMarmot), findsNWidgets(2));
+      for (final p in t.widgetList<AnimatedPositioned>(
+        find.descendant(of: find.byType(BurrowMarmot), matching: find.byType(AnimatedPositioned)),
+      )) {
+        expect(p.left! + BurrowMarmot.frame / 2, inInclusiveRange(56, 334));
+      }
+      for (final m in t.widgetList<Image>(
+        find.descendant(of: find.byType(BurrowMarmot), matching: find.byType(Image)),
+      )) {
+        if (m.image case final AssetImage a) frames.add(a.assetName.split('/').last.replaceAll('.webp', ''));
+      }
+    }
+    for (final f in MarmotActs.kitchenFrames) {
+      expect(frames, contains('m_medium_$f'));
+    }
+    expect(t.takeException(), isNull);
     await close(t);
   });
 

@@ -13,6 +13,7 @@ import '../services/burrow.dart';
 import '../services/haptic_service.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
+import 'burrow_dig.dart';
 import 'burrow_marmot.dart';
 import 'game_flow.dart';
 
@@ -31,7 +32,8 @@ class BurrowBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final open = data.burrowUnlocked;
-    final next = data.burrow.cheapest;
+    final next = data.burrow.goal;
+    final room = next?.room;
     final stars = data.spendableStars;
     final can = open && next != null && stars >= next.price;
     final sub =
@@ -39,6 +41,8 @@ class BurrowBanner extends StatelessWidget {
             ? '스테이지 ${AppConstants.burrowUnlockStage}를 깨면 열려요'
             : next == null
             ? '가구를 모두 모았어요!'
+            : room != null
+            ? (can ? '별 ${room.cost}개로 ${room.label}을 파낼 수 있어요!' : '별 ${room.cost - stars}개 더 모으면 ${room.label}!')
             : can
             ? '별 $stars개로 새 가구를 놓아 보세요'
             : '별 ${next.price - stars}개 더 모으면 새 가구!';
@@ -97,6 +101,9 @@ class BurrowScreen extends StatefulWidget {
 class _BurrowScreenState extends State<BurrowScreen> {
   SaveService get _save => SaveService.instance;
 
+  /// 지금 보고 있는 방.
+  BurrowRoom _room = BurrowRoom.living;
+  final _pages = PageController();
   late BurrowSlot _slot = _firstSlot();
 
   /// 아직 사지 않고 방에 대어 본 가구.
@@ -110,14 +117,18 @@ class _BurrowScreenState extends State<BurrowScreen> {
   String? _say;
   Timer? _sayTimer;
   final _marmotX = ValueNotifier<double>(196);
+
+  /// 요리사가 바닥에 내려놓은 간식 쟁반의 x.
+  double? _snackX;
+  double _lastSnackX = 250;
+  Timer? _snackTimer;
   final _chips = ScrollController();
   bool _busy = false;
 
   /// 처음 고른 자리: 빈 자리 가운데 가장 싼 가구가 있는 곳.
   BurrowSlot _firstSlot() {
-    final b = _save.data.burrow;
-    final next = b.cheapest;
-    return next?.slot ?? BurrowSlot.bed;
+    final next = _save.data.burrow.cheapestIn(_room);
+    return next?.slot ?? (_room == BurrowRoom.living ? BurrowSlot.bed : _room.slots.first);
   }
 
   @override
@@ -126,21 +137,36 @@ class _BurrowScreenState extends State<BurrowScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _showChip(jump: true);
-      _speak(_save.data.burrow.count == 0 ? '여기가 제 굴이에요! 꾸며 주실래요?' : '어서 와요!');
+      final b = _save.data.burrow;
+      final dig = b.nextRoom;
+      _speak(
+        b.count == 0
+            ? '여기가 제 굴이에요! 꾸며 주실래요?'
+            : dig != null && b.canDig(dig)
+            ? '벽에서 바스락 소리가 나요!'
+            : '어서 와요!',
+      );
     });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _readAhead(_room);
+  }
+
+  /// 그 방의 가구 그림을 미리 읽는다.
+  void _readAhead(BurrowRoom r) {
     for (final i in burrowItems) {
-      if (!i.slot.isSurface) precacheImage(AssetImage(i.asset), context);
+      if (i.slot.room == r && !i.slot.isSurface) precacheImage(AssetImage(i.asset), context);
     }
   }
 
   @override
   void dispose() {
     _sayTimer?.cancel();
+    _snackTimer?.cancel();
+    _pages.dispose();
     _marmotX.dispose();
     _chips.dispose();
     super.dispose();
@@ -158,7 +184,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
   void _showChip({bool jump = false}) {
     if (!_chips.hasClients) return;
     final max = _chips.position.maxScrollExtent;
-    final to = (max * _slot.index / (BurrowSlot.values.length - 1)).clamp(0.0, max);
+    final to = (max * _room.slots.indexOf(_slot) / (_room.slots.length - 1)).clamp(0.0, max);
     jump
         ? _chips.jumpTo(to)
         : _chips.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
@@ -172,6 +198,87 @@ class _BurrowScreenState extends State<BurrowScreen> {
       _preview = null;
     });
     _showChip();
+  }
+
+  // ---- 방 옮기기 ----
+
+  void _goRoom(BurrowRoom r) {
+    AudioService.instance.playSfx(Sfx.button);
+    _pages.animateToPage(r.index, duration: const Duration(milliseconds: 420), curve: Curves.easeInOutCubic);
+  }
+
+  void _enter(int page) {
+    final r = BurrowRoom.values[page];
+    if (r == _room) return;
+    _sayTimer?.cancel();
+    _snackTimer?.cancel();
+    setState(() {
+      _room = r;
+      _slot = _firstSlot();
+      _preview = _justPlaced = null;
+      _say = null;
+      _snackX = null;
+      _marmotX.value = _startX(r, 0);
+    });
+    _readAhead(r);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showChip(jump: true);
+    });
+  }
+
+  /// 간식 쟁반이 바닥에 놓였다. 다 먹을 만큼 두었다가 치운다.
+  void _serve(double x) {
+    _snackTimer?.cancel();
+    setState(() => _snackX = _lastSnackX = x);
+    _snackTimer = Timer(const Duration(seconds: 13), () {
+      if (mounted) setState(() => _snackX = null);
+    });
+  }
+
+  /// 금이 간 벽을 눌렀다: 별을 내고 마멋이 새 방을 파낸다.
+  Future<void> _askDig(BurrowRoom r) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      AudioService.instance.playSfx(Sfx.button);
+      final left = r.cost - _save.data.spendableStars;
+      final ok = await showMarmotPopup<bool>(
+        context,
+        title: '벽에 금이 갔어요!',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MarmotSprite(pose: MarmotPose.alarmed, height: 104),
+            const SizedBox(height: 10),
+            Text(
+              '벽 너머에 빈 곳이 있나 봐요.\n마멋이 파내면 ${r.label}이 생겨요!',
+              style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.4),
+            ),
+          ],
+        ),
+        actions:
+            (ctx) => [
+              PrimaryButton(
+                label: left <= 0 ? '별 ${r.cost}개로 파내기' : '별 $left개가 더 필요해요',
+                icon: left <= 0 ? Icons.star_rounded : null,
+                height: 52,
+                fontSize: 20,
+                onPressed: left <= 0 ? () => Navigator.pop(ctx, true) : null,
+              ),
+              SecondaryButton(label: '나중에', green: false, onPressed: () => Navigator.pop(ctx, false)),
+            ],
+      );
+      if (ok != true || !mounted) return;
+      if (!await _save.openBurrowRoom(r) || !mounted) return;
+      _readAhead(r);
+      await Navigator.of(context).push(fadeRoute<void>(BurrowDigScreen(room: r)));
+      if (!mounted) return;
+      _pages.jumpToPage(r.index);
+      setState(() => _cheer++);
+      _speak('여기가 ${r.label}이에요! 맛있는 걸 구워 줄게요.');
+    } finally {
+      _busy = false;
+    }
   }
 
   void _celebrate(BurrowItem i) {
@@ -209,30 +316,46 @@ class _BurrowScreenState extends State<BurrowScreen> {
     if (_busy) return;
     _busy = true;
     try {
-      final before = _save.data.burrow.residents.length;
+      final b = _save.data.burrow;
+      final before = {for (final r in b.openRooms) r: b.residentsIn(r).length};
+      final dig = b.nextRoom;
+      final cracked = dig != null && b.canDig(dig);
       if (!await _save.buyBurrowItem(i) || !mounted) return;
       AudioService.instance.playSfx(Sfx.star);
       HapticService.instance.light();
       _celebrate(i);
-      final b = _save.data.burrow;
-      final moved = b.residents.length > before;
-      if (!moved && !b.complete) return;
+      final (room, weight) = [
+        for (final r in b.openRooms)
+          if (b.residentsIn(r).length > before[r]!) (r, b.residentsIn(r).last),
+      ].firstOrNull ?? (null, 0);
+      final done = b.countIn(_room) == _room.slots.length * 3;
+      final crack = !cracked && dig != null && b.canDig(dig);
+      if (room == null && !done && !crack) return;
       await Future<void>.delayed(const Duration(milliseconds: 1300));
       if (!mounted) return;
-      AudioService.instance.playSfx(Sfx.win);
-      if (moved) {
-        final small = b.residents.last == 1;
+      if (room != null || done) AudioService.instance.playSfx(Sfx.win);
+      if (room != null) {
         await _party(
           title: '새 식구가 왔어요!',
-          size: small ? MarmotSize.small : MarmotSize.large,
-          text: small ? '포근한 굴을 보고\n작은 마멋이 이사 왔어요.' : '살기 좋은 굴이라는 소문을 듣고\n큰 마멋도 이사 왔어요.',
+          size: MarmotSize.fromWeight(weight),
+          text: switch ((room, weight)) {
+            (BurrowRoom.kitchen, _) => '고소한 냄새를 맡고\n막내 마멋이 부엌에 왔어요.',
+            (_, 1) => '포근한 굴을 보고\n작은 마멋이 이사 왔어요.',
+            _ => '살기 좋은 굴이라는 소문을 듣고\n큰 마멋도 이사 왔어요.',
+          },
         );
-      } else {
+      }
+      if (done && mounted) {
         await _party(
-          title: '굴 꾸미기 완성!',
+          title: b.complete ? '굴 꾸미기 완성!' : '${_room.label} 꾸미기 완성!',
           size: MarmotSize.medium,
-          text: '가구 ${burrowItems.length}가지를 모두 모았어요.\n이제 마음껏 바꿔 놓아 보세요!',
+          text: '${_room.label} 가구 ${_room.slots.length * 3}가지를 모두 모았어요.\n이제 마음껏 바꿔 놓아 보세요!',
         );
+      }
+      if (crack && mounted) {
+        AudioService.instance.playSfx(Sfx.heartLose);
+        HapticService.instance.light();
+        _speak('방금 벽에 금이 갔어요!');
       }
     } finally {
       _busy = false;
@@ -267,10 +390,20 @@ class _BurrowScreenState extends State<BurrowScreen> {
               Positioned.fill(child: Image.asset('$_img/dirt.webp', fit: BoxFit.cover, alignment: Alignment.topCenter)),
               Column(
                 children: [
-                  _Top(stars: d.spendableStars),
+                  _Top(title: d.burrow.openRooms.length > 1 ? _room.label : '마멋 굴', stars: d.spendableStars),
                   Expanded(
-                    child: Center(
-                      child: FittedBox(child: SizedBox(width: _roomW, height: _roomH, child: _room(d.burrow))),
+                    child: PageView(
+                      controller: _pages,
+                      onPageChanged: _enter,
+                      children: [
+                        for (final r in d.burrow.openRooms)
+                          Center(
+                            key: ValueKey(r),
+                            child: FittedBox(
+                              child: SizedBox(width: _roomW, height: _roomH, child: _roomView(d.burrow, r)),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   _panel(d),
@@ -285,9 +418,40 @@ class _BurrowScreenState extends State<BurrowScreen> {
 
   // ---- 방 ----
 
-  Widget _room(BurrowData b) {
+  /// 방 그림에서 가구를 그리는 차례(뒤에 있는 것부터).
+  static const _order = {
+    BurrowRoom.living: [
+      BurrowSlot.window,
+      BurrowSlot.shelf,
+      BurrowSlot.frame,
+      BurrowSlot.lamp,
+      BurrowSlot.rug,
+      BurrowSlot.plant,
+      BurrowSlot.bed,
+      BurrowSlot.table,
+    ],
+    BurrowRoom.kitchen: [
+      BurrowSlot.garland,
+      BurrowSlot.cupboard,
+      BurrowSlot.tools,
+      BurrowSlot.counter,
+      BurrowSlot.stove,
+      BurrowSlot.sink,
+    ],
+  };
+
+  /// 방에서 [no]번째 마멋이 처음 서는 자리.
+  static double _startX(BurrowRoom r, int no) => switch (r) {
+    BurrowRoom.living => const [196.0, 96.0, 300.0][no],
+    BurrowRoom.kitchen => const [196.0, 92.0][no],
+  };
+
+  Widget _roomView(BurrowData b, BurrowRoom room) {
+    final here = room == _room;
+    final living = room == BurrowRoom.living;
     BurrowItem? shown(BurrowSlot s) => _preview?.slot == s ? _preview : b.at(s);
-    final bed = b.at(BurrowSlot.bed) != null && _preview?.slot != BurrowSlot.bed;
+    final bed = living && b.at(BurrowSlot.bed) != null && _preview?.slot != BurrowSlot.bed;
+    final residents = b.residentsIn(room);
     Widget surface(BurrowSlot s, double top, double height) => Positioned(
       left: 0,
       top: 0,
@@ -299,7 +463,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 380),
               child: Image.asset(
-                shown(s)?.asset ?? '$_img/${s.name}_0.webp',
+                shown(s)?.asset ?? '$_img/${s.isWall ? 'wall' : 'floor'}_0.webp',
                 key: ValueKey(shown(s)?.id),
                 width: _roomW,
                 height: _roomH,
@@ -333,7 +497,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
                   ? _EmptySpot(selected: s == _slot)
                   : _Pop(
                     key: ValueKey('${i.id}_${_justPlaced == i ? _placedNo : 0}'),
-                    hanging: s == BurrowSlot.lamp,
+                    hanging: s.hangs,
                     child: Image.asset(i.asset, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
                   ),
         ),
@@ -344,46 +508,64 @@ class _BurrowScreenState extends State<BurrowScreen> {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        surface(BurrowSlot.wall, 20, 298),
-        surface(BurrowSlot.floor, 318, 146),
+        surface(room.slots.firstWhere((s) => s.isWall), 20, 298),
+        surface(room.slots.firstWhere((s) => s.isFloor), 318, 146),
         Positioned.fill(child: IgnorePointer(child: Image.asset('$_img/rim.webp', fit: BoxFit.fill))),
-        for (final s in const [
-          BurrowSlot.window,
-          BurrowSlot.shelf,
-          BurrowSlot.frame,
-          BurrowSlot.lamp,
-          BurrowSlot.rug,
-          BurrowSlot.plant,
-          BurrowSlot.bed,
-          BurrowSlot.table,
-        ])
-          item(s),
-        if (b.residents.contains(3))
-          BurrowMarmot(key: const ValueKey('m3'), weight: 3, startX: 300, floorY: 428, cheer: _cheer),
-        BurrowMarmot(
-          key: const ValueKey('m2'),
-          weight: 2,
-          startX: 196,
-          floorY: 444,
-          cheer: _cheer,
-          canSleep: bed,
-          bedY: b.at(BurrowSlot.bed)?.no == 1 ? 348 : 334, // 둥지는 폭 파묻힌다
-          onMoved: (x) => _marmotX.value = x,
-          onTap: _greet,
-        ),
-        if (b.residents.contains(1))
-          BurrowMarmot(key: const ValueKey('m1'), weight: 1, startX: 96, floorY: 460, cheer: _cheer),
-        if (placed != null)
+        for (final s in _order[room]!) item(s),
+        if (room.previous case final prev?) _Tunnel(to: prev, left: true, onTap: () => _goRoom(prev)),
+        if (room.next case final next?)
+          if (b.isOpen(next))
+            _Tunnel(to: next, onTap: () => _goRoom(next))
+          else if (b.canDig(next))
+            _Crack(room: next, onTap: () => _askDig(next)),
+        // 큰 마멋이 맨 뒤, 작은 마멋이 맨 앞.
+        for (final w in const [3, 2, 1])
+          if (residents.contains(w))
+            BurrowMarmot(
+              key: ValueKey('m$w'),
+              weight: w,
+              startX: _startX(room, residents.indexOf(w)),
+              floorY: const {3: 428.0, 2: 444.0, 1: 460.0}[w]!,
+              cheer: _cheer,
+              canSleep: bed && w == residents.first,
+              bedY: b.at(BurrowSlot.bed)?.no == 1 ? 348 : 334, // 둥지는 폭 파묻힌다
+              cook: !living && w == residents.first,
+              hasStove: b.at(BurrowSlot.stove) != null,
+              snackX: living ? null : _snackX,
+              onServe: _serve,
+              onMoved:
+                  w == residents.first
+                      ? (x) {
+                        if (room == _room) _marmotX.value = x;
+                      }
+                      : null,
+              onTap: w == residents.first ? _greet : null,
+            ),
+        if (!living)
+          Positioned(
+            left: (_snackX ?? _lastSnackX) - 32,
+            top: 422,
+            width: 64,
+            height: 36,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _snackX == null ? 0 : 1,
+                duration: Duration(milliseconds: _snackX == null ? 500 : 80),
+                child: Image.asset('$_img/snack.webp', filterQuality: FilterQuality.medium),
+              ),
+            ),
+          ),
+        if (here && placed != null)
           Positioned(
             left: placed.slot.x - 100,
-            top: (placed.slot == BurrowSlot.floor ? 400 : placed.slot.y) - 100,
+            top: (placed.slot.isFloor ? 400 : placed.slot.y) - 100,
             width: 200,
             height: 200,
             child: IgnorePointer(child: _Twinkle(key: ValueKey(_placedNo))),
           ),
-        if (_preview != null)
+        if (here && _preview != null)
           const Positioned(left: 0, right: 0, top: 262, child: IgnorePointer(child: Center(child: _PreviewTag()))),
-        if (_say case final say?)
+        if (_say case final say? when here)
           ValueListenableBuilder<double>(
             valueListenable: _marmotX,
             builder:
@@ -438,7 +620,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      for (final s in BurrowSlot.values)
+                      for (final s in _room.slots)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
                           child: _Chip(
@@ -500,11 +682,21 @@ class _BurrowScreenState extends State<BurrowScreen> {
     }
     final b = d.burrow;
     final small = BurrowData.smallMovesInAt - b.count, large = BurrowData.largeMovesInAt - b.count;
+    final baby = BurrowData.babyMovesInAt - b.countIn(BurrowRoom.kitchen);
+    final got = b.countIn(_room), all = _room.slots.length * 3;
+    final next = _room.next;
+    final empty = next == null || b.isOpen(next) ? 0 : _room.slots.length - b.filled(_room);
     final hint =
-        b.complete
+        next != null && b.canDig(next)
+            ? '오른쪽 벽에 금이 갔어요! 눌러 보세요'
+            : got == all
             ? '모두 모았어요! 마음껏 바꿔 보세요.'
+            : _room == BurrowRoom.kitchen
+            ? (baby > 0 ? '부엌에 $baby가지 더 놓으면 막내가 와요' : '가구를 눌러 방에 먼저 대어 보세요')
             : small > 0
             ? '$small가지 더 놓으면 작은 마멋이 이사 와요'
+            : empty > 0
+            ? '빈 자리 $empty곳을 채우면 새 방이 보여요'
             : large > 0
             ? '$large가지 더 놓으면 큰 마멋이 이사 와요'
             : '가구를 눌러 방에 먼저 대어 보세요';
@@ -521,7 +713,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Text('${b.count}/${burrowItems.length}', style: const TextStyle(color: _green, fontSize: 18, height: 1.2)),
+            Text('$got/$all', style: const TextStyle(color: _green, fontSize: 18, height: 1.2)),
           ],
         ),
         const SizedBox(height: 6),
@@ -534,7 +726,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
             border: Border.all(color: Wood.innerLine, width: 1.2),
           ),
           child: TweenAnimationBuilder<double>(
-            tween: Tween(end: b.count / burrowItems.length),
+            tween: Tween(end: got / all),
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeOutCubic,
             builder:
@@ -554,7 +746,8 @@ class _BurrowScreenState extends State<BurrowScreen> {
 
 /// 맨 위 풀밭: 뒤로 · 제목 · 쓸 수 있는 별. 아래로 땅속이 이어진다.
 class _Top extends StatelessWidget {
-  const _Top({required this.stars});
+  const _Top({required this.title, required this.stars});
+  final String title;
   final int stars;
 
   @override
@@ -582,7 +775,7 @@ class _Top extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  const WoodRibbon(title: '마멋 굴', fontSize: 21, minWidth: 176),
+                  WoodRibbon(title: title, fontSize: 21, minWidth: 176),
                   Align(
                     alignment: Alignment.centerRight,
                     child: WoodPill(
@@ -694,7 +887,7 @@ class _ItemCard extends StatelessWidget {
                 child: OverflowBox(
                   maxWidth: 234,
                   maxHeight: 288,
-                  alignment: Alignment(0, item.slot == BurrowSlot.wall ? 0.05 : 0.82),
+                  alignment: Alignment(0, item.slot.isWall ? 0.05 : 0.82),
                   child: Image.asset(item.asset, width: 234, height: 288, fit: BoxFit.fill),
                 ),
               ),
@@ -742,6 +935,89 @@ class _ItemCard extends StatelessWidget {
                   ],
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 옆방으로 이어진 굴길. 누르거나 방을 옆으로 밀어 넘어간다.
+class _Tunnel extends StatelessWidget {
+  const _Tunnel({required this.to, required this.onTap, this.left = false});
+  final BurrowRoom to;
+  final bool left;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: left ? 0 : null,
+      right: left ? null : 0,
+      top: 346,
+      width: 48,
+      height: 92,
+      child: Semantics(
+        button: true,
+        label: '${to.label}(으)로 가기',
+        child: GestureDetector(
+          key: ValueKey('tunnel_${to.name}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Transform.flip(flipX: left, child: Image.asset('$_img/tunnel.webp', fit: BoxFit.contain)),
+              ),
+              Breathing(
+                amount: 0.12,
+                period: const Duration(milliseconds: 1500),
+                child: Icon(
+                  left ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                  size: 30,
+                  color: const Color(0xFFFFF6E0),
+                  shadows: const [Shadow(color: Color(0xCC4A2E22), blurRadius: 3)],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 새 방을 파낼 수 있을 때 오른쪽 벽에 간 금.
+class _Crack extends StatelessWidget {
+  const _Crack({required this.room, required this.onTap});
+  final BurrowRoom room;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      right: 8,
+      top: 336,
+      width: 56,
+      height: 112,
+      child: Semantics(
+        button: true,
+        label: '금이 간 벽',
+        child: GestureDetector(
+          key: ValueKey('crack_${room.name}'),
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Breathing(
+            amount: 0.06,
+            period: const Duration(milliseconds: 1100),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.3, end: 1),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.elasticOut,
+              builder: (_, v, child) => Transform.scale(scale: v, child: child),
+              child: Image.asset('$_img/crack.webp', fit: BoxFit.contain),
+            ),
           ),
         ),
       ),

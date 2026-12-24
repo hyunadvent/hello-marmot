@@ -18,6 +18,9 @@ class SaveService extends ChangeNotifier {
 
   static const _key = 'hello_marmot_save_v1';
 
+  /// 지금 시각. 테스트에서 날짜를 정할 때만 바꾼다.
+  static DateTime Function() now = DateTime.now;
+
   SharedPreferences? _prefs;
   SaveData data = SaveData();
 
@@ -86,12 +89,27 @@ class SaveService extends ChangeNotifier {
 
   /// 가구를 별로 사서 바로 놓는다. 이미 있거나 별이 모자라면 아무 일도 없이 false.
   Future<bool> buyBurrowItem(BurrowItem i) async {
-    if (data.burrow.has(i) || data.spendableStars < i.price) return false;
+    if (data.burrow.has(i) || !data.burrow.isOpen(i.slot.room) || data.spendableStars < i.price) return false;
     data.burrow.owned.add(i.id);
     data.burrow.placed[i.slot.name] = i.id;
     await _commit();
     return true;
   }
+
+  /// 별을 내고 새 방을 파낸다. 앞 방을 다 채우지 않았거나 별이 모자라면 false.
+  Future<bool> openBurrowRoom(BurrowRoom r) async {
+    if (!data.burrow.canDig(r) || data.spendableStars < r.cost) return false;
+    data.burrow.rooms.add(r.name);
+    await _commit();
+    return true;
+  }
+
+  /// 이 판을 깨면 새로 받을 굴 꾸미기 별(무한 모드 하루 3개까지, 오늘의 마멋 7일 연속마다 5개).
+  int bonusFor(GameLaunch launch) => switch (launch) {
+    EndlessLaunch() => data.bonus.endlessLeft(now()) > 0 ? 1 : 0,
+    DailyLaunch(:final date) => data.daily.bonusIfCleared(date),
+    _ => 0,
+  };
 
   /// 가진 가구로 바꿔 놓는다.
   Future<void> placeBurrowItem(BurrowItem i) async {
@@ -144,9 +162,14 @@ class SaveService extends ChangeNotifier {
       }
     } else if (launch is DailyLaunch) {
       title = '오늘의 마멋';
-      if (o.cleared) _dailyClear = data.daily.clear(launch.date, o.stars) ?? _dailyClear;
+      if (o.cleared) {
+        final c = data.daily.clear(launch.date, o.stars);
+        data.bonus.total += c?.bonus ?? 0;
+        _dailyClear = c ?? _dailyClear;
+      }
     } else if (launch is EndlessLaunch) {
       title = '무한 모드 ${launch.difficulty.label}';
+      if (o.cleared) data.bonus.addEndless(now());
       if (o.cleared &&
           o.score > (data.endlessBest[launch.difficulty.name] ?? 0)) {
         data.endlessBest[launch.difficulty.name] = o.score;

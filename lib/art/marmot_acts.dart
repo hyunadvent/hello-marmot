@@ -72,4 +72,40 @@ abstract final class MarmotActs {
     ('r_sit', 300),
     ('r_crouch', 260),
   ];
+
+  // ---- 부엌(마멋 굴에서만. 그림은 tools/art/kitchen_frames.py) ----
+
+  static const List<MarmotBeat> _fry = [('k_fry0', 300), ('k_fry1', 300), ('k_fry0', 300), ('k_fry1', 300)];
+  static const List<MarmotBeat> _flip = [
+    ('k_dip', 240),
+    ('k_toss', 110),
+    ('k_air', 300),
+    ('k_fall', 130),
+    ('k_catch', 280),
+  ];
+  // 굽기: 반죽 넣기 → 지글지글 → 휙 뒤집기 → 지글지글 → 킁킁 → 완성
+  static const List<MarmotBeat> bake = [
+    ('k_drop', 520),
+    ..._fry,
+    ..._fry,
+    ..._flip,
+    ('k_fry1', 300),
+    ('k_fry0', 300),
+    ('k_sniff', 900),
+    ('k_done', 1000),
+  ];
+  // 나르기: 쟁반 들기 → (뒤뚱뒤뚱 걷기) → 내밀기 → 내려놓기 → 으쓱
+  static const List<MarmotBeat> lift = [('r_crouch', 260), ('n_lift', 460)];
+  static const carry = ['n_step0', 'n_mid0', 'n_step1', 'n_mid1'];
+  static const List<MarmotBeat> offer = [('n_offer', 1100), ('n_lift', 420)];
+  static const List<MarmotBeat> proud = [('n_proud', 1100)];
+
+  static const kitchenFrames = [
+    'k_drop', 'k_fry0', 'k_fry1', 'k_dip', 'k_toss', 'k_air', 'k_fall', 'k_catch', 'k_sniff', 'k_done', //
+    'n_lift', 'n_step0', 'n_mid0', 'n_step1', 'n_mid1', 'n_offer', 'n_proud',
+  ];
+
+  // ---- 벽 파내기(중간 마멋만) ----
+
+  static const digFrames = ['d_up0', 'd_down0', 'd_up1', 'd_down1', 'd_push', 'd_wipe', 'd_cheer'];
 }

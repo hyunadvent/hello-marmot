@@ -2,7 +2,7 @@ import 'dart:math';
 
 /// 오늘의 마멋을 처음 깬 날 생긴 일(도장 화면이 축하할 때 쓴다).
 class DailyClear {
-  const DailyClear({required this.streak, required this.napsUsed, required this.gotNap, required this.milestone});
+  const DailyClear({required this.streak, required this.napsUsed, required this.gotNap, required this.milestone, this.bonus = 0});
 
   /// 오늘까지 이어진 날 수.
   final int streak;
@@ -15,6 +15,9 @@ class DailyClear {
 
   /// 축하할 만한 날(3·7·14·30일, 그 뒤로 30일마다)인지.
   final bool milestone;
+
+  /// 7일을 이을 때마다 받는 굴 꾸미기 별.
+  final int bonus;
 }
 
 /// 오늘의 마멋 기록: 날짜별 별, 연속 기록, 낮잠권.
@@ -37,6 +40,10 @@ class DailyProgress {
        _last = last;
 
   static const maxNaps = 2;
+
+  /// 이만큼 이을 때마다 굴 꾸미기 별 [weekStars]개를 받는다.
+  static const weekDays = 7;
+  static const weekStars = 5;
 
   /// 날짜(`yyyy-MM-dd`) → 그날 받은 가장 많은 별.
   final Map<String, int> stars;
@@ -76,6 +83,22 @@ class DailyProgress {
     return _streak > 0 && m <= naps ? m : 0;
   }
 
+  /// [day] 판을 처음 깨면 될 연속 날 수. 이미 깼거나 지난 날짜라 기록이 늘지 않으면 0.
+  int streakIfCleared(DateTime day) {
+    final key = keyOf(day);
+    if (stars.containsKey(key) || (_last != null && key.compareTo(_last!) < 0)) return 0;
+    return (_missedBefore(day) > naps ? 0 : _streak) + 1;
+  }
+
+  /// [day] 판을 처음 깨면 받을 연속 기록 별.
+  int bonusIfCleared(DateTime day) {
+    final n = streakIfCleared(day);
+    return n > 0 && n % weekDays == 0 ? weekStars : 0;
+  }
+
+  /// [today] 기준으로 연속 기록 별까지 더 이어야 하는 날 수.
+  int daysToBonus(DateTime today) => weekDays - streakOn(today) % weekDays;
+
   /// [day] 판을 깼다. 그날 처음이면 결과를, 이미 도장을 받은 날이면 null.
   DailyClear? clear(DateTime day, int gotStars) {
     final key = keyOf(day);
@@ -95,13 +118,15 @@ class DailyProgress {
     _streak++;
     _last = key;
     bestStreak = max(bestStreak, _streak);
-    final got = _streak % 7 == 0 && naps < maxNaps;
+    final week = _streak % weekDays == 0;
+    final got = week && naps < maxNaps;
     if (got) naps++;
     return DailyClear(
       streak: _streak,
       napsUsed: used,
       gotNap: got,
       milestone: const {3, 7, 14}.contains(_streak) || _streak % 30 == 0,
+      bonus: week ? weekStars : 0,
     );
   }
 

@@ -83,6 +83,41 @@ class PlayRecord {
       );
 }
 
+/// 스테이지·오늘의 마멋 별과 따로 세는 굴 꾸미기 별. "쓸 수 있는 별"에만 더한다.
+class BonusStars {
+  BonusStars({this.total = 0, this.endlessDay = '', this.endlessCount = 0});
+
+  /// 무한 모드로 하루에 받을 수 있는 별.
+  static const endlessPerDay = 3;
+
+  /// 지금까지 받은 별 전부.
+  int total;
+
+  /// 무한 모드 별을 마지막으로 받은 날(`yyyy-MM-dd`)과 그날 받은 수.
+  String endlessDay;
+  int endlessCount;
+
+  int endlessOn(DateTime day) => endlessDay == DailyProgress.keyOf(day) ? endlessCount : 0;
+  int endlessLeft(DateTime day) => endlessPerDay - endlessOn(day);
+
+  /// 무한 모드 한 판을 깼다. 하루치가 남았으면 별 하나를 받고 true.
+  bool addEndless(DateTime day) {
+    if (endlessLeft(day) <= 0) return false;
+    endlessCount = endlessOn(day) + 1;
+    endlessDay = DailyProgress.keyOf(day);
+    total++;
+    return true;
+  }
+
+  Map<String, dynamic> toJson() => {'total': total, 'endlessDay': endlessDay, 'endlessCount': endlessCount};
+
+  factory BonusStars.fromJson(Map<String, dynamic> j) => BonusStars(
+    total: j['total'] as int? ?? 0,
+    endlessDay: j['endlessDay'] as String? ?? '',
+    endlessCount: j['endlessCount'] as int? ?? 0,
+  );
+}
+
 Map<int, int> _intMap(Object? raw) {
   if (raw is! Map) return {};
   return {for (final e in raw.entries) int.parse('${e.key}'): (e.value as num).toInt()};
@@ -103,13 +138,15 @@ class SaveData {
     List<PlayRecord>? records,
     DailyProgress? daily,
     BurrowData? burrow,
+    BonusStars? bonus,
   })  : stageStars = stageStars ?? {},
         stageBest = stageBest ?? {},
         endlessBest = endlessBest ?? {},
         dex = dex ?? {},
         records = records ?? [],
         daily = daily ?? DailyProgress(),
-        burrow = burrow ?? BurrowData();
+        burrow = burrow ?? BurrowData(),
+        bonus = bonus ?? BonusStars();
 
   String playerName;
   int exp;
@@ -140,6 +177,9 @@ class SaveData {
   /// 마멋 굴에 모은 가구.
   final BurrowData burrow;
 
+  /// 무한 모드와 연속 기록으로 받은 굴 꾸미기 별.
+  final BonusStars bonus;
+
   /// 한 판으로 얻는 경험치.
   static int expFor({required bool cleared, required int stars}) => cleared ? 30 + stars * 10 : 5;
 
@@ -147,8 +187,8 @@ class SaveData {
   double get levelProgress => (exp % AppConstants.expPerLevel) / AppConstants.expPerLevel;
   int get totalStars => stageStars.values.fold(0, (a, b) => a + b);
 
-  /// 지금까지 얻은 별 전부(스테이지 + 오늘의 마멋).
-  int get earnedStars => totalStars + daily.stars.values.fold(0, (a, b) => a + b);
+  /// 지금까지 얻은 별 전부(스테이지 + 오늘의 마멋 + 굴 꾸미기 별).
+  int get earnedStars => totalStars + daily.stars.values.fold<int>(0, (a, b) => a + b) + bonus.total;
 
   /// 굴 꾸미기에 쓸 수 있는 별.
   int get spendableStars {
@@ -183,6 +223,7 @@ class SaveData {
         'records': records.map((r) => r.toJson()).toList(),
         'daily': daily.toJson(),
         'burrow': burrow.toJson(),
+        'bonus': bonus.toJson(),
       };
 
   factory SaveData.fromJson(Map<String, dynamic> j) => SaveData(
@@ -205,5 +246,6 @@ class SaveData {
         ],
         daily: DailyProgress.fromJson((j['daily'] as Map?)?.cast<String, dynamic>() ?? {}),
         burrow: BurrowData.fromJson((j['burrow'] as Map?)?.cast<String, dynamic>() ?? {}),
+        bonus: BonusStars.fromJson((j['bonus'] as Map?)?.cast<String, dynamic>() ?? {}),
       );
 }

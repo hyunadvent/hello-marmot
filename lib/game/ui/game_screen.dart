@@ -8,6 +8,8 @@ import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
 import '../../screens/game_flow.dart';
 import '../../screens/settings_screen.dart';
+import '../../services/daily_progress.dart';
+import '../../services/save_models.dart';
 import '../../services/audio_service.dart';
 import '../../services/board_save.dart';
 import '../../services/next_goal.dart';
@@ -242,6 +244,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return score > best ? '새 기록!' : null;
   }
 
+  /// 굴 꾸미기 별을 알리는 말. 결과를 저장한 뒤에 부른다.
+  String? _starNote(int bonus) {
+    final l = launch;
+    if (l is EndlessLaunch) {
+      const max = BonusStars.endlessPerDay;
+      if (bonus == 0) return '오늘 받을 굴 별 $max개를 다 모았어요';
+      final n = SaveService.instance.data.bonus.endlessOn(SaveService.now());
+      return '굴 꾸미기 별 $bonus개! (오늘 $n/$max)';
+    }
+    return bonus > 0 ? '${DailyProgress.weekDays}일 연속! 굴 꾸미기 별 $bonus개' : null;
+  }
+
   Future<void> _onEnd(GameStatus status) async {
     if (!mounted) return;
     setState(() => _menuCell = null);
@@ -257,7 +271,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       final score = g.score(_c.elapsedSeconds);
       final outcome = _c.outcome(NextAction.next);
       final badge = _badgeFor(score.total);
-      final goal = nextGoalAfter(SaveService.instance.data, l, stars: g.stars, fed: outcome.fedMarmots);
+      final bonus = SaveService.instance.bonusFor(l);
+      final goal = nextGoalAfter(SaveService.instance.data, l, stars: g.stars, fed: outcome.fedMarmots, bonus: bonus);
       final streak = _streak == null || (l is StageLaunch && l.stage >= stageCount) ? null : _streak! + 1;
       await SaveService.instance.applyClearedEarly(outcome);
       if (!mounted) return;
@@ -278,6 +293,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         goal: goal,
         streak: streak,
         nextStage: l is StageLaunch ? l.stage + 1 : 1,
+        starNote: _starNote(bonus),
       );
       _leave(switch (choice) {
         ResultChoice.next => NextAction.next,

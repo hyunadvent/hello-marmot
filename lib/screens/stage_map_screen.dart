@@ -103,15 +103,20 @@ class _StageMapScreenState extends State<StageMapScreen> {
       );
       return;
     }
+    final left = d.bonus.endlessLeft(SaveService.now());
     final picked = await showMarmotPopup<Difficulty>(
       context,
       title: '무한 모드',
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          MarmotSprite(pose: MarmotPose.wave, height: 74),
-          SizedBox(height: 6),
-          Text('판 크기를 골라 주세요', style: TextStyle(color: Wood.text, fontSize: 17)),
+          const MarmotSprite(pose: MarmotPose.wave, height: 74),
+          const SizedBox(height: 6),
+          const Text('판 크기를 골라 주세요', style: TextStyle(color: Wood.text, fontSize: 17)),
+          Text(
+            left > 0 ? '깨면 굴 꾸미기 별 1개 (오늘 $left개 남음)' : '오늘 굴 꾸미기 별은 다 받았어요',
+            style: const TextStyle(color: Wood.textSub, fontSize: 15),
+          ),
         ],
       ),
       actions:

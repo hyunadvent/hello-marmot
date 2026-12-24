@@ -91,6 +91,7 @@ Future<ResultChoice> showResultPopup(
   NextGoal? goal,
   int? streak,
   int nextStage = 1,
+  String? starNote,
 }) async {
   final r = await showMarmotPopup<ResultChoice>(
     context,
@@ -107,6 +108,7 @@ Future<ResultChoice> showResultPopup(
         goal: goal,
         streak: streak,
         nextStage: nextStage,
+        starNote: starNote,
       ),
     ),
     actions:
@@ -154,6 +156,7 @@ class _ResultBody extends StatefulWidget {
     this.goal,
     this.streak,
     required this.nextStage,
+    this.starNote,
   });
   final int stars;
   final ScoreBreakdown score;
@@ -163,6 +166,9 @@ class _ResultBody extends StatefulWidget {
   final NextGoal? goal;
   final int? streak;
   final int nextStage;
+
+  /// 굴 꾸미기 별을 받았을 때 알리는 한 줄.
+  final String? starNote;
 
   @override
   State<_ResultBody> createState() => _ResultBodyState();
@@ -320,11 +326,41 @@ class _ResultBodyState extends State<_ResultBody> {
             ],
           ),
         ),
+        if (widget.starNote case final note?) ...[const SizedBox(height: 10), _StarNote(text: note, show: _count)],
         if (widget.goal case final goal?) ...[const SizedBox(height: 10), _GoalRow(goal: goal, run: _count)],
         if (widget.streak case final streak?) ...[
           const SizedBox(height: 8),
           StreakBar(streak: streak, nextStage: widget.nextStage),
         ],
+      ],
+    );
+  }
+}
+
+/// 굴 꾸미기 별을 받았다고 알리는 한 줄. 별이 통 하고 튀어나온다.
+class _StarNote extends StatelessWidget {
+  const _StarNote({required this.text, required this.show});
+  final String text;
+  final bool show;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        AnimatedScale(
+          scale: show ? 1 : 0,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutBack,
+          child: Image.asset(ArtAssets.starFull, width: 24, height: 24),
+        ),
+        const SizedBox(width: 5),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(text, style: _jua.copyWith(fontSize: 16, color: Wood.text)),
+          ),
+        ),
       ],
     );
   }

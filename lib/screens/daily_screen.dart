@@ -129,7 +129,7 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     final c = SaveService.instance.takeDailyClear();
     setState(() => _justStamped = c == null ? null : DailyProgress.keyOf(launch.date));
-    if (c == null || !(c.milestone || c.gotNap || c.napsUsed > 0)) return;
+    if (c == null || !(c.milestone || c.gotNap || c.napsUsed > 0 || c.bonus > 0)) return;
     // 도장이 찍히는 것을 먼저 보여 준다.
     await Future<void>.delayed(const Duration(milliseconds: 750));
     if (mounted) await _celebrate(c);
@@ -138,16 +138,17 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
   Future<void> _celebrate(DailyClear c) => showMarmotPopup<void>(
     context,
     title: '${c.streak}일째 만나요!',
-    overlay: c.milestone ? const Confetti() : null,
+    overlay: c.milestone || c.bonus > 0 ? const Confetti() : null,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        MarmotSprite(pose: c.milestone ? MarmotPose.victory : MarmotPose.sleeping, height: 100),
+        MarmotSprite(pose: c.milestone || c.bonus > 0 ? MarmotPose.victory : MarmotPose.sleeping, height: 100),
         const SizedBox(height: 10),
         Text(
           [
             if (c.napsUsed > 0) '낮잠권 ${c.napsUsed}장이 빠진 날을 지켜 줬어요.',
             if (c.milestone) '${c.streak}일을 이어서 만났어요. 대단해요!',
+            if (c.bonus > 0) '굴 꾸미기 별 ${c.bonus}개를 받았어요!',
             if (c.gotNap) '낮잠권을 한 장 받았어요.\n하루 쉬어도 기록이 이어져요.',
           ].join('\n'),
           style: const TextStyle(fontFamily: 'Jua'),
@@ -293,6 +294,10 @@ class _StreakRow extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           need > 0 ? '오늘 하면 낮잠권 $need장이 빠진 날을 지켜 줘요.' : '하루 빠져도 낮잠권이 기록을 지켜 줘요.',
+          style: AppText.sub,
+        ),
+        Text(
+          '${progress.daysToBonus(today)}일 더 이으면 굴 꾸미기 별 ${DailyProgress.weekStars}개를 받아요.',
           style: AppText.sub,
         ),
       ],
