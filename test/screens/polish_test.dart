@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hello_marmot/app/format.dart';
 import 'package:hello_marmot/app/widgets/widgets.dart';
 import 'package:hello_marmot/game/engine/engine.dart';
 import 'package:hello_marmot/game/game_contract.dart';
@@ -118,7 +119,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('새 기록!'), findsOneWidget);
-    expect(find.text('${g.score(10).total}'), findsOneWidget);
+    expect(find.text(formatNumber(g.score(10).total)), findsWidgets);
     expect(find.text('다음 판'), findsOneWidget);
   });
 }

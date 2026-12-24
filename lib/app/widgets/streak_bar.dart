@@ -21,7 +21,7 @@ class StreakBar extends StatelessWidget {
             ? '스테이지 ${WinStreak.giftFromStage}부터 안전한 칸을 열어 줘요'
             : cells == 0
             ? '$more판 더 이으면 안전한 칸 선물!'
-            : '다음 판에 안전한 칸 $cells개 선물!';
+            : '다음 판 선물: 안전한 칸 $cells개';
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 5, 10, 6),
       decoration: BoxDecoration(

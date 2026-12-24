@@ -42,8 +42,21 @@ class BurrowBanner extends StatelessWidget {
     // 별로 살 것이 없을 때만 도장 가구를 알린다.
     final stamp = data.nextStampItem;
     final canStamp = open && !can && stamp != null && data.shortFor(stamp) == 0;
-    final sub =
+    // 두 입구를 나란히 놓는 낮은 화면에서는 읽히는 크기로 짧게 말한다.
+    final short =
         !open
+            ? '${AppConstants.burrowUnlockStage}판 깨면 열려요'
+            : canStamp
+            ? '도장 가구 가능!'
+            : next == null
+            ? '다 모았어요!'
+            : can
+            ? (room != null ? '새 방 가능!' : '새 가구 가능!')
+            : '별 ${next.price - stars}개 더!';
+    final sub =
+        compact
+            ? short
+            : !open
             ? '스테이지 ${AppConstants.burrowUnlockStage}를 깨면 열려요'
             : canStamp
             ? '도장 ${stamp.stamps}개로 특별한 가구를 놓아 보세요'
@@ -151,7 +164,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
       final dig = b.nextRoom;
       _speak(
         b.count == 0
-            ? '여기가 제 굴이에요! 꾸며 주실래요?'
+            ? '여기가 제 굴이에요!\n꾸며 주실래요?'
             : dig != null && b.canDig(dig)
             ? '벽에서 바스락 소리가 나요!'
             : '어서 와요!',
@@ -893,13 +906,15 @@ class _Top extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 34),
             child: SizedBox(
               height: 48,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  WoodRibbon(title: title, fontSize: 21, minWidth: 176),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: WoodPill(
+              child: RibbonHeader(
+                title: title,
+                leading: RoundIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  size: 44,
+                  tooltip: '뒤로',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                trailing: WoodPill(
                       padding: const EdgeInsets.fromLTRB(9, 4, 13, 7),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -910,25 +925,14 @@ class _Top extends StatelessWidget {
                             tween: Tween(end: stars.toDouble()),
                             duration: const Duration(milliseconds: 600),
                             builder:
-                                (_, v, __) => Text(
+                                (_, v, __) => PillText(Text(
                                   '${v.round()}',
                                   style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1),
-                                ),
+                                )),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: RoundIconButton(
-                      icon: Icons.arrow_back_rounded,
-                      size: 44,
-                      tooltip: '뒤로',
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),

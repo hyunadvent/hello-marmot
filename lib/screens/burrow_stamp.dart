@@ -45,7 +45,7 @@ class StampPill extends StatelessWidget {
           children: [
             const StampMark(size: 24),
             const SizedBox(width: 5),
-            Text('$count', style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1)),
+            PillText(Text('$count', style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1))),
           ],
         ),
       ),

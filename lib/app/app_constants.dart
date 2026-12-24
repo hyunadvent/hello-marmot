@@ -3,6 +3,9 @@ class AppConstants {
   AppConstants._();
 
   static const appName = '헬로우 마멋';
+
+  /// 화면에 보이는 버전. pubspec.yaml의 version과 맞춘다.
+  static const version = '1.0.0';
   static const stageCount = 100;
 
   /// 이 스테이지를 깨면 무한 모드 입구가 열린다.

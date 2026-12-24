@@ -45,6 +45,7 @@ class TutorialBubble extends StatelessWidget {
             Expanded(
               child: SpeechBubble(
                 minHeight: 74,
+                padding: const EdgeInsets.fromLTRB(20, 15, 20, 30),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,

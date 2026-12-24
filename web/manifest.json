@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#C9D68B",
-    "theme_color": "#8BC34A",
+    "theme_color": "#C9D68B",
     "description": "킁킁 숫자로 숨은 마멋을 찾아 쌀과자를 주는 퍼즐",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

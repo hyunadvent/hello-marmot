@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_constants.dart';
 import '../app/palette.dart';
 import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
+import '../art/marmot_sprite.dart';
 import '../services/audio_service.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
@@ -25,8 +27,9 @@ class SettingsScreen extends StatelessWidget {
     final ok = await showConfirmPopup(
       context,
       title: '데이터 초기화',
-      message: '진행, 별, 기록, 도감, 설정이\n모두 지워져요.\n정말 처음부터 시작할까요?',
+      message: '진행, 별, 도장, 가구, 기록,\n도감, 설정이 모두 지워져요.\n정말 처음부터 시작할까요?',
       okLabel: '초기화',
+      danger: true,
     );
     if (!ok || !context.mounted) return;
     await SaveService.instance.reset();
@@ -49,7 +52,7 @@ class SettingsScreen extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      const WoodRibbon(title: '설정', fontSize: 21),
+                      const WoodRibbon(title: '설정', fontSize: 21, minWidth: 176),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: RoundIconButton(
@@ -63,47 +66,58 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Flexible(
-                  child: EaredCard(
-                    child: ListenableBuilder(
-                      listenable: SaveService.instance,
-                      builder: (context, _) {
-                        final s = SaveService.instance.settings;
-                        return ListView(
-                          shrinkWrap: true,
-                          padding: EdgeInsets.zero,
-                          children: [
-                            _SwitchRow('배경음', Icons.music_note_rounded, s.bgm, (v) => _set(s.copyWith(bgm: v))),
-                            _SwitchRow('효과음', Icons.volume_up_rounded, s.sfx, (v) => _set(s.copyWith(sfx: v))),
-                            _SwitchRow('진동', Icons.vibration_rounded, s.haptic, (v) => _set(s.copyWith(haptic: v))),
-                            _SwitchRow(
-                              '남은 무게 옅게 보기',
-                              Icons.visibility_rounded,
-                              s.dimRemaining,
-                              (v) => _set(s.copyWith(dimRemaining: v)),
-                              sub: '이미 다 채운 숫자를 흐리게 보여 줘요',
-                            ),
-                            if (!inGame) ...[
-                              const SizedBox(height: 14),
-                              SecondaryButton(
-                                label: '튜토리얼 다시 보기',
-                                icon: Icons.school_rounded,
-                                onPressed: () => GameFlow.playTutorial(context),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: EaredCard(
+                      child: ListenableBuilder(
+                        listenable: SaveService.instance,
+                        builder: (context, _) {
+                          final s = SaveService.instance.settings;
+                          return ListView(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            children: [
+                              _SwitchRow('배경음', Icons.music_note_rounded, s.bgm, (v) => _set(s.copyWith(bgm: v))),
+                              _SwitchRow('효과음', Icons.volume_up_rounded, s.sfx, (v) => _set(s.copyWith(sfx: v))),
+                              _SwitchRow('진동', Icons.vibration_rounded, s.haptic, (v) => _set(s.copyWith(haptic: v))),
+                              _SwitchRow(
+                                '남은 무게 옅게 보기',
+                                Icons.visibility_rounded,
+                                s.dimRemaining,
+                                (v) => _set(s.copyWith(dimRemaining: v)),
+                                sub: '다 채운 숫자를 흐리게 보여요',
                               ),
-                              const SizedBox(height: 10),
-                              SecondaryButton(
-                                label: '데이터 초기화',
-                                icon: Icons.delete_outline_rounded,
-                                green: false,
-                                onPressed: () => _reset(context),
-                              ),
+                              if (!inGame) ...[
+                                const SizedBox(height: 14),
+                                SecondaryButton(
+                                  label: '튜토리얼 다시 보기',
+                                  icon: Icons.school_rounded,
+                                  onPressed: () => GameFlow.playTutorial(context),
+                                ),
+                                const SizedBox(height: 10),
+                                SecondaryButton(
+                                  label: '데이터 초기화',
+                                  icon: Icons.delete_outline_rounded,
+                                  green: false,
+                                  onPressed: () => _reset(context),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  '${AppConstants.appName} 버전 ${AppConstants.version}',
+                                  textAlign: TextAlign.center,
+                                  style: AppText.sub.copyWith(fontSize: 13),
+                                ),
+                              ],
                             ],
-                          ],
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
+                // 긴 화면에서는 아래 빈 풀밭에서 마멋이 낮잠을 잔다.
+                if (MediaQuery.sizeOf(context).height >= 740) const _NapSpot(),
               ],
             ),
           ),
@@ -111,6 +125,26 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NapSpot extends StatelessWidget {
+  const _NapSpot();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 150,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Image.asset(Wood.decoMushrooms, height: 44),
+        const SizedBox(width: 10),
+        const Breathing(amount: 0.03, child: MarmotSprite(pose: MarmotPose.sleeping, height: 104)),
+        const SizedBox(width: 10),
+        Image.asset(Wood.decoDandelion, height: 52),
+      ],
+    ),
+  );
 }
 
 class _SwitchRow extends StatelessWidget {
@@ -134,7 +168,8 @@ class _SwitchRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: AppText.heading),
-                if (sub != null) Text(sub!, style: AppText.sub.copyWith(fontSize: 14)),
+                if (sub != null)
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(sub!, style: AppText.sub.copyWith(fontSize: 14))),
               ],
             ),
           ),

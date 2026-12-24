@@ -58,7 +58,7 @@ void main() {
       }
       expect(find.text('굴 꾸미기 별 1개! (오늘 1/3)'), findsOneWidget);
       expect(find.text('연속 성공 4판'), findsOneWidget);
-      expect(find.text('다음 판에 안전한 칸 2개 선물!'), findsOneWidget);
+      expect(find.text('다음 판 선물: 안전한 칸 2개'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final next = tester.getRect(find.text('지도로'));
       expect(next.bottom, lessThan(s.height));

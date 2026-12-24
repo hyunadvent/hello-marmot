@@ -98,9 +98,9 @@ class _TitleScreenState extends State<TitleScreen> with SingleTickerProviderStat
                 const Spacer(flex: 2),
                 SizedBox(
                   height: 30,
-                  child: Text(
-                    '${AppConstants.appName} 베타 0.1.0',
-                    style: const TextStyle(color: Color(0xFFFFF8EA), fontSize: 15, shadows: Wood.outlineShadows),
+                  child: const Text(
+                    '버전 ${AppConstants.version}',
+                    style: TextStyle(color: Color(0xFFFFF8EA), fontSize: 15, shadows: Wood.outlineShadows),
                   ),
                 ),
               ],
@@ -131,7 +131,10 @@ class _MarmotStage extends StatelessWidget {
             child: Container(
               width: 170,
               height: 26,
-              decoration: BoxDecoration(color: const Color(0x335E7A2E), borderRadius: BorderRadius.circular(100)),
+              decoration: const BoxDecoration(
+                color: Color(0x335E7A2E),
+                borderRadius: BorderRadius.all(Radius.elliptical(85, 13)),
+              ),
             ),
           ),
           const Positioned(bottom: 10, child: HelloMarmot(height: 220)),

@@ -75,10 +75,12 @@ class _EaredCardPainter extends CustomPainter {
     canvas.drawRRect(outer.shift(const Offset(0, 4)), Paint()..color = Wood.rimShade);
     canvas.drawRRect(outer.inflate(1.6), Paint()..color = Wood.outline);
     canvas.drawRRect(outer, Paint()..color = Wood.rim);
-    canvas.drawRRect(
-      RRect.fromLTRBR(3, top + 2, size.width - 3, top + 10, const Radius.circular(28)),
-      Paint()..color = Wood.rimLight,
-    );
+    // 위쪽 밝은 결. 둥근 모서리 밖으로 삐져나오지 않게 카드 모양으로 자른다.
+    canvas
+      ..save()
+      ..clipRRect(outer.deflate(1.4))
+      ..drawRect(Rect.fromLTRB(0, top, size.width, top + 10), Paint()..color = Wood.rimLight)
+      ..restore();
     final inner = outer.deflate(rim);
     canvas.drawRRect(inner, Paint()..color = fill);
     canvas.drawRRect(

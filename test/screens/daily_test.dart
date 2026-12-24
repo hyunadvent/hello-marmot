@@ -54,7 +54,7 @@ void main() {
   testWidgets('로비 입구: 스테이지 3을 깨기 전에는 잠겨 있다', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LobbyScreen()));
     await tester.pump();
-    expect(find.text('스테이지 3을 깨면 열려요'), findsOneWidget);
+    expect(find.text('3판 깨면 열려요'), findsOneWidget);
     await tester.tap(find.text('오늘의 마멋'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(DailyScreen), findsNothing);
@@ -69,7 +69,7 @@ void main() {
         ..clear(DateTime(2026, 12, 20), 1);
       await tester.pumpWidget(const MaterialApp(home: LobbyScreen()));
       await tester.pump();
-      expect(find.text('오늘도 하면 3일째, 별 최대 5개!'), findsOneWidget);
+      expect(find.text(s.height < 700 ? '별 최대 5개!' : '오늘도 하면 3일째, 별 최대 5개!'), findsOneWidget);
       await tester.tap(find.text('오늘의 마멋'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

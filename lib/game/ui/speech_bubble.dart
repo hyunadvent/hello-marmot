@@ -4,11 +4,20 @@ import 'game_art.dart';
 
 /// 바느질 선 크림 말풍선(꼬리 왼쪽 아래) + 잎 장식. 게임 화면 안내·튜토리얼이 함께 쓴다.
 class SpeechBubble extends StatelessWidget {
-  const SpeechBubble({super.key, required this.child, this.minHeight = 64, this.leaves = true});
+  const SpeechBubble({
+    super.key,
+    required this.child,
+    this.minHeight = 64,
+    this.leaves = true,
+    this.padding = const EdgeInsets.fromLTRB(18, 10, 16, 22),
+  });
 
   final Widget child;
   final double minHeight;
   final bool leaves;
+
+  /// 안쪽 바느질 선에 글과 버튼이 닿지 않게 두는 여백(아래에는 꼬리 높이가 들어 있다).
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +27,7 @@ class SpeechBubble extends StatelessWidget {
         Container(
           constraints: BoxConstraints(minHeight: minHeight),
           alignment: Alignment.center,
-          padding: const EdgeInsets.fromLTRB(18, 10, 16, 22),
+          padding: padding,
           decoration: const BoxDecoration(
             image: DecorationImage(image: AssetImage(GameArt.bubble), centerSlice: GameArt.bubbleSlice),
           ),

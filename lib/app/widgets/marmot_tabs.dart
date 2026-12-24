@@ -33,7 +33,15 @@ class MarmotTabs extends StatelessWidget {
                       Icon(icons![i], size: 22, color: i == index ? Wood.text : Wood.textSub),
                       const SizedBox(width: 6),
                     ],
-                    Text(labels[i], style: TextStyle(fontSize: 18, color: i == index ? Wood.text : Wood.textSub)),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          labels[i],
+                          style: TextStyle(fontSize: 18, color: i == index ? Wood.text : Wood.textSub),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

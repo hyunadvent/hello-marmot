@@ -152,21 +152,15 @@ class _StageMapScreenState extends State<StageMapScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                     child: SizedBox(
                       height: 52,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          const WoodRibbon(title: '징검다리', fontSize: 21, minWidth: 176),
-                          Align(alignment: Alignment.centerRight, child: _StarCount(d.totalStars)),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: RoundIconButton(
-                              icon: Icons.arrow_back_rounded,
-                              size: 44,
-                              tooltip: '뒤로',
-                              onPressed: () => Navigator.of(context).pop(),
-                            ),
-                          ),
-                        ],
+                      child: RibbonHeader(
+                        title: '징검다리',
+                        leading: RoundIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          size: 44,
+                          tooltip: '뒤로',
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        trailing: _StarCount(d.totalStars),
                       ),
                     ),
                   ),
@@ -187,7 +181,7 @@ class _StageMapScreenState extends State<StageMapScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: SecondaryButton(
-                            label: '튜토리얼 다시하기',
+                            label: '튜토리얼 다시 보기',
                             height: 44,
                             fontSize: 16,
                             green: false,
@@ -385,7 +379,7 @@ class _StarCount extends StatelessWidget {
         children: [
           Image.asset(Wood.starFull, width: 24, height: 24),
           const SizedBox(width: 4),
-          Text('$stars', style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1)),
+          PillText(Text('$stars', style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.1))),
         ],
       ),
     );

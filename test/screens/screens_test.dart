@@ -156,10 +156,12 @@ void main() {
     expect(SaveService.instance.settings.sfx, false);
 
     await tester.tap(find.text('데이터 초기화'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('모두 지워져요'), findsOneWidget);
     await tester.tap(find.text('취소'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(SaveService.instance.settings.sfx, false); // 취소했으니 그대로
   });
 }

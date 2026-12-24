@@ -18,16 +18,11 @@ class MarmotPopup extends StatelessWidget {
     return Center(
       child: Material(
         color: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          // 낮은 화면에서 내용이 길면 통째로 조금 줄인다.
-          child: LayoutBuilder(
-            builder:
-                (context, box) => FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: SizedBox(width: box.maxWidth.clamp(0.0, 320.0), child: _card()),
-                ),
-          ),
+        // 노치와 토스 버튼 줄을 피하고 위아래로도 조금 띄운다.
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          // 늘 같은 너비로 짜고, 작은 화면에서는 통째로 조금 줄인다(줄바꿈이 화면마다 달라지지 않게).
+          child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 320, child: _card())),
         ),
       ),
     );
@@ -115,6 +110,7 @@ Future<bool> showConfirmPopup(
   required String message,
   String okLabel = '확인',
   String cancelLabel = '취소',
+  bool danger = false,
 }) async {
   final r = await showMarmotPopup<bool>(
     context,
@@ -122,7 +118,13 @@ Future<bool> showConfirmPopup(
     child: Text(message),
     actions:
         (ctx) => [
-          PrimaryButton(label: okLabel, height: 52, fontSize: 20, onPressed: () => Navigator.pop(ctx, true)),
+          PrimaryButton(
+            label: okLabel,
+            height: 52,
+            fontSize: 20,
+            danger: danger,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
           SecondaryButton(label: cancelLabel, green: false, onPressed: () => Navigator.pop(ctx, false)),
         ],
   );

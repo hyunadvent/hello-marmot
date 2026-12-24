@@ -121,7 +121,7 @@ class TopHud extends StatelessWidget {
                                   children: [
                                     Image.asset(ArtAssets.riceBag, width: 28, height: 30),
                                     const SizedBox(width: 4),
-                                    Text(
+                                    PillText(Text(
                                       'x$pouch',
                                       style: TextStyle(
                                         fontFamily: _jua,
@@ -129,7 +129,7 @@ class TopHud extends StatelessWidget {
                                         height: 1.1,
                                         color: pouch < 0 ? Palette.heart : Palette.outline,
                                       ),
-                                    ),
+                                    )),
                                   ],
                                 ),
                               ),
@@ -151,7 +151,7 @@ class TopHud extends StatelessWidget {
                                     ValueListenableBuilder<int>(
                                       valueListenable: c.seconds,
                                       builder:
-                                          (_, s, __) => Text(
+                                          (_, s, __) => PillText(Text(
                                             formatTime(s),
                                             style: const TextStyle(
                                               fontFamily: _jua,
@@ -159,7 +159,7 @@ class TopHud extends StatelessWidget {
                                               height: 1.1,
                                               color: Palette.outline,
                                             ),
-                                          ),
+                                          )),
                                     ),
                                   ],
                                 ),
@@ -354,18 +354,22 @@ class _RemainingRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: _Pill(
-                padding: const EdgeInsets.fromLTRB(5, 1, 11, 5),
+                padding: const EdgeInsets.fromLTRB(7, 2, 12, 5),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
+                    // 그림 위쪽이 비어 있어 살짝 올려야 알약 가운데에 앉는다.
+                    Transform.translate(
+                      offset: const Offset(0, -2),
+                      child: SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: Image.asset(ArtAssets.fed(MarmotSize.fromWeight(w)), fit: BoxFit.contain),
+                      ),
                     ),
                     const SizedBox(width: 3),
-                    Text(
+                    PillText(Text(
                       'x${c.remainingOf(w)}',
                       style: TextStyle(
                         fontFamily: _jua,
@@ -373,7 +377,7 @@ class _RemainingRow extends StatelessWidget {
                         height: 1.1,
                         color: c.remainingOf(w) == 0 ? Palette.grassDark : Palette.outline,
                       ),
-                    ),
+                    )),
                   ],
                 ),
               ),

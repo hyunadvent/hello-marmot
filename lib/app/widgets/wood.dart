@@ -154,6 +154,50 @@ class WoodRibbon extends StatelessWidget {
   }
 }
 
+/// 알약 안의 수. 글꼴의 숫자가 줄 가운데보다 조금 위에 놓여, 옆 그림과 가운데가 맞게 살짝 내린다.
+class PillText extends StatelessWidget {
+  const PillText(this.child, {super.key});
+  final Text child;
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(offset: const Offset(0, 1.5), child: child);
+}
+
+/// 화면 머리: 왼쪽 버튼 · 나무 리본 제목 · 오른쪽 알약. 좁은 화면에서는 리본이 양쪽에 걸치지 않게 그 사이에 맞춘다.
+class RibbonHeader extends StatelessWidget {
+  const RibbonHeader({super.key, required this.title, required this.leading, required this.trailing});
+  final String title;
+  final Widget leading;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final ribbon = WoodRibbon(title: title, fontSize: 21, minWidth: 176);
+    return LayoutBuilder(
+      builder:
+          (context, box) =>
+              box.maxWidth < 350
+                  ? Row(
+                    children: [
+                      leading,
+                      const SizedBox(width: 6),
+                      Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: ribbon)),
+                      const SizedBox(width: 6),
+                      trailing,
+                    ],
+                  )
+                  : Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      ribbon,
+                      Align(alignment: Alignment.centerRight, child: trailing),
+                      Align(alignment: Alignment.centerLeft, child: leading),
+                    ],
+                  ),
+    );
+  }
+}
+
 /// 나무 테 크림 알약(높이 44). 상단 정보 칸에 쓴다.
 class WoodPill extends StatelessWidget {
   const WoodPill({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(12, 4, 12, 7)});

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/format.dart';
 import '../../app/widgets/widgets.dart';
 import '../../art/art_assets.dart';
 import '../../art/marmot_sprite.dart';
@@ -205,10 +206,25 @@ class _ResultBodyState extends State<_ResultBody> {
       child: Row(
         children: [
           Expanded(
-            child: Text(label, textAlign: TextAlign.left, style: _jua.copyWith(fontSize: 15, color: Wood.textSub)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(label, style: _jua.copyWith(fontSize: 15, color: Wood.textSub)),
+            ),
           ),
           const SizedBox(width: 8),
-          Text(v >= 0 ? '+$v' : '$v', style: _jua.copyWith(fontSize: 16, color: v < 0 ? _minus : _plus)),
+          Text(
+            v > 0 ? '+${formatNumber(v)}' : formatNumber(v),
+            style: _jua.copyWith(
+              fontSize: 16,
+              color:
+                  v < 0
+                      ? _minus
+                      : v == 0
+                      ? Wood.textSub
+                      : _plus,
+            ),
+          ),
         ],
       ),
     );
@@ -222,7 +238,8 @@ class _ResultBodyState extends State<_ResultBody> {
             alignment: Alignment.center,
             children: [
               AnimatedOpacity(
-                opacity: _shown > 0 ? 1 : 0,
+                // 가운데 별이 켜질 때 함께 빛난다.
+                opacity: _shown > 1 ? 1 : 0,
                 duration: const Duration(milliseconds: 400),
                 child: Container(
                   width: 210,
@@ -321,7 +338,7 @@ class _ResultBodyState extends State<_ResultBody> {
                 curve: Curves.easeOutCubic,
                 builder:
                     (_, v, __) =>
-                        Text('${v.round()}', style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text)),
+                        Text(formatNumber(v.round()), style: _jua.copyWith(fontSize: 26, height: 1.1, color: Wood.text)),
               ),
             ],
           ),
@@ -533,7 +550,17 @@ Future<FailChoice> showFailPopup(
           Row(
             children: [
               Expanded(
-                child: _juaWrap(SecondaryButton(label: '다시 하기', onPressed: () => Navigator.pop(ctx, FailChoice.retry))),
+                child: _juaWrap(
+                  // 이어 하기가 없으면 다시 하기가 주 버튼이다.
+                  canRevive
+                      ? SecondaryButton(label: '다시 하기', onPressed: () => Navigator.pop(ctx, FailChoice.retry))
+                      : PrimaryButton(
+                        label: '다시 하기',
+                        height: 52,
+                        fontSize: 18,
+                        onPressed: () => Navigator.pop(ctx, FailChoice.retry),
+                      ),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -561,7 +588,7 @@ Future<void> showNewMarmotPopup(BuildContext context, MarmotSize size) async {
           '숫자 2는 작은 마멋 둘일 수도,\n중간 마멋 하나일 수도 있어요.',
     MarmotSize.large =>
       '이번 판부터 큰 마멋이 나와요.\n큰 마멋은 무게 3, 쌀과자도 3개!\n'
-          '숫자 3은 작은 마멋과 중간 마멋일 수도,\n큰 마멋 하나일 수도 있어요.',
+          '숫자 3은 작은 마멋에 중간 마멋,\n또는 큰 마멋 하나일 수 있어요.',
   };
   await showMarmotPopup<void>(
     context,

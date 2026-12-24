@@ -64,7 +64,7 @@ class _ChunkyButtonState extends State<_ChunkyButton> {
           ],
         ),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular((widget.radius - 4).clamp(2.0, widget.radius)),
@@ -86,6 +86,17 @@ class _ChunkyButtonState extends State<_ChunkyButton> {
   }
 }
 
+/// 버튼 글자. 좁으면 잘리지 않게 조금 줄여 다 보여 준다.
+class _Label extends StatelessWidget {
+  const _Label(this.text, this.fontSize);
+  final String text;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: TextStyle(fontSize: fontSize), softWrap: false));
+}
+
 /// 주 버튼(쌀과자 노랑). 예: 로비의 "출발!".
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
@@ -96,6 +107,7 @@ class PrimaryButton extends StatelessWidget {
     this.height = 64,
     this.fontSize = 24,
     this.expand = true,
+    this.danger = false,
   });
 
   final String label;
@@ -105,11 +117,14 @@ class PrimaryButton extends StatelessWidget {
   final double fontSize;
   final bool expand;
 
+  /// 되돌릴 수 없는 일(초기화 등)이면 붉은 색으로.
+  final bool danger;
+
   @override
   Widget build(BuildContext context) {
     return _ChunkyButton(
       onPressed: onPressed,
-      fill: Wood.yellow,
+      fill: danger ? const Color(0xFFF0A48F) : Wood.yellow,
       shade: Wood.rimShade,
       height: height,
       expand: expand,
@@ -118,7 +133,7 @@ class PrimaryButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: fontSize + 4), const SizedBox(width: 8)],
-          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize), overflow: TextOverflow.fade, softWrap: false)),
+          Flexible(child: _Label(label, fontSize)),
         ],
       ),
     );
@@ -161,7 +176,7 @@ class SecondaryButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: fontSize + 2), const SizedBox(width: 6)],
-          Flexible(child: Text(label, style: TextStyle(fontSize: fontSize), overflow: TextOverflow.fade, softWrap: false)),
+          Flexible(child: _Label(label, fontSize)),
         ],
       ),
     );

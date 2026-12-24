@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_constants.dart';
+import '../app/format.dart';
 import '../app/palette.dart';
 import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
@@ -198,7 +199,7 @@ class _TopBar extends StatelessWidget {
           child: GestureDetector(
             onTap: onEditName,
             child: WoodPill(
-              padding: const EdgeInsets.fromLTRB(8, 4, 14, 7),
+              padding: const EdgeInsets.fromLTRB(8, 6, 14, 7),
               child: Row(
                 children: [
                   Image.asset(Wood.iconMarmotHead, width: 32, height: 29),
@@ -208,33 +209,34 @@ class _TopBar extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 이름이 한 줄을 다 쓴다. 글꼴에 말줄임표가 없어, 그래도 좁으면 줄여서 다 보여 준다.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            data.playerName,
+                            style: const TextStyle(color: Wood.text, fontSize: 14, height: 1.1),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
                         Row(
                           children: [
                             Text(
                               'Lv.${data.level}',
-                              style: const TextStyle(color: Color(0xFF7FA040), fontSize: 15.5, height: 1.1),
+                              style: const TextStyle(color: Color(0xFF6E9A38), fontSize: 12, height: 1.1),
                             ),
                             const SizedBox(width: 5),
-                            Expanded(
-                              // 글꼴에 말줄임표가 없어 자르면 네모로 보인다. 좁으면 이름을 줄여 다 보여 준다.
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  data.playerName,
-                                  style: const TextStyle(color: Wood.text, fontSize: 15.5, height: 1.1),
-                                ),
-                              ),
-                            ),
+                            Expanded(child: _LevelBar(progress: data.levelProgress)),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        _LevelBar(progress: data.levelProgress),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.edit_rounded, color: Wood.textSub, size: 17),
+                  // 아주 좁은 화면에서는 연필 자리까지 이름에 준다(눌러서 바꾸는 것은 같다).
+                  if (MediaQuery.sizeOf(context).width >= 340) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.edit_rounded, color: Wood.textSub, size: 17),
+                  ],
                 ],
               ),
             ),
@@ -248,7 +250,7 @@ class _TopBar extends StatelessWidget {
             children: [
               Image.asset(Wood.starFull, width: 26, height: 26),
               const SizedBox(width: 4),
-              Text('${data.totalStars}', style: const TextStyle(color: Wood.text, fontSize: 19, height: 1.1)),
+              PillText(Text('${data.totalStars}', style: const TextStyle(color: Wood.text, fontSize: 19, height: 1.1))),
             ],
           ),
         ),
@@ -389,12 +391,13 @@ class _RecordsTab extends StatelessWidget {
                         child: Row(
                           children: [
                             SizedBox(
-                              width: 44,
-                              child: Center(
+                              width: 50,
+                              height: 56,
+                              child: FittedBox(
                                 child: MarmotSprite(
                                   size: MarmotSize.small,
                                   pose: r.cleared ? MarmotPose.victory : MarmotPose.fleeing,
-                                  height: r.cleared ? 60 : 50,
+                                  height: 60,
                                 ),
                               ),
                             ),
@@ -425,7 +428,7 @@ class _RecordsTab extends StatelessWidget {
                                       if (r.cleared) StarRow(filled: r.stars, size: 21),
                                       _Pill(
                                         Icons.emoji_events_rounded,
-                                        '${r.score}',
+                                        formatNumber(r.score),
                                         Palette.grassLight.withValues(alpha: 0.5),
                                       ),
                                       _Pill(Icons.timer_rounded, formatSeconds(r.seconds), Palette.creamDeep),
@@ -484,20 +487,24 @@ class _DexTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(name, style: AppText.heading),
-                        const SizedBox(width: 6),
-                        Text('무게 ${size.weight}, $desc', style: AppText.sub),
                         const Spacer(),
-                        Text('먹인 수 $fed', style: AppText.heading),
+                        Text('먹인 수 ${formatNumber(fed)}', style: AppText.body),
                       ],
                     ),
+                    Text('무게 ${size.weight}, $desc', style: AppText.sub.copyWith(fontSize: 14)),
                     const SizedBox(height: 8),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         for (final (pose, label, need) in _poses)
-                          _PoseSlot(size: size, pose: pose, label: label, need: need, unlocked: fed >= need),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _PoseSlot(size: size, pose: pose, label: label, need: need, unlocked: fed >= need),
+                            ),
+                          ),
                       ],
                     ),
                   ],

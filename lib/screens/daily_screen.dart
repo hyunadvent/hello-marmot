@@ -38,8 +38,17 @@ class DailyBanner extends StatelessWidget {
     final streak = data.daily.streakOn(today);
     // 오늘 한 판으로 받을 수 있는 별 전부(판의 별 3개 + 도장 선물).
     final most = 3 + data.daily.giftIfCleared(today).total;
-    final sub =
+    // 두 입구를 나란히 놓는 낮은 화면에서는 읽히는 크기로 짧게 말한다.
+    final short =
         !open
+            ? '${AppConstants.dailyUnlockStage}판 깨면 열려요'
+            : done
+            ? '오늘 도장 완료!'
+            : '별 최대 $most개!';
+    final sub =
+        compact
+            ? short
+            : !open
             ? '스테이지 ${AppConstants.dailyUnlockStage}을 깨면 열려요'
             : done
             ? '오늘 도장을 받았어요!'
@@ -60,11 +69,19 @@ class DailyBanner extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
-              if (open)
-                Icon(done ? Icons.pets : Icons.calendar_month_rounded, size: 28, color: done ? _stampGreen : Wood.text)
-              else
-                Image.asset(Wood.lock, height: 26),
-              const SizedBox(width: 10),
+              // 바로 아래 마멋 굴 입구와 글자 시작 자리를 맞춘다.
+              SizedBox(
+                width: 38,
+                child:
+                    open
+                        ? Icon(
+                          done ? Icons.pets : Icons.calendar_month_rounded,
+                          size: 30,
+                          color: done ? _stampGreen : Wood.text,
+                        )
+                        : Image.asset(Wood.lock, height: 26),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -433,7 +450,7 @@ class _StampGoal extends StatelessWidget {
       null => ('부엌을 열면 새 도장 가구', '모은 도장 $have개'),
       _ when left > 0 => (item.name, '도장 $have/${item.stamps} - $left개 더 모아요'),
       _ when data.burrowUnlocked => (item.name, '도장 ${item.stamps}개로 지금 놓을 수 있어요!'),
-      _ => (item.name, '스테이지 ${AppConstants.burrowUnlockStage}을 깨면 놓을 수 있어요'),
+      _ => (item.name, '스테이지 ${AppConstants.burrowUnlockStage}를 깨면 놓을 수 있어요'),
     };
     return Semantics(
       button: data.burrowUnlocked,

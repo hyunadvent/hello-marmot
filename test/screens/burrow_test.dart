@@ -42,7 +42,7 @@ void main() {
     clearTo(4);
     await t.pumpWidget(const MaterialApp(home: LobbyScreen()));
     await t.pump();
-    expect(find.text('스테이지 5를 깨면 열려요'), findsOneWidget);
+    expect(find.text('5판 깨면 열려요'), findsOneWidget);
     await t.tap(find.text('마멋 굴'));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(BurrowScreen), findsNothing);
