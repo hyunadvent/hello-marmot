@@ -47,6 +47,20 @@ void main() {
     expect(find.text('화면을 터치하세요'), findsOneWidget);
   });
 
+  testWidgets('로비를 켜 둔 채 날이 바뀌면 오늘 할 일이 새로 뽑힌다', (tester) async {
+    var now = DateTime(2026, 12, 25, 23, 59, 30);
+    SaveService.now = () => now;
+    addTearDown(() => SaveService.now = DateTime.now);
+    await tester.pumpWidget(const MaterialApp(home: LobbyScreen()));
+    await tester.pump();
+    expect(SaveService.instance.data.missions.day, '2026-12-25');
+    now = DateTime(2026, 12, 26, 0, 0, 30);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(SaveService.instance.data.missions.day, '2026-12-26');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('결과 반영: 별은 높은 쪽만, 4를 깨면 무한 모드가 열린다', () async {
     final s = SaveService.instance;
     await s.applyOutcome(_outcome(const StageLaunch(1), stars: 3));

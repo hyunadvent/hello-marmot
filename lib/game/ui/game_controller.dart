@@ -70,6 +70,7 @@ class GameController extends ChangeNotifier {
     MarmotGame? resume,
     int resumeSeconds = 0,
     this.gift = 0,
+    this.hintUsed = false,
   })
     : spec = boardSpecFor(launch) {
     if (resume != null) {
@@ -413,15 +414,6 @@ class GameController extends ChangeNotifier {
     _run(_game!.setCookies(cell, to));
   }
 
-  bool get canUndo => !busy && (_game?.canUndo ?? false);
-  bool get undoUsed => _game?.undoUsed ?? false;
-
-  void undo() {
-    if (!_canAct || _game == null) return;
-    if (!_allowed(const UndoInput())) return;
-    _run(_game!.undo());
-  }
-
   void requestHint() {
     if (!_canAct) return;
     if (!_allowed(const HintInput())) return;
@@ -431,6 +423,10 @@ class GameController extends ChangeNotifier {
     }
     final h = _game!.hint();
     hint = h;
+    if (h != null && h.action != HintAction.openStart && !hintUsed) {
+      hintUsed = true;
+      onHintUsed?.call();
+    }
     if (h == null) _toast('지금은 확실한 칸이 안 보여요.');
     notifyListeners();
   }
@@ -453,6 +449,7 @@ class GameController extends ChangeNotifier {
     _game = spec.needsGeneration ? null : createGame(launch);
     busy = false;
     hint = null;
+    hintUsed = false;
     combo = bestCombo = 0;
     cheering = false;
     _dropTails();
@@ -805,16 +802,22 @@ class GameController extends ChangeNotifier {
     await _wait(450);
   }
 
+  /// 이 판에서 힌트를 봤는지(힌트 없이 깨면 추가 별). 시작 칸을 알려 주는 것은 세지 않는다.
+  bool hintUsed;
+
+  /// 힌트를 처음 본 순간. 화면이 바로 저장해, 껐다 켜도 남게 한다.
+  VoidCallback? onHintUsed;
+
   String? _rejectText(RejectReason r) => switch (r) {
     RejectReason.mustOpenStart => spec.needsGeneration ? null : '반짝이는 시작 칸부터 열어요.',
     RejectReason.hasCookies => '쌀과자가 놓인 칸은 열 수 없어요.',
     RejectReason.chordMismatch => '주변 쌀과자 수가 숫자와 달라요.',
     RejectReason.nothingToOpen => '더 열 칸이 없어요.',
-    RejectReason.undoUsed => '실행 취소는 판마다 한 번이에요.',
-    RejectReason.undoUnavailable => '되돌릴 수 있는 동작이 없어요.',
-    RejectReason.undoDuringTimer => '깜짝 타이머가 도는 동안에는 되돌릴 수 없어요.',
-    RejectReason.noTimer => null,
     RejectReason.alreadyFed => '이 마멋은 벌써 쌀과자를 먹었어요.',
+    RejectReason.undoUsed ||
+    RejectReason.undoUnavailable ||
+    RejectReason.undoDuringTimer ||
+    RejectReason.noTimer ||
     RejectReason.notPlaying ||
     RejectReason.notClosed ||
     RejectReason.sameCookies ||

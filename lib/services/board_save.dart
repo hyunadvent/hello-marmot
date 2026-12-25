@@ -37,21 +37,25 @@ class BoardSave {
     }
   }
 
-  /// [launch]로 풀던 판(없으면 null). `seconds`는 그때까지 걸린 초.
-  ({Map<String, dynamic> game, int seconds})? find(GameLaunch launch) {
+  /// [launch]로 풀던 판(없으면 null). `seconds`는 그때까지 걸린 초, `hinted`는 힌트를 봤는지.
+  ({Map<String, dynamic> game, int seconds, bool hinted})? find(GameLaunch launch) {
     final at = _slotOf(launch);
     if (at == null) return null;
     final s = _slots[at.$1];
     if (s is! Map || s['id'] != at.$2 || s['game'] is! Map) return null;
-    return (game: (s['game'] as Map).cast<String, dynamic>(), seconds: (s['seconds'] as num?)?.toInt() ?? 0);
+    return (
+      game: (s['game'] as Map).cast<String, dynamic>(),
+      seconds: (s['seconds'] as num?)?.toInt() ?? 0,
+      hinted: s['hinted'] == true,
+    );
   }
 
   /// 풀던 판을 남긴다. [game]이 null이면(끝난 판) 지운다.
-  Future<void> put(GameLaunch launch, Map<String, dynamic>? game, int seconds) async {
+  Future<void> put(GameLaunch launch, Map<String, dynamic>? game, int seconds, {bool hinted = false}) async {
     if (game == null) return remove(launch);
     final at = _slotOf(launch);
     if (at == null) return;
-    _slots[at.$1] = {'id': at.$2, 'game': game, 'seconds': seconds};
+    _slots[at.$1] = {'id': at.$2, 'game': game, 'seconds': seconds, 'hinted': hinted};
     await _write();
   }
 

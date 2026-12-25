@@ -23,9 +23,9 @@ class TutorialBubble extends StatelessWidget {
     final d = director;
     final line = d.line;
     final failed = d.failed;
-    final text = failed ? '앗, 마멋이 도망갔어!\n둘레 쌀과자가 맞지 않으면 도망가. 다시 해 보자.' : line.text;
+    final text = failed ? '앗, 마멋이 도망갔어요!\n쌀과자 수가 틀리면 도망가요.\n다시 해 볼까요?' : line.text;
     final pose = failed ? MarmotPose.fleeing : line.pose;
-    final button = failed ? '다시 해 보기' : (line.isExplain ? (line.finish ? '좋아!' : '다음') : null);
+    final button = failed ? '다시 해 보기' : (line.isExplain ? (line.finish ? '좋아요!' : '다음') : null);
     return TweenAnimationBuilder<double>(
       key: ValueKey(d.blockedSerial),
       tween: Tween(begin: d.blockedSerial == 0 ? 1.0 : 0.0, end: 1.0),
@@ -159,10 +159,13 @@ class _TutorialPointerState extends State<TutorialPointer> with SingleTickerProv
           // 칸이면 마멋 발, HUD면 발 크기를 대상에 맞춘다.
           final pawH = (target.cell != null ? r.height * 1.15 : 60.0).clamp(48.0, 84.0);
           final pawW = pawH * GameArt.pawArmAspect;
-          // 목표 그림처럼 손끝은 칸 오른쪽 아래쪽을 짚어 숫자를 가리지 않는다(HUD는 가운데).
+          // 목표 그림처럼 손끝은 칸 오른쪽 아래쪽을 짚어 숫자를 가리지 않는다.
+          // 위쪽 HUD(하트·주머니)는 글자를 가리지 않게 바로 밑에서 올려 가리키고, 아래쪽 HUD는 가운데를 짚는다.
           final tip =
               target.cell != null
                   ? Offset(r.left + r.width * 0.78, r.top + r.height * 0.8)
+                  : r.center.dy < me.size.height / 2
+                  ? Offset(r.center.dx, r.bottom + 6)
                   : Offset(r.center.dx + r.width * 0.1, r.center.dy + r.height * 0.2);
           final ring = r.width * GameArt.glowRingScale;
           return Stack(

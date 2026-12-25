@@ -30,10 +30,6 @@ class ChordInput extends GameInput {
   final int cell;
 }
 
-class UndoInput extends GameInput {
-  const UndoInput();
-}
-
 class HintInput extends GameInput {
   const HintInput();
 }

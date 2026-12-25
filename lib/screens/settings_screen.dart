@@ -82,11 +82,11 @@ class SettingsScreen extends StatelessWidget {
                               _SwitchRow('효과음', Icons.volume_up_rounded, s.sfx, (v) => _set(s.copyWith(sfx: v))),
                               _SwitchRow('진동', Icons.vibration_rounded, s.haptic, (v) => _set(s.copyWith(haptic: v))),
                               _SwitchRow(
-                                '남은 무게 옅게 보기',
+                                '다 채운 숫자 흐리게',
                                 Icons.visibility_rounded,
                                 s.dimRemaining,
                                 (v) => _set(s.copyWith(dimRemaining: v)),
-                                sub: '다 채운 숫자를 흐리게 보여요',
+                                sub: '둘레 마멋을 다 찾은 숫자를 흐리게 보여요',
                               ),
                               if (!inGame) ...[
                                 const SizedBox(height: 14),

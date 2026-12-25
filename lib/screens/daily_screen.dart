@@ -36,8 +36,8 @@ class DailyBanner extends StatelessWidget {
     final open = data.dailyUnlocked;
     final done = data.daily.isDone(today);
     final streak = data.daily.streakOn(today);
-    // 오늘 한 판으로 받을 수 있는 별 전부(판의 별 3개 + 도장 선물).
-    final most = 3 + data.daily.giftIfCleared(today).total;
+    // 오늘 한 판으로 받을 수 있는 별 전부(판의 별 3개 + 추가 별 + 도장 선물).
+    final most = 3 + SkillStars.most + data.daily.giftIfCleared(today).total;
     // 두 입구를 나란히 놓는 낮은 화면에서는 읽히는 크기로 짧게 말한다.
     final short =
         !open
@@ -175,11 +175,11 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
         _GiftCount(c.gift.total),
         const SizedBox(height: 4),
         for (final (label, n) in [
-          ('오늘 도장', c.gift.stamp),
-          ('${c.streak}일 연속', c.gift.week),
-          ('이번 달 도장 ${c.gift.monthCount}개', c.gift.month),
+          ('오늘 도장 선물', c.gift.stamp),
+          ('${c.streak}일 연속 선물', c.gift.week),
+          ('이번 달 도장 ${c.gift.monthCount}개 선물', c.gift.month),
         ])
-          if (n > 0) Text('$label +$n', style: AppText.sub.copyWith(fontSize: 16)),
+          if (n > 0) Text('$label: 별 $n개', style: AppText.sub.copyWith(fontSize: 16)),
         const SizedBox(height: 8),
         Text(
           [
@@ -400,7 +400,7 @@ class _TodayGift extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '${done ? '내일도' : '오늘'} 한 판이면 별 최대 ${3 + g.total}개',
+                    '${done ? '내일도' : '오늘'} 한 판이면 별 최대 ${3 + SkillStars.most + g.total}개',
                     style: const TextStyle(color: Wood.text, fontSize: 18, height: 1.2),
                   ),
                 ),
@@ -409,6 +409,7 @@ class _TodayGift extends StatelessWidget {
                   child: Text(
                     [
                       '판 1~3',
+                      '추가 0~${SkillStars.most}',
                       '도장 ${g.stamp}',
                       if (g.week > 0) '연속 ${g.week}',
                       if (g.month > 0) '이번 달 ${g.month}',

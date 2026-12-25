@@ -919,7 +919,7 @@ class _Top extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Image.asset(Wood.starFull, width: 24, height: 24),
+                          Image.asset(Wood.starFull, width: 24, height: 24, semanticLabel: '굴에서 쓸 수 있는 별'),
                           const SizedBox(width: 4),
                           TweenAnimationBuilder<double>(
                             tween: Tween(end: stars.toDouble()),

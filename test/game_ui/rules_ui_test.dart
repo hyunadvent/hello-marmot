@@ -76,6 +76,34 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('무한 모드에서 스테이지보다 먼저 만난 덩치를 한 번만 소개한다', (t) async {
+    await t.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    Future<void> open() async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: GameScreen(
+            key: UniqueKey(),
+            launch: const EndlessLaunch(Difficulty.forest),
+            timing: PlaybackTiming.instant,
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await open();
+    expect(find.text('알겠어요'), findsOneWidget, reason: '중간 마멋');
+    await _ok(t);
+    expect(find.text('알겠어요'), findsOneWidget, reason: '큰 마멋');
+    await _ok(t);
+    expect(find.text('알겠어요'), findsNothing);
+    await open();
+    expect(find.text('알겠어요'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('안개 칸은 "낮은 값~높은 값"으로 보이고, 옅어지는 것으로 답이 새지 않는다', (t) async {
     await t.binding.setSurfaceSize(const Size(390, 700));
     addTearDown(() => t.binding.setSurfaceSize(null));

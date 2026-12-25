@@ -97,6 +97,7 @@ Future<ResultChoice> showResultPopup(
   int? streak,
   int nextStage = 1,
   String? starNote,
+  String? skillNote,
   FriendStep? friendStep,
   MarmotFriend? buddy,
   List<String> missionsDone = const [],
@@ -117,6 +118,7 @@ Future<ResultChoice> showResultPopup(
         streak: streak,
         nextStage: nextStage,
         starNote: starNote,
+        skillNote: skillNote,
         friendStep: friendStep,
         buddy: buddy,
         missionsDone: missionsDone,
@@ -168,6 +170,7 @@ class _ResultBody extends StatefulWidget {
     this.streak,
     required this.nextStage,
     this.starNote,
+    this.skillNote,
     this.friendStep,
     this.buddy,
     this.missionsDone = const [],
@@ -192,6 +195,9 @@ class _ResultBody extends StatefulWidget {
 
   /// 굴 꾸미기 별을 받았을 때 알리는 한 줄.
   final String? starNote;
+
+  /// 힌트 없이·한 번에 깨서 받은 추가 별을 알리는 말.
+  final String? skillNote;
 
   @override
   State<_ResultBody> createState() => _ResultBodyState();
@@ -415,6 +421,7 @@ class _ResultBodyState extends State<_ResultBody> {
             ),
           ),
         ),
+        if (widget.skillNote case final note?) ...[const SizedBox(height: 10), _StarNote(text: note, show: _count)],
         if (widget.friendStep case final step?) ...[const SizedBox(height: 10), _FriendSteps(step: step, run: _count)],
         for (final m in widget.missionsDone) ...[
           const SizedBox(height: 10),

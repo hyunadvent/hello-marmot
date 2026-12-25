@@ -116,14 +116,13 @@ void main() {
     expect(c.hearts, c.game!.hearts);
   });
 
-  testWidgets('마멋이 먹는 중에 되돌리면 먹던 연출도 함께 사라진다', (t) async {
+  testWidgets('마멋이 먹는 중에 판을 처음부터 다시 하면 먹던 연출도 함께 사라진다', (t) async {
     final (c, _) = await _started(t);
     final m = _closed(c, (w) => w > 0);
     c.setCookies(m, c.weightAt(m));
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(milliseconds: 300));
-    expect(c.canUndo, isTrue);
-    c.undo();
+    c.restart();
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 300));
       expect(c.isFedAt(m), isFalse);

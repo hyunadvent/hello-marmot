@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/app_constants.dart';
@@ -6,6 +8,7 @@ import '../app/palette.dart';
 import '../app/theme.dart';
 import '../app/widgets/widgets.dart';
 import '../art/marmot_sprite.dart';
+import '../services/daily_progress.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
 import 'burrow_screen.dart';
@@ -28,6 +31,10 @@ class LobbyScreen extends StatefulWidget {
 
 class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   int _tab = 0;
+
+  /// 마지막으로 그린 날. 켜 둔 채 자정을 넘겼는지 1분마다 본다.
+  String _day = DailyProgress.keyOf(SaveService.now());
+  Timer? _dayCheck;
   final _starKey = GlobalKey();
 
   static const _titles = [
@@ -41,10 +48,20 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => SaveService.instance.refreshMissions());
+    // 다른 화면이 위에 떠 있는 동안에도 돌아서, 로비로 돌아오면 이미 오늘 것이다.
+    _dayCheck = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (DailyProgress.keyOf(SaveService.now()) != _day) _refreshDay();
+    });
+  }
+
+  void _refreshDay() {
+    setState(() => _day = DailyProgress.keyOf(SaveService.now()));
+    SaveService.instance.refreshMissions();
   }
 
   @override
   void dispose() {
+    _dayCheck?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -52,9 +69,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   /// 앱을 켜 둔 채 날이 바뀌었을 수 있어, 돌아오면 오늘의 마멋을 새로 그린다.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted) return;
-    setState(() {});
-    SaveService.instance.refreshMissions();
+    if (state == AppLifecycleState.resumed && mounted) _refreshDay();
   }
 
   Future<void> _editName() async {
@@ -276,7 +291,7 @@ class _TopBar extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset(Wood.starFull, width: 26, height: 26),
+              Image.asset(Wood.starFull, width: 26, height: 26, semanticLabel: '굴에서 쓸 수 있는 별'),
               const SizedBox(width: 4),
               // 굴에서 쓸 수 있는 별. 받으면 차르륵 올라간다.
               TweenAnimationBuilder<double>(

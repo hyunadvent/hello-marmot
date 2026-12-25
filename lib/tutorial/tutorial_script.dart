@@ -75,94 +75,94 @@ List<TutorialLine> tutorialScript(int step) {
     case 1:
       final corner = at(0, 0), far = at(4, 4), one = at(1, 1);
       return [
-        const TutorialLine('안녕! 나는 마멋 길잡이야.\n잔디 아래에 마멋 친구들이 숨어서 자고 있어.'),
+        const TutorialLine('안녕하세요! 저는 마멋 길잡이예요.\n잔디 아래에서 친구들이 자고 있어요.'),
         TutorialLine(
-          '반짝이는 칸을 눌러 열어 봐.\n시작 칸 둘레에는 마멋이 없어서 안전해!',
+          '반짝이는 시작 칸을 눌러 열어요.\n그 둘레에는 마멋이 없어 안전해요!',
           pose: MarmotPose.idle,
           target: _cell(start),
           allow: _openOnly(start),
           done: _started,
         ),
-        TutorialLine('열린 칸의 숫자는 킁킁 숫자야.\n둘레 8칸에 숨은 마멋 무게를 더한 값이지.', pose: MarmotPose.idle, target: _cell(one)),
-        const TutorialLine('숫자가 0인 칸은 둘레를 저절로 열어 줘.\n그래서 한 번에 넓게 열렸어!', pose: MarmotPose.victory),
-        TutorialLine('이 1을 봐. 닫힌 이웃은 왼쪽 위 한 칸뿐이야.\n거기에 작은 마멋(무게 1)이 있다는 뜻!', target: _cell(one)),
+        TutorialLine('열린 칸의 숫자는 킁킁 숫자예요.\n둘레 8칸의 마멋 무게를 더했어요.', pose: MarmotPose.idle, target: _cell(one)),
+        const TutorialLine('0인 칸은 둘레를 저절로 열어요.\n그래서 한 번에 넓게 열렸어요!', pose: MarmotPose.victory),
+        TutorialLine('이 1 둘레에 닫힌 칸은 하나예요.\n거기에 작은 마멋(무게 1)이 있어요!', target: _cell(one)),
         TutorialLine(
-          '왼쪽 위 칸을 꾹 길게 눌러 봐.\n쌀과자 메뉴가 뜨면 1개를 골라 줘!',
+          '왼쪽 위 칸을 꾹 길게 눌러요.\n메뉴가 뜨면 쌀과자 1개를 골라요!',
           pose: MarmotPose.idle,
           target: _cell(corner),
           allow: _cookiesOn({corner}),
           done: (c) => c.cookiesAt(corner) == 1,
         ),
-        TutorialLine('냠냠! 마멋 무게에 맞게 주면\n바로 나와서 쌀과자를 먹어.', pose: MarmotPose.eating, target: _cell(corner)),
+        TutorialLine('냠냠! 마멋 무게에 맞게 주면\n바로 나와서 쌀과자를 먹어요.', pose: MarmotPose.eating, target: _cell(corner)),
         TutorialLine(
-          '오른쪽 아래 구석에도 작은 마멋이 있어.\n그 칸도 길게 눌러 쌀과자 1개를 놓아 줘!',
+          '오른쪽 아래에도 작은 마멋이 있어요.\n길게 눌러 쌀과자 1개를 놓아요!',
           pose: MarmotPose.idle,
           target: _cell(far),
           allow: _cookiesOn({far}),
           done: (c) => c.cookiesAt(far) == 1,
         ),
-        const TutorialLine('쌀과자는 한 번 놓으면 되돌릴 수 없어.\n모두 먹였으니 1단계 끝!', pose: MarmotPose.victory, finish: true),
+        const TutorialLine('쌀과자는 놓으면 되돌릴 수 없어요.\n모두 먹였으니 1단계 끝!', pose: MarmotPose.victory, finish: true),
       ];
     case 2:
       final a = at(0, 4), b = at(0, 5), mid = at(4, 4), one = at(0, 3), two = at(1, 4), two2 = at(3, 3);
       return [
-        const TutorialLine('이번엔 마멋이 여러 마리야.\n숫자 여러 개를 이어 보면 자리를 찾을 수 있어.'),
+        const TutorialLine('이번엔 마멋이 여러 마리예요.\n숫자를 이어 보면 찾을 수 있어요.'),
         TutorialLine(
-          '먼저 반짝이는 시작 칸을 열어 줘.',
+          '먼저 반짝이는 시작 칸을 열어요.',
           pose: MarmotPose.idle,
           target: _cell(start),
           allow: _openOnly(start),
           done: _started,
         ),
-        TutorialLine('위의 쌀과자 주머니는 숨은 마멋에게\n아직 줄 쌀과자 수야. 지금은 3개!', target: _hud(HudSpot.pouch)),
-        TutorialLine('이 2를 봐. 닫힌 이웃이 두 칸이야.\n둘 다 마멋일까, 한 칸만 마멋일까?', pose: MarmotPose.idle, target: _cell(two)),
+        TutorialLine('위의 주머니는 숨은 마멋에게\n아직 줄 쌀과자 수예요. 지금은 3개!', target: _hud(HudSpot.pouch)),
+        TutorialLine('이 2 둘레에 닫힌 칸은 둘이에요.\n둘 다 마멋일까요, 하나일까요?', pose: MarmotPose.idle, target: _cell(two)),
         TutorialLine(
-          '그럼 위의 1을 보자. 닫힌 이웃은 바로 아래 한 칸뿐.\n그 칸에 1, 그럼 2를 채우려면 남은 칸도 1이야!',
+          '위의 1은 닫힌 칸이 아래 하나예요.\n그 칸이 1이니까, 2를 채우려면\n남은 칸도 1이에요!',
           pose: MarmotPose.idle,
           target: _cell(one),
         ),
         TutorialLine(
-          '두 칸 모두 작은 마멋이야.\n쌀과자를 1개씩 놓아 봐!',
+          '두 칸 모두 작은 마멋이에요.\n쌀과자를 1개씩 놓아요!',
           pose: MarmotPose.idle,
           target: (c) => TutorialTarget.cell(c.cookiesAt(a) == 1 ? b : a),
           allow: _cookiesOn({a, b}),
           done: (c) => c.cookiesAt(a) == 1 && c.cookiesAt(b) == 1,
         ),
-        TutorialLine('이번엔 오른쪽. 이 1의 닫힌 이웃은 한 칸뿐이야.\n그 칸에 작은 마멋이 있어!', target: _cell(two2)),
+        TutorialLine('오른쪽 1도 닫힌 칸이 하나예요.\n그 칸에 작은 마멋이 있어요!', target: _cell(two2)),
         TutorialLine(
-          '그 칸에도 쌀과자 1개를 놓아 줘.',
+          '그 칸에도 쌀과자 1개를 놓아요.',
           pose: MarmotPose.idle,
           target: _cell(mid),
           allow: _cookiesOn({mid}),
           done: (c) => c.cookiesAt(mid) == 1,
         ),
         const TutorialLine(
-          '마지막 마멋까지 찾았더니 남은 칸이 촤르르!\n마멋을 모두 찾으면 빈 칸은 저절로 열리고 판을 깨.',
+          '마멋을 모두 찾으면\n남은 빈 칸은 저절로 열리고\n판을 깨요!',
           pose: MarmotPose.victory,
         ),
-        const TutorialLine('잘했어! 숫자를 이어 보고 주머니까지 보면\n마멋 자리를 다 찾을 수 있어. 2단계 끝!', pose: MarmotPose.victory, finish: true),
+        const TutorialLine('잘했어요! 숫자와 주머니를 보면\n마멋을 다 찾을 수 있어요. 2단계 끝!', pose: MarmotPose.victory, finish: true),
       ];
     case 3:
       final wake = def.wakeCell!;
       return [
-        const TutorialLine('마지막은 조심할 점이야!\n마멋이 자는 칸을 열면 깜짝 놀라 도망가.', pose: MarmotPose.alarmed),
+        const TutorialLine('마지막은 조심할 점이에요!\n마멋이 자는 칸을 열면 도망가요.', pose: MarmotPose.alarmed),
         TutorialLine(
-          '먼저 반짝이는 시작 칸을 열어 줘.',
+          '먼저 반짝이는 시작 칸을 열어요.',
           pose: MarmotPose.idle,
           target: _cell(start),
           allow: _openOnly(start),
           done: _started,
         ),
         TutorialLine(
-          '오늘은 연습이니까 일부러 열어 보자.\n이 칸에 마멋이 자고 있어. 눌러 봐!',
+          '연습이니까 일부러 열어 볼까요?\n마멋이 자는 이 칸을 눌러요!',
           target: _cell(wake),
           allow: _openOnly(wake),
           done: (c) => c.stateAt(wake) != CellState.closed,
         ),
-        TutorialLine('앗, 도망갔어! 하트가 하나 줄었지?\n하트를 모두 잃으면 판을 다시 해야 해.', pose: MarmotPose.fleeing, target: _hud(HudSpot.hearts)),
-        const TutorialLine('쌀과자 수가 틀려도 마멋은 바로 도망가.\n마멋이 없는 칸에 놓아도 하트를 잃어!', pose: MarmotPose.idle),
-        const TutorialLine('숫자를 잘 보고 확실할 때만 놓자!', pose: MarmotPose.idle),
-        const TutorialLine('이제 진짜 모험을 떠나자!\n징검다리 1번 돌부터 출발이야.', pose: MarmotPose.victory, finish: true),
+        TutorialLine('앗, 도망가고 하트가 하나 줄었어요.\n모두 잃으면 판을 다시 해야 해요.', pose: MarmotPose.fleeing, target: _hud(HudSpot.hearts)),
+        const TutorialLine('쌀과자 수가 틀려도 도망가요.\n빈 칸에 놓아도 하트를 잃어요!', pose: MarmotPose.idle),
+        const TutorialLine('숫자를 잘 보고 확실할 때만 놓아요!', pose: MarmotPose.idle),
+        const TutorialLine('이제 진짜 모험을 떠나요!\n징검다리 1번 돌부터 출발해요.', pose: MarmotPose.victory, finish: true),
       ];
   }
   throw RangeError.range(step, 1, 3, 'step');

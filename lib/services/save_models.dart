@@ -120,6 +120,44 @@ class BonusStars {
   );
 }
 
+/// 한 판을 잘 깨서 받는 추가 별: 힌트 없이 깸 1개, 한 번에 깸 1개.
+class SkillStars {
+  const SkillStars({this.noHint = false, this.firstTry = false});
+  final bool noHint;
+  final bool firstTry;
+
+  /// 한 판에서 받을 수 있는 가장 많은 추가 별.
+  static const most = 2;
+
+  int get count => (noHint ? 1 : 0) + (firstTry ? 1 : 0);
+
+  /// 결과 창에 보일 말. 받은 것이 없으면 null.
+  String? get note => switch ((noHint, firstTry)) {
+    (true, true) => '힌트 없이 한 번에 깼어요! 추가 별 2개',
+    (true, false) => '힌트 없이 깼어요! 추가 별 1개',
+    (false, true) => '한 번에 깼어요! 추가 별 1개',
+    _ => null,
+  };
+}
+
+/// 추가 별을 줄지 정하려고 적어 두는 것.
+class SkillBook {
+  SkillBook({Set<int>? noHint, Map<String, int>? starts}) : noHint = noHint ?? {}, starts = starts ?? {};
+
+  /// 힌트 없이 깨서 별을 받은 스테이지.
+  final Set<int> noHint;
+
+  /// 아직 못 깬 판을 처음부터 시작한 횟수(스테이지 번호 또는 오늘의 마멋 날짜). 깨면 지운다.
+  final Map<String, int> starts;
+
+  Map<String, dynamic> toJson() => {'noHint': noHint.toList(), 'starts': starts};
+
+  factory SkillBook.fromJson(Map<String, dynamic> j) => SkillBook(
+    noHint: {for (final n in j['noHint'] as List? ?? const []) (n as num).toInt()},
+    starts: {for (final e in (j['starts'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
+  );
+}
+
 Map<int, int> _intMap(Object? raw) {
   if (raw is! Map) return {};
   return {for (final e in raw.entries) int.parse('${e.key}'): (e.value as num).toInt()};
@@ -143,6 +181,7 @@ class SaveData {
     BonusStars? bonus,
     FriendBook? friends,
     MissionBoard? missions,
+    SkillBook? skill,
   })  : stageStars = stageStars ?? {},
         stageBest = stageBest ?? {},
         endlessBest = endlessBest ?? {},
@@ -152,7 +191,8 @@ class SaveData {
         burrow = burrow ?? BurrowData(),
         bonus = bonus ?? BonusStars(),
         friends = friends ?? FriendBook(),
-        missions = missions ?? MissionBoard();
+        missions = missions ?? MissionBoard(),
+        skill = skill ?? SkillBook();
 
   String playerName;
   int exp;
@@ -191,6 +231,9 @@ class SaveData {
 
   /// 오늘 할 일.
   final MissionBoard missions;
+
+  /// 힌트 없이·한 번에 깬 기록.
+  final SkillBook skill;
 
   /// 한 판으로 얻는 경험치.
   static int expFor({required bool cleared, required int stars}) => cleared ? 30 + stars * 10 : 5;
@@ -253,6 +296,7 @@ class SaveData {
         'bonus': bonus.toJson(),
         'friends': friends.toJson(),
         'missions': missions.toJson(),
+        'skill': skill.toJson(),
       };
 
   factory SaveData.fromJson(Map<String, dynamic> j) => SaveData(
@@ -278,5 +322,6 @@ class SaveData {
         bonus: BonusStars.fromJson((j['bonus'] as Map?)?.cast<String, dynamic>() ?? {}),
         friends: FriendBook.fromJson((j['friends'] as Map?)?.cast<String, dynamic>() ?? {}),
         missions: MissionBoard.fromJson((j['missions'] as Map?)?.cast<String, dynamic>() ?? {}),
+        skill: SkillBook.fromJson((j['skill'] as Map?)?.cast<String, dynamic>() ?? {}),
       );
 }

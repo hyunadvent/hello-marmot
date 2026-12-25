@@ -17,7 +17,6 @@ class HudKeys {
   final pouch = GlobalKey();
   final hearts = GlobalKey();
   final hint = GlobalKey();
-  final undo = GlobalKey();
 }
 
 String formatTime(int s) => '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
@@ -229,9 +228,12 @@ class _BumpState extends State<_Bump> with SingleTickerProviderStateMixin {
   );
 }
 
-/// 하단: 실행 취소 · 힌트.
+/// 하단: 힌트.
 class BottomHud extends StatelessWidget {
-  const BottomHud({super.key, required this.controller, required this.keys});
+  const BottomHud({super.key, required this.controller, required this.keys, this.hintStar = false});
+
+  /// 힌트 없이 깨면 추가 별을 받는 판인지. 힌트를 보기 전까지 단추에 별을 달아 둔다.
+  final bool hintStar;
 
   final GameController controller;
   final HudKeys keys;
@@ -246,17 +248,10 @@ class BottomHud extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           _HudButton(
-            key: keys.undo,
-            asset: GameArt.iconUndo,
-            label: '되돌리기',
-            badge: c.undoUsed ? 0 : 1,
-            enabled: c.canUndo,
-            onTap: c.undo,
-          ),
-          _HudButton(
             key: keys.hint,
             asset: GameArt.iconBulb,
             label: '힌트',
+            starred: hintStar && !c.hintUsed,
             enabled: !c.busy && !c.cheering && (c.game?.isPlaying ?? true),
             onTap: c.requestHint,
           ),
@@ -273,11 +268,11 @@ class _HudButton extends StatelessWidget {
     required this.label,
     required this.enabled,
     required this.onTap,
-    this.badge,
+    this.starred = false,
   });
 
-  /// 남은 횟수 딱지(없으면 안 보인다).
-  final int? badge;
+  /// 누르지 않고 깨면 별을 받는다는 표시.
+  final bool starred;
   final String asset;
   final String label;
   final bool enabled;
@@ -295,27 +290,12 @@ class _HudButton extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                _RoundButton(icon: asset, size: 62, onTap: enabled ? onTap : null, semantic: label),
-                if (badge != null)
+                _RoundButton(icon: asset, size: 62, onTap: enabled ? onTap : null, semantic: starred ? '$label, 안 보고 깨면 추가 별' : label),
+                if (starred)
                   Positioned(
-                    right: -5,
-                    top: -3,
-                    child: IgnorePointer(
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: badge! > 0 ? const Color(0xFFE0705C) : const Color(0xFFB79B7E),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFFFF8EA), width: 2),
-                        ),
-                        child: Text(
-                          '$badge',
-                          style: const TextStyle(fontFamily: _jua, fontSize: 14, height: 1.1, color: Color(0xFFFFF8EA)),
-                        ),
-                      ),
-                    ),
+                    right: -7,
+                    top: -6,
+                    child: IgnorePointer(child: Image.asset(ArtAssets.starFull, width: 27, excludeFromSemantics: true)),
                   ),
               ],
             ),

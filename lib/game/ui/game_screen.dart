@@ -61,13 +61,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// 풀던 판을 되살렸는지.
   bool _resumed = false;
 
+  /// 이 판을 시작한 것으로 적었는지(한 번에 깼는지 보려고).
+  bool _startMarked = false;
+
+  /// 힌트 없이 깨면 추가 별을 받는 판인지.
+  late final bool _hintStar = SaveService.instance.skillFor(launch).noHint;
+
   GameController _makeController() {
     final saved = BoardSave.instance.find(launch);
     if (saved != null) {
       final g = MarmotGame.fromSave(saved.game, expected: boardSpecFor(launch).puzzle);
       if (g != null) {
         _resumed = true;
-        return GameController(launch: launch, timing: widget.timing, resume: g, resumeSeconds: saved.seconds);
+        return GameController(launch: launch, timing: widget.timing, resume: g, resumeSeconds: saved.seconds, hintUsed: saved.hinted);
       }
     }
     final l = launch;
@@ -86,7 +92,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _saveBoard() {
     final g = _c.game;
     if (_tutorial != null || g == null || !g.started) return;
-    BoardSave.instance.put(launch, g.toSave(), _c.elapsedSeconds);
+    if (!_startMarked) {
+      _startMarked = true;
+      if (!_resumed) SaveService.instance.markStart(launch);
+    }
+    BoardSave.instance.put(launch, g.toSave(), _c.elapsedSeconds, hinted: _c.hintUsed);
   }
 
   /// 이 판에 걸린 연속 성공(이미 깬 스테이지나 다른 모드는 세지 않아 null).
@@ -108,6 +118,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       _tutorial = TutorialDirector(step: l.step, controller: _c, onFinish: _finishTutorial);
     } else {
       _c.onSettled = _saveBoard;
+      _c.onHintUsed = _saveBoard;
     }
     AudioService.instance.playBgm();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -132,7 +143,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     final l = launch;
-    if (l is DailyLaunch) return _introduceDaily();
+    if (l is DailyLaunch || l is EndlessLaunch) return _introduceUnseen();
     if (l is! StageLaunch || !mounted) return;
     final w = newWeightAt(l.stage);
     final seen = SaveService.instance.data.daily.seen;
@@ -159,8 +170,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (mounted) _c.resumeClock();
   }
 
-  /// 오늘의 마멋에서 스테이지보다 먼저 만난 덩치·판 모양을 한 번만 소개한다.
-  Future<void> _introduceDaily() async {
+  /// 오늘의 마멋이나 무한 모드에서 스테이지보다 먼저 만난 덩치·판 모양을 한 번만 소개한다.
+  Future<void> _introduceUnseen() async {
     final d = SaveService.instance.data;
     final comp = _c.spec.composition;
     final hexStage = stageSpecs.indexWhere((s) => s.isHex) + 1;
@@ -289,9 +300,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       final outcome = _c.outcome(NextAction.next);
       final badge = _badgeFor(score.total);
       final bonus = SaveService.instance.bonusFor(l);
-      final goal = nextGoalAfter(SaveService.instance.data, l, stars: g.stars, fed: outcome.fedMarmots, bonus: bonus);
+      final skill = SaveService.instance.skillFor(l, hinted: _c.hintUsed, revived: g.revivesUsed > 0);
+      final goal = nextGoalAfter(SaveService.instance.data, l, stars: g.stars, fed: outcome.fedMarmots, bonus: bonus + skill.count);
       final streak = _streak == null || (l is StageLaunch && l.stage >= stageCount) ? null : _streak! + 1;
-      await SaveService.instance.applyClearedEarly(outcome);
+      await SaveService.instance.applyClearedEarly(outcome, skill: skill);
       if (!mounted) return;
       // 결과 창이 자리를 잡은 뒤 큰 글자의 그늘을 걷어, 그 사이 화면이 번쩍이지 않게 한다.
       Future<void>.delayed(widget.timing.ms(260), () {
@@ -317,6 +329,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         streak: streak,
         nextStage: l is StageLaunch ? l.stage + 1 : 1,
         starNote: _starNote(bonus),
+        skillNote: skill.note,
         friendStep: step,
         buddy: step?.found == buddy ? null : buddy, // 방금 온 친구는 아직 비밀
         missionsDone: [for (final m in SaveService.instance.lastMissions) m.text],
@@ -371,7 +384,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       switch (choice) {
         case PauseChoice.resume:
           _c.resumeClock();
-          setState(() {}); // 설정(남은 무게 옅게 보기)이 바뀌었을 수 있다.
+          setState(() {}); // 설정(다 채운 숫자 흐리게)이 바뀌었을 수 있다.
           return;
         case PauseChoice.retry:
           await BoardSave.instance.remove(launch);
@@ -520,7 +533,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                                     ),
                               ),
                             ),
-                          BottomHud(controller: _c, keys: _hud),
+                          BottomHud(controller: _c, keys: _hud, hintStar: _hintStar),
                         ],
                       ),
                 ),

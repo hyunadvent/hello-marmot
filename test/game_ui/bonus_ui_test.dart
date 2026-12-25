@@ -74,9 +74,9 @@ void main() {
       g.open(g.startCell);
       final o = await win(t, launch, g);
       expect(find.text(text), findsOneWidget);
-      expect(save.data.bonus.total, n);
+      expect(save.data.bonus.total, n * 3, reason: '굴 별 1개와 힌트 없이·한 번에 2개');
       await save.applyOutcome(o); // 화면이 닫히며 같은 결과가 한 번 더 온다
-      expect(save.data.bonus.total, n, reason: '두 번 주지 않는다');
+      expect(save.data.bonus.total, n * 3, reason: '두 번 주지 않는다');
       await close(t);
     }
     expect(save.data.totalStars, 0);
@@ -91,7 +91,7 @@ void main() {
     final g = MarmotGame(dailyPuzzle(day))..open(dailyPuzzle(day).start);
     await win(t, launch, g);
     expect(find.text('오늘 도장 선물! 굴 꾸미기 별 7개'), findsOneWidget);
-    expect(save.data.bonus.total, 7);
+    expect(save.data.bonus.total, 9);
     await close(t);
   });
 

@@ -69,7 +69,7 @@ void main() {
         ..clear(DateTime(2026, 12, 20), 1);
       await tester.pumpWidget(const MaterialApp(home: LobbyScreen()));
       await tester.pump();
-      expect(find.text(s.height < 700 ? '별 최대 5개!' : '오늘도 하면 3일째, 별 최대 5개!'), findsOneWidget);
+      expect(find.text(s.height < 700 ? '별 최대 7개!' : '오늘도 하면 3일째, 별 최대 7개!'), findsOneWidget);
       await tester.tap(find.text('오늘의 마멋'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
@@ -131,7 +131,7 @@ void main() {
       expect((gift.stamp, gift.month), (2, 20));
       await tester.pumpWidget(const MaterialApp(home: DailyScreen()));
       await tester.pump();
-      expect(find.text('오늘 한 판이면 별 최대 ${3 + gift.total}개'), findsOneWidget);
+      expect(find.text('오늘 한 판이면 별 최대 ${5 + gift.total}개'), findsOneWidget);
       expect(find.text('다음 도장을 찍으면 별 20개를 더 받아요'), findsOneWidget);
       await tester.tap(find.text('시작!'));
       await tester.pump();
@@ -142,12 +142,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 800));
       expect(find.text('굴 꾸미기 별 ${gift.total}개'), findsOneWidget);
-      expect(find.text('오늘 도장 +2'), findsOneWidget);
-      expect(find.text('이번 달 도장 10개 +20'), findsOneWidget);
+      expect(find.text('오늘 도장 선물: 별 2개'), findsOneWidget);
+      expect(find.text('이번 달 도장 10개 선물: 별 20개'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('좋아요'));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.text('내일도 한 판이면 별 최대 5개'), findsOneWidget);
+      expect(find.text('내일도 한 판이면 별 최대 7개'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
     });

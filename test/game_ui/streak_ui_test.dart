@@ -52,6 +52,7 @@ void main() {
         streak: 4,
         nextStage: 13,
         starNote: '굴 꾸미기 별 1개! (오늘 1/3)',
+        skillNote: '힌트 없이 한 번에 깼어요! 추가 별 2개',
       );
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 200));

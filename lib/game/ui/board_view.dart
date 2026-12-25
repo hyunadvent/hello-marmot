@@ -320,6 +320,7 @@ class _Board extends StatelessWidget {
                   Positioned.fromRect(
                     rect: rectOf(i),
                     child: _CellPress(
+                      label: cellLabel(c, i),
                       hex: l.isHex,
                       pressable: c.stateAt(i) == CellState.closed && !c.isFedAt(i),
                       onTap: () => onTap(i),
@@ -374,6 +375,15 @@ class _Board extends StatelessWidget {
                     height: cs * 0.7,
                     child: IgnorePointer(child: _TimerNumber(value: e.value, size: cs)),
                   ),
+                // 힌트가 까닭으로 드는 숫자들. 어느 숫자를 보라는 것인지 함께 반짝인다.
+                if (hint != null)
+                  for (final i in hint.sources)
+                    if (c.stateAt(i) == CellState.opened)
+                      Positioned.fromRect(
+                        key: ValueKey('source$i'),
+                        rect: rectOf(i),
+                        child: IgnorePointer(child: PulseRing(image: l.isHex ? GameArt.hexGlow : GameArt.glowRing)),
+                      ),
                 if (hint != null)
                   Positioned.fromRect(
                     rect: Rect.fromCenter(
@@ -408,6 +418,35 @@ class _Board extends StatelessWidget {
 }
 
 int _middleOf(BoardLayout l) => l.isHex ? l.length ~/ 2 : (l.rows ~/ 2) * l.cols + l.cols ~/ 2;
+
+/// 화면 읽기가 읽어 주는 칸 이름. 눈에 보이는 것만 말한다(닫힌 칸의 마멋은 알려 주지 않는다).
+String cellLabel(GameController c, int cell) {
+  final l = c.layout;
+  String place(int i) => '${l.rowOf(i) + 1}행 ${l.colOf(i) + 1}열';
+  String marmot() => switch (c.weightAt(cell)) { 1 => '작은 마멋', 2 => '중간 마멋', _ => '큰 마멋' };
+  final fog = c.fogAt(cell), number = c.numberAt(cell) ?? 0, cookies = c.cookiesAt(cell);
+  final done = SaveService.instance.settings.dimRemaining && c.remainingAt(cell) == 0;
+  final across = [
+    for (final (a, b) in l.stream)
+      if (a == cell) place(b) else if (b == cell) place(a),
+  ];
+  return [
+    place(cell),
+    ...switch (c.stateAt(cell)) {
+      CellState.closed when c.isFedAt(cell) => ['${marmot()} 찾음'],
+      CellState.closed => ['닫힘', if (cookies > 0) '쌀과자 $cookies개', if (c.startCell == cell) '시작 칸'],
+      CellState.opened when fog != null => ['안개 숫자 $fog 또는 ${fog + 1}', if (done) '둘레 다 찾음'],
+      CellState.opened when number > 0 => ['숫자 $number', if (done) '둘레 다 찾음'],
+      CellState.opened => ['빈 칸'],
+      CellState.awake => ['깨어난 ${marmot()}'],
+      CellState.calmed => ['잠든 ${marmot()}'],
+      CellState.fled => ['마멋이 도망간 구멍'],
+    },
+    if (across.isNotEmpty) '냇물 건너 ${across.join(', ')}',
+    if (c.hint?.cell == cell) '힌트가 가리키는 칸',
+    if (c.hint?.sources.contains(cell) ?? false) '힌트의 근거 숫자',
+  ].join(', ');
+}
 
 /// 이어 맞힌 수에 따른 칭찬.
 String praiseFor(int combo) => switch (combo) {
@@ -1210,12 +1249,16 @@ class _FleeRunnerState extends State<_FleeRunner> with SingleTickerProviderState
 /// 그 사이(길게 누르려다 일찍 뗀 경우)는 아무것도 하지 않는다.
 class _CellPress extends StatefulWidget {
   const _CellPress({
+    required this.label,
     required this.onTap,
     required this.onLongPress,
     required this.child,
     this.pressable = true,
     this.hex = false,
   });
+
+  /// 화면 읽기용 이름([cellLabel]).
+  final String label;
 
   /// 육각형 칸이면 육각형 안쪽만 누를 수 있다(감싼 사각형의 귀퉁이는 이웃 칸 자리와 겹친다).
   final bool hex;
@@ -1281,7 +1324,16 @@ class _CellPressState extends State<_CellPress> {
         ),
       ),
     );
-    return widget.hex ? _HexHitArea(child: press) : press;
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      button: widget.pressable,
+      label: widget.label,
+      onTap: widget.onTap,
+      onLongPress: widget.pressable ? widget.onLongPress : null,
+      onLongPressHint: widget.pressable ? '쌀과자 놓기' : null,
+      child: widget.hex ? _HexHitArea(child: press) : press,
+    );
   }
 }
 

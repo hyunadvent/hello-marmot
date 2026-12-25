@@ -365,6 +365,26 @@ class _LockedBody extends StatelessWidget {
   }
 }
 
+/// 판에서 딴 별(별 셋). 굴에서 쓰는 별(별 하나)과 헷갈리지 않게 그림을 달리한다.
+class _StarTrio extends StatelessWidget {
+  const _StarTrio();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '판에서 모은 별',
+    child: SizedBox(
+      width: 36,
+      height: 24,
+      child: Stack(
+        children: [
+          for (final (x, y, w) in const [(0.0, 7.0, 16.0), (20.0, 7.0, 16.0), (8.0, 0.0, 20.0)])
+            Positioned(left: x, top: y, child: Image.asset(Wood.starFull, width: w, height: w)),
+        ],
+      ),
+    ),
+  );
+}
+
 /// 지도 오른쪽 위: 모은 별.
 class _StarCount extends StatelessWidget {
   const _StarCount(this.stars);
@@ -377,7 +397,7 @@ class _StarCount extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(Wood.starFull, width: 24, height: 24),
+          const _StarTrio(),
           const SizedBox(width: 4),
           PillText(
             Text.rich(

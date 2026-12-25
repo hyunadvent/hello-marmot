@@ -168,6 +168,43 @@ class SaveService extends ChangeNotifier {
     _ => 0,
   };
 
+  static String? _startKey(GameLaunch l) => switch (l) {
+    StageLaunch(:final stage) => '$stage',
+    DailyLaunch(:final date) => DailyProgress.keyOf(date),
+    _ => null,
+  };
+
+  /// 아직 못 깬 판을 처음부터 시작했다. 두 번째부터는 "한 번에 깸"이 아니다.
+  Future<void> markStart(GameLaunch l) async {
+    final key = _startKey(l);
+    final done = switch (l) {
+      StageLaunch(:final stage) => data.stageStars.containsKey(stage),
+      DailyLaunch(:final date) => data.daily.isDone(date),
+      _ => true,
+    };
+    if (key == null || done) return;
+    // 지난 날의 오늘의 마멋은 지운다.
+    if (l is DailyLaunch) data.skill.starts.removeWhere((k, _) => k.contains('-') && k != key);
+    data.skill.starts[key] = (data.skill.starts[key] ?? 0) + 1;
+    await _commit();
+  }
+
+  /// 이 판을 깨면 받을 추가 별. 결과를 저장하기 전에 부른다.
+  /// 스테이지는 힌트 없이 별이 판마다 한 번(이미 깬 판도 다시 해서 받을 수 있다), 한 번에 별은 처음 깰 때만.
+  /// 오늘의 마멋은 그날 처음 깰 때, 무한 모드는 굴 별을 받는 하루 세 판까지.
+  SkillStars skillFor(GameLaunch l, {bool hinted = false, bool revived = false}) {
+    final once = !revived && (data.skill.starts[_startKey(l)] ?? 1) <= 1;
+    return switch (l) {
+      StageLaunch(:final stage) => SkillStars(
+        noHint: !hinted && !data.skill.noHint.contains(stage),
+        firstTry: once && !data.stageStars.containsKey(stage),
+      ),
+      DailyLaunch(:final date) when !data.daily.isDone(date) => SkillStars(noHint: !hinted, firstTry: once),
+      EndlessLaunch() when data.bonus.endlessLeft(now()) > 0 => SkillStars(noHint: !hinted, firstTry: once),
+      _ => const SkillStars(),
+    };
+  }
+
   /// 가진 가구로 바꿔 놓는다.
   Future<void> placeBurrowItem(BurrowItem i) async {
     if (!data.burrow.has(i) || data.burrow.at(i.slot) == i) return;
@@ -179,14 +216,14 @@ class SaveService extends ChangeNotifier {
   GameLaunch? _appliedEarly;
 
   /// 판을 깬 순간 바로 저장한다(결과 창에서 앱을 꺼도 기록이 남게).
-  Future<void> applyClearedEarly(GameOutcome o) async {
+  Future<void> applyClearedEarly(GameOutcome o, {SkillStars skill = const SkillStars()}) async {
     if (!o.cleared || o.launch is TutorialLaunch) return;
-    await applyOutcome(o);
+    await applyOutcome(o, skill: skill);
     _appliedEarly = o.launch;
   }
 
   /// 게임 화면이 돌려준 결과를 진행·별·점수·기록·도감·경험치에 반영한다.
-  Future<void> applyOutcome(GameOutcome o) {
+  Future<void> applyOutcome(GameOutcome o, {SkillStars skill = const SkillStars()}) {
     final launch = o.launch;
     final early = _appliedEarly;
     _appliedEarly = null;
@@ -207,6 +244,12 @@ class SaveService extends ChangeNotifier {
     _rollMissions();
     lastFriendStep = data.friends.walk(_friendSteps(o));
     lastMissions = data.missions.apply(o);
+
+    if (o.cleared) {
+      data.bonus.total += skill.count;
+      if (launch is StageLaunch && skill.noHint) data.skill.noHint.add(launch.stage);
+      data.skill.starts.remove(_startKey(launch));
+    }
 
     String title;
     if (launch is StageLaunch) {
