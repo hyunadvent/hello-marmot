@@ -124,7 +124,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_c.started && !_c.paused && _c.status == GameStatus.playing) _pause();
   }
 
-  /// 새 덩치(스테이지 11 중간 마멋)나 새 판 모양(스테이지 21 육각형)이 처음 나오면 소개 팝업을 띄운다.
+  /// 새 덩치(31판 중간 마멋, 91판 큰 마멋)·새 판 모양(4판 육각형)·새 규칙(7판 냇물 등)이 처음 나오면 소개 팝업을 띄운다.
   Future<void> _introduce() async {
     if (_resumed) {
       _c.resumeClock();
@@ -135,8 +135,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (l is DailyLaunch) return _introduceDaily();
     if (l is! StageLaunch || !mounted) return;
     final w = newWeightAt(l.stage);
-    final hex = isFirstHexStage(l.stage);
     final seen = SaveService.instance.data.daily.seen;
+    // 육각형이 뒤 판에서 나오던 때 이미 여기를 지나온 사람도 처음 만난 판에서 한 번 소개한다.
+    final hex = isFirstHexStage(l.stage) || (_c.layout.isHex && !seen.contains('hex'));
     // 그 규칙을 배우는 판이거나, 규칙이 생기기 전에 이미 뒤 판까지 온 사람이 처음 만났을 때.
     final rules = [
       for (final k in ruleKindsOf(l.stage))
@@ -150,7 +151,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       await SaveService.instance.markDailySeen(k.name);
     }
     if (!mounted) return;
-    if (hex) await showHexIntroPopup(context);
+    if (hex) {
+      await showHexIntroPopup(context);
+      await SaveService.instance.markDailySeen('hex');
+    }
     if (w != null && mounted) await showNewMarmotPopup(context, MarmotSize.fromWeight(w));
     if (mounted) _c.resumeClock();
   }
@@ -202,7 +206,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    AudioService.instance.setBgmFast(false);
     _tutorial?.dispose();
     _c.dispose();
     super.dispose();

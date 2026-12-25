@@ -66,14 +66,12 @@ class SoundAssets {
 
   /// 배경음 보통(104 BPM), 18.46초 — 끝과 처음이 이어지게 만들어 ReleaseMode.loop 로 반복
   static const bgmNormal = 'audio/bgm_normal.wav';
-  /// 배경음 빠름(140 BPM, 깜짝 타이머 동안), 13.71초 — 끝과 처음이 이어지게 만들어 ReleaseMode.loop 로 반복
-  static const bgmFast = 'audio/bgm_fast.wav';
 
   /// 효과음 전부(미리 읽기용).
   static const effects = <String>[button, reveal, place, pickup, eat, alarm, calm, flee, heartLose, star, win, sweep, lose, combo1, combo2, combo3, combo4, combo5, combo6, combo7, combo8, revealMany, peek, star1, star2, star3, finale, friend, gift];
 
   /// 미리 읽을 소리 전부.
-  static const all = <String>[...effects, bgmNormal, bgmFast];
+  static const all = <String>[...effects, bgmNormal];
 
   /// `assets/` 를 붙인 전체 경로.
   static String full(String path) => 'assets/$path';

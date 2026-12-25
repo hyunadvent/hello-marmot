@@ -406,7 +406,6 @@ def main() -> None:
     write("sfx_star", sfx_star())
     write("sfx_heart_lose", sfx_heart())
     write("bgm_normal", bgm(104, False), peak=0.6, fade=0)
-    write("bgm_fast", bgm(140, True), peak=0.6, fade=0)
     write("sfx_sweep", sfx_sweep(), fade=0.05)
     juice()
 

@@ -7,7 +7,7 @@ import '../game/ui/game_controller.dart';
 import '../game/ui/game_input.dart';
 
 /// 손가락이 가리킬 HUD 자리.
-enum HudSpot { pouch, hearts, pass, hint }
+enum HudSpot { pouch, hearts, hint }
 
 /// 손가락이 가리킬 곳: 칸 하나 또는 HUD 자리.
 class TutorialTarget {

@@ -30,7 +30,6 @@ class AudioService {
 
   AudioPlayer? _bgm;
   bool _wantBgm = false;
-  bool _fast = false;
   String? _playing;
 
   /// 다른 앱으로 넘어가 있는 동안 true. 그동안은 아무 소리도 새로 내지 않는다.
@@ -40,7 +39,7 @@ class AudioService {
   /// 로딩 작업 3번: 소리 파일을 미리 읽는다.
   ///
   /// 웹에서는 파일마다 내려받기 한 번이라, 하나씩 기다리면 왕복 시간(약 0.2초)이 파일 수만큼 쌓인다.
-  /// 그래서 효과음(작은 파일들)은 한꺼번에 받고, 큰 배경음 두 개는 기다리지 않고 뒤에서 받는다
+  /// 그래서 효과음(작은 파일들)은 한꺼번에 받고, 큰 배경음은 기다리지 않고 뒤에서 받는다
   /// (배경음은 재생할 때 스트리밍되므로 미리 받기가 끝나지 않아도 된다).
   Future<void> preload() async {
     if (disabled) return;
@@ -50,25 +49,17 @@ class AudioService {
       } catch (_) {}
     }
 
-    unawaited(load(AppAssets.bgmNormal).then((_) => load(AppAssets.bgmFast)));
+    unawaited(load(AppAssets.bgmNormal));
     await Future.wait([for (final p in AppAssets.sfxPaths.values) load(p)]).timeout(
       const Duration(seconds: 3),
       onTimeout: () => const [],
     );
   }
 
-  /// 배경음 시작. [fast] true면 빠른 곡(깜짝 타이머 동안).
-  Future<void> playBgm({bool fast = false}) async {
+  /// 배경음 시작.
+  Future<void> playBgm() async {
     _wantBgm = true;
-    _fast = fast;
     await _syncBgm();
-  }
-
-  /// 배경음 속도 전환(보통 ↔ 빠름).
-  Future<void> setBgmFast(bool fast) async {
-    if (_fast == fast) return;
-    _fast = fast;
-    if (_wantBgm) await _syncBgm();
   }
 
   Future<void> stopBgm() async {
@@ -115,7 +106,7 @@ class AudioService {
         await _bgm?.pause();
         return;
       }
-      final path = _fast ? AppAssets.bgmFast : AppAssets.bgmNormal;
+      final path = AppAssets.bgmNormal;
       if (_playing == path) {
         await _bgm?.resume();
         return;

@@ -79,5 +79,4 @@ class AppAssets {
   };
 
   static const bgmNormal = SoundAssets.bgmNormal;
-  static const bgmFast = SoundAssets.bgmFast;
 }

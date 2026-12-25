@@ -50,6 +50,20 @@ void main() {
     await SaveService.instance.reset();
   });
 
+  testWidgets('틀려서 도망가는 동안 타이머 숫자가 뜨지 않는다', (t) async {
+    final (c, _) = await _started(t);
+    final m = _closed(c, (w) => w > 0);
+    c.tapCell(m);
+    for (var i = 0; i < 30; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      expect(c.timerAt(m), isNull, reason: '${i * 100}ms');
+      expect(c.timerRunning, isFalse);
+    }
+    expect(c.stateAt(m), CellState.fled);
+    expect(c.hearts, 2);
+    await _finish(t, c);
+  });
+
   testWidgets('마멋이 나와 먹는 동안에도 다른 칸을 눌러 열 수 있다', (t) async {
     final (c, handle) = await _started(t);
     final m = _closed(c, (w) => w > 0);

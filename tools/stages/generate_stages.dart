@@ -3,12 +3,8 @@
 // 실행: dart run tools/stages/generate_stages.dart [처음 끝]
 // 판마다 시드를 바꿔 후보 여러 개를 만들고(모두 풀이 검사기 통과), 그 판에 정한
 // 추리 수준(_tierRule)에 맞는 후보 중 추리 단계 수가 목표(_targetSteps)에 가장 가까운 판을 고른다.
-// - 숫자 이어 보기(chain)까지만: 1~8판, 그리고 중간 마멋이 처음 나오는 11~12판
-// - 가정 검사(contradiction)도 되는 판: 9·13·15판
-// - 가정 검사가 꼭 필요한 판: 10·14·16~20판
-// - 육각형 판(21~40)은 묶음(21·26·31·36부터 다섯 판씩)마다 앞의 두세 판은 숫자 이어 보기(chain)까지만,
-//   뒤 판은 가정 검사가 꼭 필요하다. 21판만 한가운데에서 시작한다.
-// - 41판부터(네모·육각형을 다섯 판쯤씩 번갈아)는 묶음의 앞 한두 판만 쉽게 두고 뒤는 가정 검사가 꼭 필요하다.
+// - 새 모양·규칙·덩치를 처음 만나는 판과 묶음(열 판)의 앞쪽은 숫자 이어 보기(chain)까지만,
+//   뒤쪽은 가정 검사(contradiction)가 꼭 필요하다.
 // - 소구역 전수 조사(exhaustive)가 필요한 판은 사람이 풀기 너무 어려워 쓰지 않는다.
 import 'dart:io';
 import 'dart:isolate';
@@ -19,54 +15,45 @@ import 'package:hello_marmot/game/engine/generator.dart';
 import 'package:hello_marmot/game/engine/solver.dart';
 import 'package:hello_marmot/game/engine/stages.dart';
 
-const candidatesPerStage = 60;
+/// 네모 판의 후보 수. 큰 판은 만드는 데 오래 걸린다. 목표에 꼭 맞는 판이 나오면 바로 멈춘다.
+const candidatesPerStage = 400;
 
 /// 육각형 판은 작아서 금방 만들어지니 후보를 넉넉히 본다.
 const candidatesPerHexStage = 1200;
 
-/// 41판부터의 네모 판은 커서 한 판 만드는 데 오래 걸린다. 목표에 꼭 맞는 판이 나오면 바로 멈춘다.
-const candidatesPerBigStage = 400;
-
-/// 41판부터 묶음의 첫 판.
-const _groups = [41, 46, 51, 56, 61, 66, 71, 76, 81, 86, 90, 95];
-
 enum _Rule { chainOnly, either, needContradiction }
 
-_Rule _tierRule(int stage) {
-  if (stage > 40) {
-    final at = stage - _groups.lastWhere((g) => g <= stage);
-    // 새 규칙을 배우는 묶음과 짝꿍 판은 숫자 이어 보기 위주로 편하게.
-    if (rulesOf(stage).pairs) return at < 3 ? _Rule.chainOnly : _Rule.either;
-    if (stage < 46 || (stage > 80 && stage < 86)) return at < 2 ? _Rule.chainOnly : _Rule.either;
-    if (stageSpecs[stage - 1].isHex) return at < 2 ? _Rule.chainOnly : _Rule.needContradiction;
-    if (at == 0) return stage < 61 ? _Rule.chainOnly : _Rule.either;
-    return at == 1 ? _Rule.either : _Rule.needContradiction;
-  }
-  if (stageSpecs[stage - 1].isHex) return (stage - 21) % 5 < 3 ? _Rule.chainOnly : _Rule.needContradiction;
-  if (stage <= 8 || stage == 11 || stage == 12) return _Rule.chainOnly;
-  if (stage == 9 || stage == 13 || stage == 15) return _Rule.either;
-  return _Rule.needContradiction;
-}
+/// 판마다 정한 추리 수준. c 숫자 이어 보기까지만 · e 가정 검사도 됨 · n 가정 검사가 꼭 필요함.
+const _tiers =
+    'ccccccccec' // 1~10
+    'ecencnennn' // 11~20
+    'cenennnnnn' // 21~30
+    'cceenennnn' // 31~40
+    'cenennnnnn' // 41~50
+    'eennnnnnnn' // 51~60
+    'ccecnenene' // 61~70
+    'eennennenn' // 71~80
+    'ceneeeneee' // 81~90
+    'eenennnnen'; // 91~100
 
-/// 판마다 목표 추리 단계 수(한 번에 여는 묶음 수). 같은 판 크기 안에서 차근차근 는다.
+_Rule _tierRule(int stage) => switch (_tiers[stage - 1]) {
+  'c' => _Rule.chainOnly,
+  'e' => _Rule.either,
+  _ => _Rule.needContradiction,
+};
+
+/// 판마다 목표 추리 단계 수(한 번에 여는 묶음 수). 묶음 안의 같은 종류끼리는 차근차근 는다.
 const _targetSteps = <int>[
-  0, 2, 3, 4, 5, 4, 5, 6, 5, 6, 7, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11,
-  5, 5, 6, 5, 6, // 21~25
-  5, 6, 7, 7, 8, // 26~30
-  5, 6, 7, 7, 8, // 31~35
-  6, 7, 7, 7, 8, // 36~40
-  6, 7, 8, 8, 9, // 41~45 네모(냇물)
-  6, 7, 7, 8, 8, // 46~50 육각형
-  8, 9, 10, 11, 12, // 51~55 네모
-  6, 7, 7, 8, 8, // 56~60 육각형
-  5, 6, 7, 8, 9, // 61~65 네모(짝꿍)
-  5, 5, 6, 7, 7, // 66~70 육각형(짝꿍)
-  9, 10, 10, 11, 12, // 71~75 네모
-  7, 8, 8, 9, 10, // 76~80 육각형
-  7, 9, 10, 11, 12, // 81~85 네모(안개)
-  7, 8, 9, 9, // 86~89 육각형(안개)
-  9, 10, 11, 11, 12, // 90~94 네모
-  7, 8, 8, 9, 9, 10, // 95~100 육각형
+  2, 3, 4, 3, 5, 4, 4, 6, 5, 5, // 1~10
+  7, 5, 6, 8, 5, 6, 7, 9, 6, 10, // 11~20
+  5, 7, 9, 6, 7, 8, 10, 7, 8, 10, // 21~30
+  6, 5, 7, 6, 9, 7, 9, 7, 8, 11, // 31~40
+  7, 7, 10, 7, 9, 8, 11, 8, 10, 9, // 41~50
+  8, 7, 8, 9, 11, 8, 9, 11, 12, 10, // 51~60
+  5, 6, 7, 5, 9, 7, 8, 6, 11, 8, // 61~70
+  10, 7, 10, 9, 8, 9, 12, 8, 12, 10, // 71~80
+  7, 8, 9, 7, 9, 8, 9, 11, 8, 11, // 81~90
+  9, 8, 10, 9, 9, 12, 9, 12, 8, 11, // 91~100
 ];
 
 bool _fits(_Rule rule, DeductionTier tier) => switch (rule) {
@@ -83,17 +70,22 @@ Future<void> main(List<String> args) async {
   final file = File('lib/game/engine/stage_data.dart');
   final from = args.isEmpty ? 1 : int.parse(args[0]);
   final to = args.length < 2 ? (args.isEmpty ? stageSpecs.length : from) : int.parse(args[1]);
-  final old =
-      args.isEmpty ? const <String>[] : file.readAsStringSync().split(RegExp(r'(?=  // 스테이지 \d+:)')).skip(1).toList();
+  final old = file.readAsStringSync().split(RegExp(r'(?=  // 스테이지 \d+:)')).skip(1).toList();
   // 판마다 씨앗이 따로라 동시에 만들어도 결과가 같다.
   final done = [for (var i = 0; i < stageSpecs.length; i++) i < old.length ? old[i].replaceAll('\n];\n', '\n') : ''];
   var next = from - 1;
   Future<void> worker() async {
     while (next < to) {
       final i = next++;
-      final (code, log) = await Isolate.run(() => _makeStage(stageSpecs[i]));
-      done[i] = code;
-      stdout.writeln(log);
+      try {
+        final (code, log) = await Isolate.run(() => _makeStage(stageSpecs[i]));
+        done[i] = code;
+        stdout.writeln(log);
+      } on StateError catch (e) {
+        // 한 판이 안 돼도 나머지는 저장한다. 그 판은 예전 것이 남으니 조건을 고쳐 그 번호만 다시 만든다.
+        stdout.writeln('실패: ${e.message}');
+        exitCode = 1;
+      }
     }
   }
 
@@ -120,17 +112,7 @@ Future<void> main(List<String> args) async {
   var bestScore = double.negativeInfinity;
   final rnd = Random(1000 + s.stage);
   final shape = s.isHex ? BoardLayout.hex(s.hexSize) : null;
-  final many = s.isHex && s.stage > 21;
-  for (
-    var k = 0;
-    k <
-        (many
-            ? candidatesPerHexStage
-            : s.stage > 40
-            ? candidatesPerBigStage
-            : candidatesPerStage);
-    k++
-  ) {
+  for (var k = 0; k < (s.isHex ? candidatesPerHexStage : candidatesPerStage); k++) {
     // 시작 칸: 가장자리에서 한 칸 이상 안쪽, 가운데 쪽으로.
     final int sc, sr;
     if (shape != null) {
@@ -139,7 +121,8 @@ Future<void> main(List<String> args) async {
         for (var i = 0; i < shape.length; i++)
           if (shape.neighbors[i].length > 3) i,
       ];
-      final at = many ? able[rnd.nextInt(able.length)] : shape.length ~/ 2;
+      // 처음 만나는 육각형 판만 한가운데에서 시작한다.
+      final at = isFirstHexStage(s.stage) ? shape.length ~/ 2 : able[rnd.nextInt(able.length)];
       (sc, sr) = (shape.colOf(at), shape.rowOf(at));
     } else {
       sc = 1 + rnd.nextInt(s.cols - 2);
@@ -169,7 +152,7 @@ Future<void> main(List<String> args) async {
     final tier = r.report.hardestTier;
     if (!_fits(_tierRule(s.stage), tier)) continue;
     // 점수: 목표 단계 수에 가까울수록 높다.
-    final score = -(r.report.steps - _targetSteps[s.stage]).abs().toDouble();
+    final score = -(r.report.steps - _targetSteps[s.stage - 1]).abs().toDouble();
     if (score > bestScore) {
       bestScore = score;
       best = r;

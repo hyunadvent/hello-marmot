@@ -133,7 +133,6 @@ class _TutorialPointerState extends State<TutorialPointer> with SingleTickerProv
     final key = switch (t.hud!) {
       HudSpot.pouch => widget.hud.pouch,
       HudSpot.hearts => widget.hud.hearts,
-      HudSpot.pass => widget.hud.pass,
       HudSpot.hint => widget.hud.hint,
     };
     final box = key.currentContext?.findRenderObject() as RenderBox?;

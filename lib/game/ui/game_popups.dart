@@ -708,7 +708,7 @@ Future<FailChoice> showFailPopup(
   return r ?? FailChoice.toMap;
 }
 
-/// 새 덩치 마멋이 처음 나오는 판에서 띄우는 소개 팝업(스테이지 11 중간 마멋).
+/// 새 덩치 마멋이 처음 나오는 판에서 띄우는 소개 팝업(31판 중간 마멋, 91판 큰 마멋).
 Future<void> showNewMarmotPopup(BuildContext context, MarmotSize size) async {
   final text = switch (size) {
     MarmotSize.small => '작은 마멋은 무게 1이에요.\n쌀과자 1개를 줘요.',

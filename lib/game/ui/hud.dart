@@ -16,7 +16,6 @@ const _jua = 'Jua';
 class HudKeys {
   final pouch = GlobalKey();
   final hearts = GlobalKey();
-  final pass = GlobalKey();
   final hint = GlobalKey();
   final undo = GlobalKey();
 }
@@ -230,7 +229,7 @@ class _BumpState extends State<_Bump> with SingleTickerProviderStateMixin {
   );
 }
 
-/// 하단: 실행 취소 · 힌트 · 기다리기(타이머 중에만).
+/// 하단: 실행 취소 · 힌트.
 class BottomHud extends StatelessWidget {
   const BottomHud({super.key, required this.controller, required this.keys});
 
@@ -240,7 +239,6 @@ class BottomHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final showPass = c.timerRunning && (c.game?.isPlaying ?? false);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       child: Row(
@@ -262,7 +260,6 @@ class BottomHud extends StatelessWidget {
             enabled: !c.busy && !c.cheering && (c.game?.isPlaying ?? true),
             onTap: c.requestHint,
           ),
-          if (showPass) SizedBox(key: keys.pass, width: 84, child: _PassButton(enabled: c.canPass, onTap: c.pass)),
         ],
       ),
     );
@@ -335,42 +332,6 @@ class _HudButton extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 기다리기: 쌀과자 노랑 알약 버튼.
-class _PassButton extends StatelessWidget {
-  const _PassButton({required this.enabled, required this.onTap});
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Pressable(
-          onTap: enabled ? onTap : null,
-          child: WoodBox(
-            width: 84,
-            height: 54,
-            radius: 27,
-            fill: enabled ? Wood.yellow : Wood.creamDeep,
-            child: Center(
-              child: Text(
-                '기다리기',
-                style: TextStyle(fontFamily: _jua, fontSize: 17, color: enabled ? Wood.text : Wood.textSub),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          '한 턴 보내기',
-          style: TextStyle(fontFamily: _jua, fontSize: 13.5, color: Color(0xFFFFF8EA), shadows: Wood.outlineShadows),
-        ),
-      ],
     );
   }
 }

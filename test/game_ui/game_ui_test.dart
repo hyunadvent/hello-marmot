@@ -122,7 +122,7 @@ void main() {
   });
 
   test('마지막 마멋을 찾으면 남은 칸이 가까운 곳부터 차례로 열린다', () async {
-    final c = _controller(const StageLaunch(11));
+    final c = _controller(const StageLaunch(31));
     c.tapCell(c.game!.startCell);
     await _settle();
     final marmots = [
@@ -211,7 +211,7 @@ void main() {
     c.dispose();
     final ten = _controller(const StageLaunch(10));
     expect([for (var n = 1; n <= 3; n++) ten.canPlaceCount(n)], [true, false, false]);
-    final mid = _controller(const StageLaunch(11));
+    final mid = _controller(const StageLaunch(31));
     expect([for (var n = 1; n <= 3; n++) mid.canPlaceCount(n)], [true, true, false]);
     expect([mid.nextCookieCount(1), mid.nextCookieCount(2)], [2, 0]);
     expect([mid.totalOf(1), mid.totalOf(2), mid.totalOf(3)], [8, 1, 0]);
@@ -391,7 +391,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      const MaterialApp(home: GameScreen(launch: StageLaunch(21), timing: PlaybackTiming.instant)),
+      const MaterialApp(home: GameScreen(launch: StageLaunch(4), timing: PlaybackTiming.instant)),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

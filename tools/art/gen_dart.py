@@ -236,7 +236,7 @@ def sound() -> str:
             d = w.getnframes() / w.getframerate()
         lines.append(f"  /// {doc}, {d:.2f}초\n  static const {k} = 'audio/{f}.wav';")
     bgm = []
-    for k, f, doc in (("bgmNormal", "bgm_normal", "배경음 보통(104 BPM)"), ("bgmFast", "bgm_fast", "배경음 빠름(140 BPM, 깜짝 타이머 동안)")):
+    for k, f, doc in (("bgmNormal", "bgm_normal", "배경음 보통(104 BPM)"),):
         with wave.open(str(ASSETS / "audio" / f"{f}.wav")) as w:
             d = w.getnframes() / w.getframerate()
         bgm.append(f"  /// {doc}, {d:.2f}초 — 끝과 처음이 이어지게 만들어 ReleaseMode.loop 로 반복\n  static const {k} = 'audio/{f}.wav';")
@@ -256,7 +256,7 @@ class SoundAssets {{
   static const effects = <String>[{names}];
 
   /// 미리 읽을 소리 전부.
-  static const all = <String>[...effects, bgmNormal, bgmFast];
+  static const all = <String>[...effects, bgmNormal];
 
   /// `assets/` 를 붙인 전체 경로.
   static String full(String path) => 'assets/$path';

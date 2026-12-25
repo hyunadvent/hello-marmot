@@ -413,15 +413,8 @@ class GameController extends ChangeNotifier {
     _run(_game!.setCookies(cell, to));
   }
 
-  void pass() {
-    if (!_canAct || _game == null) return;
-    if (!_allowed(const PassInput())) return;
-    _run(_game!.pass());
-  }
-
   bool get canUndo => !busy && (_game?.canUndo ?? false);
   bool get undoUsed => _game?.undoUsed ?? false;
-  bool get canPass => !busy && (_game?.canPass ?? false);
 
   void undo() {
     if (!_canAct || _game == null) return;
@@ -471,7 +464,6 @@ class GameController extends ChangeNotifier {
     _baseSeconds = 0;
     seconds.value = 0;
     _resetView();
-    AudioService.instance.setBgmFast(false);
     notifyListeners();
   }
 
@@ -599,7 +591,8 @@ class GameController extends ChangeNotifier {
         case CookiesReturned() || MarmotWoke():
           await _marmotStep(e);
         case TimerTicked(:final cell, :final turnsLeft):
-          _vTimers[cell] = turnsLeft;
+          // 바로 도망가는 마멋(기본 규칙)은 턴을 세지 않으니 머리 위 숫자를 띄우지 않는다.
+        if (turnsLeft > 0) _vTimers[cell] = turnsLeft;
           notifyListeners();
           await _wait(280);
         case MarmotCalmed(:final cell):
@@ -655,14 +648,10 @@ class GameController extends ChangeNotifier {
     if (_disposed) return;
     _syncFromGame();
     busy = false;
-    audio.setBgmFast(_vTimers.isNotEmpty);
     _updateClock();
     notifyListeners();
     onSettled?.call();
-    if (ended != null) {
-      audio.setBgmFast(false);
-      onEnd?.call(ended);
-    }
+    if (ended != null) onEnd?.call(ended);
   }
 
   /// 다 찾았다! 먹은 마멋들이 함께 만세를 부르며 색종이를 뿌린다.
@@ -714,7 +703,6 @@ class GameController extends ChangeNotifier {
       await _marmotStep(e);
       if (_disposed || run != _tailRun) return;
     }
-    AudioService.instance.setBgmFast(_vTimers.isNotEmpty);
   }
 
   /// 마멋이 깨고, 먹고, 달아나는 연출 한 토막. 기다리는 사이 판이 되돌려졌으면 멈춘다.
@@ -734,10 +722,10 @@ class GameController extends ChangeNotifier {
       case MarmotWoke(:final cell, :final turnsLeft):
         _vCookies[cell] = 0;
         _vState[cell] = CellState.awake;
-        _vTimers[cell] = turnsLeft;
+        // 바로 도망가는 마멋(기본 규칙)은 턴을 세지 않으니 머리 위 숫자를 띄우지 않는다.
+        if (turnsLeft > 0) _vTimers[cell] = turnsLeft;
         audio.playSfx(Sfx.alarm);
         haptic.light();
-        audio.setBgmFast(true);
         notifyListeners();
         await _wait(650);
       case MarmotFed(:final fed):

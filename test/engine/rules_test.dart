@@ -60,7 +60,7 @@ void main() {
     });
 
     test('스테이지의 물길은 가장자리에서 끊김 없이 이어지고 판을 둘로 나누지 않는다', () {
-      for (var n = 41; n <= stageCount; n++) {
+      for (var n = 1; n <= stageCount; n++) {
         final l = stagePuzzle(n).layout;
         if (l.stream.isEmpty) continue;
         final path = streamPath(l, l.stream);
@@ -87,7 +87,8 @@ void main() {
 
     test('검사기는 짝꿍 규칙으로 더 많이 알아낸다', () {
       // 구석 마멋 하나를 알면 그 이웃 가운데 하나가 짝이다.
-      for (var n = 61; n <= 70; n++) {
+      for (var n = 61; n <= 100; n++) {
+        if (!rulesOf(n).pairs) continue;
         final p = stagePuzzle(n);
         final plain = Puzzle(layout: p.layout, weights: p.weights, start: p.start);
         expect(solvePuzzle(p).solved, isTrue);
@@ -136,8 +137,8 @@ void main() {
     });
   });
 
-  test('41~100판 모두 힌트만으로 하트를 잃지 않고 풀린다', () {
-    for (var n = 41; n <= stageCount; n++) {
+  test('모든 판이 힌트만으로 하트를 잃지 않고 풀린다', () {
+    for (var n = 1; n <= stageCount; n++) {
       final g = MarmotGame(stagePuzzle(n));
       playHints(g, 2000);
       expect((g.status, g.hearts), (GameStatus.cleared, g.maxHearts), reason: '스테이지 $n');
@@ -146,7 +147,8 @@ void main() {
 
   test('짝꿍 판에서는 짝꿍 규칙을 까닭으로 드는 힌트가 나온다', () {
     var found = 0;
-    for (var n = 61; n <= 70; n++) {
+    for (var n = 61; n <= 100; n++) {
+      if (!rulesOf(n).pairs) continue;
       final g = MarmotGame(stagePuzzle(n));
       for (var i = 0; i < 300 && g.status == GameStatus.playing; i++) {
         final h = g.hint()!;
@@ -160,7 +162,7 @@ void main() {
   });
 
   test('풀던 판 저장: 규칙까지 같은 판에만 이어진다', () {
-    for (final n in [41, 61, 81, 94, 99]) {
+    for (final n in [7, 61, 81, 90, 99]) {
       final g = MarmotGame(stagePuzzle(n));
       playHints(g, 6);
       final json = jsonDecode(jsonEncode(g.toSave())) as Map<String, dynamic>;

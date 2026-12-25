@@ -36,18 +36,18 @@ void main() {
     testWidgets('새 규칙 소개 팝업과 판이 넘치지 않는다 $size', (t) async {
       await t.binding.setSurfaceSize(size);
       addTearDown(() => t.binding.setSurfaceSize(null));
-      for (final (stage, title) in const [(41, '냇물 등장!'), (61, '짝꿍 마멋 등장!'), (81, '안개 숫자 등장!')]) {
+      for (final (stage, title) in const [(7, '냇물 등장!'), (61, '짝꿍 마멋 등장!'), (81, '안개 숫자 등장!')]) {
         await _open(t, stage);
         expect(find.text(title), findsOneWidget);
         expect(find.byType(RuleExample), findsOneWidget);
         expect(t.takeException(), isNull, reason: '$stage');
         await _ok(t);
         expect(find.text(title), findsNothing);
-        expect(find.byType(StreamView), stage == 41 ? findsOneWidget : findsNothing);
+        expect(find.byType(StreamView), stage == 7 ? findsOneWidget : findsNothing);
         expect(find.text('둘씩 짝꿍'), stage == 61 ? findsOneWidget : findsNothing);
       }
       // 덩치 세 가지에 짝꿍 표까지 붙는 판.
-      await _open(t, 93);
+      await _open(t, 94);
       expect(find.text('둘씩 짝꿍'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
@@ -57,11 +57,22 @@ void main() {
   testWidgets('규칙이 생기기 전에 뒤 판까지 온 사람에게는 처음 만난 판에서 한 번만 소개한다', (t) async {
     await t.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => t.binding.setSurfaceSize(null));
-    await _open(t, 48);
+    await _open(t, 49);
     expect(find.text('냇물 등장!'), findsOneWidget);
     await _ok(t);
-    await _open(t, 48);
+    await _open(t, 49);
     expect(find.text('냇물 등장!'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('육각형이 앞당겨지기 전에 5판을 넘긴 사람에게도 처음 만난 육각형 판에서 한 번 소개한다', (t) async {
+    await t.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await _open(t, 12);
+    expect(find.text('육각형 판 등장!'), findsOneWidget);
+    await _ok(t);
+    await _open(t, 12);
+    expect(find.text('육각형 판 등장!'), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 
