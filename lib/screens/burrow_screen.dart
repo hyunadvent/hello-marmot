@@ -10,6 +10,7 @@ import '../art/marmot_sprite.dart';
 import '../game/ui/speech_bubble.dart' show keepWords;
 import '../services/audio_service.dart';
 import '../services/burrow.dart';
+import '../services/friends.dart';
 import '../services/haptic_service.dart';
 import '../services/save_models.dart';
 import '../services/save_service.dart';
@@ -18,6 +19,7 @@ import 'burrow_effects.dart';
 import 'burrow_fireflies.dart';
 import 'burrow_marmot.dart';
 import 'burrow_stamp.dart';
+import 'friend_treat.dart';
 import 'game_flow.dart';
 
 const _roomW = 390.0, _roomH = 480.0;
@@ -42,6 +44,8 @@ class BurrowBanner extends StatelessWidget {
     // 별로 살 것이 없을 때만 도장 가구를 알린다.
     final stamp = data.nextStampItem;
     final canStamp = open && !can && stamp != null && data.shortFor(stamp) == 0;
+    // 살 것을 다 샀어도 친구에게 간식을 대접할 수 있다.
+    final canTreat = next == null && data.friends.met.isNotEmpty && stars >= FriendBook.treatCost;
     // 두 입구를 나란히 놓는 낮은 화면에서는 읽히는 크기로 짧게 말한다.
     final short =
         !open
@@ -49,7 +53,7 @@ class BurrowBanner extends StatelessWidget {
             : canStamp
             ? '도장 가구 가능!'
             : next == null
-            ? '다 모았어요!'
+            ? (canTreat ? '간식 대접 가능!' : '다 모았어요!')
             : can
             ? (room != null ? '새 방 가능!' : '새 가구 가능!')
             : '별 ${next.price - stars}개 더!';
@@ -61,7 +65,7 @@ class BurrowBanner extends StatelessWidget {
             : canStamp
             ? '도장 ${stamp.stamps}개로 특별한 가구를 놓아 보세요'
             : next == null
-            ? '가구를 모두 모았어요!'
+            ? (canTreat ? '친구에게 간식을 대접해 보세요' : '가구를 모두 모았어요!')
             : room != null
             ? (can ? '별 ${room.cost}개로 ${room.label}을 파낼 수 있어요!' : '별 ${room.cost - stars}개 더 모으면 ${room.label}!')
             : can
@@ -314,6 +318,17 @@ class _BurrowScreenState extends State<BurrowScreen> {
     }
   }
 
+  Future<void> _treat() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      AudioService.instance.playSfx(Sfx.button);
+      await showFriendTreat(context);
+    } finally {
+      _busy = false;
+    }
+  }
+
   /// 도장 수를 눌렀다: 다음에 살 도장 가구를 방에 대어 보여 준다.
   Future<void> _showStampItem() async {
     AudioService.instance.playSfx(Sfx.button);
@@ -486,6 +501,8 @@ class _BurrowScreenState extends State<BurrowScreen> {
                               ),
                           ],
                         ),
+                        if (d.friends.met.isNotEmpty)
+                          Positioned(left: 16, top: 0, child: TreatPill(onTap: () => unawaited(_treat()))),
                         Positioned(
                           right: 16,
                           top: 0,

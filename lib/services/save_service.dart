@@ -131,6 +131,14 @@ class SaveService extends ChangeNotifier {
     return _commit();
   }
 
+  /// 별을 내고 만난 친구에게 간식을 대접한다. 못 만난 친구이거나 별이 모자라면 null.
+  Future<TreatResult?> treatFriend(MarmotFriend f) async {
+    if (!data.friends.met.contains(f) || data.spendableStars < FriendBook.treatCost) return null;
+    final r = data.friends.treat(f);
+    await _commit();
+    return r;
+  }
+
   /// 이 판으로 찍을 발자국: 처음 깨거나 별을 늘리면 1, 하트를 다 지켰으면 하나 더.
   /// 이미 별 셋인 스테이지와 오늘 깬 오늘의 마멋을 다시 하는 것은 세지 않는다.
   int _friendSteps(GameOutcome o) {

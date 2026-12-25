@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../app/app_constants.dart';
 import 'burrow.dart';
 import 'daily_progress.dart';
@@ -247,8 +249,14 @@ class SaveData {
 
   /// 굴 꾸미기에 쓸 수 있는 별.
   int get spendableStars {
-    final n = earnedStars - burrow.spent;
+    final n = earnedStars - burrow.spent - friends.spent;
     return n < 0 ? 0 : n;
+  }
+
+  /// 다음 가구나 방까지 모자란 별. [cost]만큼 먼저 쓰고 난 뒤로 센다. 살 것이 없으면 null.
+  int? starsToGoal([int cost = 0]) {
+    final g = burrow.goal;
+    return g == null ? null : max(0, g.price - (spendableStars - cost));
   }
 
   /// 도장 전용 가구를 살 수 있는 도장(찍은 도장 - 쓴 도장). 도장판의 도장은 줄지 않는다.

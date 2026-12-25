@@ -5,6 +5,7 @@ import '../app/widgets/widgets.dart';
 import '../services/friends.dart';
 import '../services/save_service.dart';
 import 'friend_popup.dart';
+import 'friend_treat.dart';
 
 /// 도감 맨 위: 만난 마멋 친구들. 못 만난 친구는 그림자로 보인다. 누르면 자세히 보고 로비에 세울 수 있다.
 class FriendDex extends StatelessWidget {
@@ -29,6 +30,11 @@ class FriendDex extends StatelessWidget {
               ],
             ),
           ),
+          if (met) ...[
+            const SizedBox(height: 4),
+            BondHearts(bond: book.bondOf(f), size: 19),
+            Text(book.bondOf(f).label, style: const TextStyle(color: Wood.textSub, fontSize: 14.5, height: 1.3)),
+          ],
           const SizedBox(height: 8),
           Text(
             met ? '"${f.hello}"' : '판을 깨서 발자국을 모으면 찾아와요.\n다음 친구까지 ${book.need - book.steps}개 남았어요.',
