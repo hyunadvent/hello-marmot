@@ -56,6 +56,10 @@ class _BurrowDigScreenState extends State<BurrowDigScreen> with SingleTickerProv
   bool _started = false;
   bool _closed = false;
 
+  /// 벽 그림. 다 뚫린 구멍으로는 새로 여는 방이 들여다보인다.
+  String _hole(int stage) =>
+      '$_img/${stage == 5 && widget.room == BurrowRoom.garden ? 'gdig' : 'dig'}_$stage.webp';
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -65,7 +69,7 @@ class _BurrowDigScreenState extends State<BurrowDigScreen> with SingleTickerProv
       precacheImage(AssetImage(BurrowMarmot.asset(2, f)), context);
     }
     for (var k = 1; k <= 5; k++) {
-      precacheImage(AssetImage('$_img/dig_$k.webp'), context);
+      precacheImage(AssetImage(_hole(k)), context);
     }
     if (MediaQuery.disableAnimationsOf(context)) {
       _i = _script.length - 1;
@@ -148,7 +152,7 @@ class _BurrowDigScreenState extends State<BurrowDigScreen> with SingleTickerProv
                                   duration: const Duration(milliseconds: 260),
                                   curve: Curves.easeOutBack,
                                   builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                                  child: Image.asset('$_img/dig_$stage.webp', gaplessPlayback: true),
+                                  child: Image.asset(_hole(stage), gaplessPlayback: true),
                                 ),
                               ),
                               Positioned.fill(child: Image.asset('$_img/rim.webp', fit: BoxFit.fill)),

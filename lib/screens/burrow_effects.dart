@@ -26,6 +26,10 @@ class ItemEffect extends StatelessWidget {
     'plant_4' => const ItemEffect._(_blossoms),
     'counter_4' => const ItemEffect._(_chocolate),
     'bed_4' => const ItemEffect._(_royalBed),
+    'gsky_4' => const ItemEffect._(_balloon),
+    'pond_4' => const ItemEffect._(_frogPond),
+    'swing_4' => const ItemEffect._(_flowerSwing),
+    'gbed_4' => const ItemEffect._(_tulips),
     _ => null,
   };
 
@@ -66,6 +70,18 @@ class ItemEffect extends StatelessWidget {
         'stardust',
         'royal_glow',
         ..._glints,
+      ],
+      'gsky_4' => [for (var k = 0; k < 12; k++) 'balloon_$k', ..._glints],
+      'pond_4' => [
+        for (var k = 0; k < 7; k++) ...['frog_a_$k', 'frog_b_$k'],
+        for (var k = 0; k < 10; k++) 'frog_c_$k',
+        for (var k = 0; k < 8; k++) 'ripple_$k',
+        for (var k = 0; k < 3; k++) 'note_$k',
+      ],
+      'swing_4' => [for (var k = 0; k < 24; k++) 'gswing_$k', for (var k = 0; k < 8; k++) 'petal_$k'],
+      'gbed_4' => [
+        for (var k = 0; k < 16; k++) 'tulip_$k',
+        for (var k = 0; k < 8; k++) ...['bfly_a_$k', 'bfly_b_$k'],
       ],
       _ => const <String>[],
     })
@@ -463,6 +479,117 @@ List<Widget> _royalBed(double t) {
     ]),
   ];
 }
+
+// ---- 구름 열기구 (200×96) ----
+
+List<Widget> _balloon(double t) {
+  // 산들바람을 타고 하늘을 천천히 오간다. 움직이는 쪽으로 살짝 기운다.
+  final at = Offset(100 + 58 * _wave(t, 1), 47 + 4.5 * _wave(t, 4, 0.2) + 1.2 * _wave(t, 11));
+  return [
+    ..._glint(t, const [(Offset(22, 30), 12, 0.0), (Offset(182, 26), 12, 0.35), (Offset(148, 8), 10, 0.7)]),
+    _sprite('balloon_${_frame(t, 16, 12)}', at, 60, 91.8, angle: 0.05 * cos(t * 2 * pi) + 0.02 * _wave(t, 7)),
+  ];
+}
+
+// ---- 개구리 합창 연못 (156×76) ----
+
+/// 개구리: 그림, 앉은 연잎의 가운데(tools/art/garden_art.py의 PADS), 너비, 때, 네 박자(4초)에 보일 장면 열여섯 개.
+const _frogs = [
+  ('a', Offset(39, 47), 38.0, [0, 1, 0, 2, 3, 4, 5, 4, 6, 6, 3, 5, 6, 6, 2, 0]),
+  ('b', Offset(113, 45), 34.0, [0, 2, 3, 4, 5, 5, 6, 6, 0, 1, 0, 2, 3, 5, 6, 6]),
+];
+
+/// 꼬마 개구리는 여덟 박자(8초)마다 한 번 폴짝 뛴다.
+const _hopper = [0, 0, 1, 0, 2, 3, 4, 5, 6, 6, 2, 3, 4, 5, 6, 6, 0, 1, 0, 0, 7, 8, 9, 7, 0, 0, 2, 4, 5, 6, 6, 0];
+
+List<Widget> _frogPond(double t) {
+  Widget frog(String kind, Offset pad, double w, int k, [double up = 0]) =>
+      _sprite('frog_${kind}_$k', pad - Offset(0, w * 0.386 + up), w, w * 42 / 44);
+  // 입을 벌려 노래하는 동안 음표가 올라간다.
+  Widget? note(int kind, Offset from, double u, double side) =>
+      u < 0 || u >= 1
+          ? null
+          : _sprite(
+            'note_$kind',
+            from + Offset(side * (4 + 10 * u) + 2.4 * sin(u * 9), -30 * u),
+            12,
+            12,
+            opacity: min(1, min(u * 6, (1 - u) * 2.4)),
+          );
+  final four = (t * 6) % 1 * 16, eight = (t * 3) % 1 * 32;
+  final hop = ((eight - 21) / 2).clamp(0.0, 1.0);
+  final splash = (eight - 23) / 4;
+  return [
+    for (final (at, w, start) in const [
+      (Offset(66, 53), 26.0, 0.1),
+      (Offset(92, 47), 22.0, 0.45),
+      (Offset(30, 60), 20.0, 0.75),
+    ])
+      if (_frame(t, 7, 16, start) case final k when k < 8) _sprite('ripple_$k', at, w, w * 26 / 60, opacity: 0.8),
+    if (splash >= 0 && splash < 1) _sprite('ripple_${(splash * 8).floor()}', const Offset(78, 62), 58, 25),
+    for (final (kind, pad, w, song) in _frogs) frog(kind, pad, w, song[four.floor() % 16]),
+    frog('c', const Offset(78, 60), 30, _hopper[eight.floor() % 32], 26 * 4 * hop * (1 - hop)),
+    ...[
+      note(0, const Offset(34, 18), (four - 8) / 6, -1),
+      note(0, const Offset(46, 18), (four - 12) / 4, 1),
+      note(1, const Offset(118, 18), (four - 6) / 6, 1),
+      note(1, const Offset(108, 20), (four - 13) / 3, -1),
+      note(2, const Offset(80, 36), (eight - 8) / 6, 1),
+      note(2, const Offset(76, 36), (eight - 14) / 6, -1),
+    ].nonNulls,
+  ];
+}
+
+// ---- 꽃 그네 (136×150) ----
+
+/// 아치에서 떨어지는 꽃잎: 자리, 옆으로 흐르는 폭, 크기, 때, 한 바퀴에 떨어지는 횟수.
+const _archPetals = [
+  (Offset(36, 26), -22.0, 7.5, 0.0, 4),
+  (Offset(70, 20), 18.0, 7.0, 0.4, 5),
+  (Offset(104, 28), 24.0, 7.5, 0.7, 4),
+];
+
+List<Widget> _flowerSwing(double t) => [
+  _sprite('gswing_${_frame(t, 9, 24)}', const Offset(68, 75), 136, 150),
+  for (final (from, drift, size, at, times) in _archPetals)
+    () {
+      final u = (t * times + at) % 1;
+      return _sprite(
+        'petal_${_frame(t, times * 5, 8, at)}',
+        from + Offset(drift * u + 6 * sin(u * 4 * pi + at * 9), (142 - from.dy) * u),
+        size,
+        size,
+        opacity: min(1, min(u * 7, (1 - u) * 5)),
+      );
+    }(),
+];
+
+// ---- 나비 튤립밭 (136×62) ----
+
+/// 나비: 그림, 너비, 노니는 곳, 폭, 높이, 도는 횟수(가로·세로), 때.
+const _tulipFlies = [
+  ('a', 21.0, Offset(62, 6), 54.0, 13.0, 2, 5, 0.0),
+  ('b', 18.0, Offset(76, 12), 48.0, 16.0, 3, 4, 0.45),
+];
+
+List<Widget> _tulips(double t) => [
+  _sprite('tulip_${_frame(t, 11, 16)}', const Offset(68, 31), 136, 62),
+  for (final (kind, size, home, w, h, fx, fy, start) in _tulipFlies)
+    () {
+      Offset at(double t) {
+        final a = (t + start) * 2 * pi;
+        return home + Offset(w * sin(a * fx), h * sin(a * fy + 0.8) + 2 * sin(a * 37));
+      }
+
+      return _sprite(
+        'bfly_${kind}_${_frame(t, 50, 8, start)}',
+        at(t),
+        size,
+        size * 0.9,
+        flip: at(t + 0.002).dx < at(t).dx,
+      );
+    }(),
+];
 
 // ---- 함께 쓰는 것 ----
 

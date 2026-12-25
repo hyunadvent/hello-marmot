@@ -131,13 +131,94 @@ void main() {
     await close(t);
   });
 
-  /// 거실 열 자리를 채운다. [kitchen]이면 부엌까지 연다.
-  Future<void> fill({bool kitchen = false}) async {
+  /// 거실 열 자리를 채운다. [kitchen]이면 부엌까지, [garden]이면 부엌도 채우고 마당까지 연다.
+  Future<void> fill({bool kitchen = false, bool garden = false}) async {
     clearTo(100);
     for (final s in BurrowRoom.living.slots) {
       await save.buyBurrowItem(s.items.first);
     }
-    if (kitchen) await save.openBurrowRoom(BurrowRoom.kitchen);
+    if (kitchen || garden) await save.openBurrowRoom(BurrowRoom.kitchen);
+    if (!garden) return;
+    for (final s in BurrowRoom.kitchen.slots) {
+      await save.buyBurrowItem(s.items.first);
+    }
+    await save.openBurrowRoom(BurrowRoom.garden);
+  }
+
+  /// 굴길을 눌러 [room]까지 간다.
+  Future<void> walkTo(WidgetTester t, BurrowRoom room) async {
+    for (final r in BurrowRoom.values.where((r) => r.index > 0 && r.index <= room.index)) {
+      await t.tap(find.byKey(ValueKey('tunnel_${r.name}')));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 60));
+      }
+    }
+  }
+
+  for (final s in const [Size(390, 844), Size(320, 568)]) {
+    testWidgets('부엌을 채우고 벽을 파내면 꽃 마당이 열리고, 다섯째 가구에 큰 마멋이 온다 $s', (t) async {
+      size(t, s);
+      await fill(kitchen: true);
+      for (final slot in BurrowRoom.kitchen.slots) {
+        await save.buyBurrowItem(slot.items.first);
+      }
+      await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
+      await t.pump(const Duration(milliseconds: 800));
+      await walkTo(t, BurrowRoom.kitchen);
+      await t.pump(const Duration(milliseconds: 800));
+      final before = save.data.spendableStars;
+      await t.tap(find.byKey(const ValueKey('crack_garden')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('햇빛이 새어'), findsOneWidget);
+      await t.tap(find.text('별 40개로 파내기'));
+      final holes = <String>{};
+      for (var i = 0; i < 100; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+        for (final m in t.widgetList<Image>(
+          find.descendant(of: find.byType(BurrowDigScreen), matching: find.byType(Image)),
+        )) {
+          holes.add((m.image as AssetImage).assetName.split('/').last);
+        }
+      }
+      expect(find.byType(BurrowDigScreen), findsNothing);
+      expect(holes, containsAll(['dig_1.webp', 'dig_4.webp', 'gdig_5.webp']));
+      expect(holes, isNot(contains('dig_5.webp')));
+      expect(save.data.spendableStars, before - 40);
+      expect(find.text('꽃 마당'), findsOneWidget);
+      expect(find.byType(BurrowMarmot), findsOneWidget);
+      for (final slot in BurrowRoom.garden.slots) {
+        await t.ensureVisible(find.text(slot.label));
+        await t.pump();
+        await t.tap(find.text(slot.label));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        for (final i in slot.items) {
+          expect(find.text(i.name), findsOneWidget);
+        }
+      }
+      for (final id in ['gbed_1', 'fence_1', 'gsky_1', 'swing_1']) {
+        await save.buyBurrowItem(burrowItems.firstWhere((i) => i.id == id));
+      }
+      await t.pump();
+      expect(find.text('마당에 1가지 더 놓으면 큰 마멋이 와요'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('slot_pond')));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('빗물 웅덩이'));
+      await t.pump();
+      await t.tap(find.text('별 10개로 놓기'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1400));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('큰 마멋이 마당에'), findsOneWidget);
+      await t.tap(find.text('반가워요!'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BurrowMarmot), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('tunnel_kitchen')), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
   }
 
   for (final s in const [Size(390, 844), Size(360, 640), Size(320, 568), Size(430, 932)]) {
@@ -287,20 +368,19 @@ void main() {
     ('shelf_4', Size(320, 568)),
     ('table_4', Size(390, 844)),
     ('stove_4', Size(320, 568)),
+    ('gsky_4', Size(390, 844)),
+    ('pond_4', Size(320, 568)),
+    ('swing_4', Size(390, 844)),
+    ('gbed_4', Size(320, 568)),
   ]) {
     testWidgets('움직이는 가구 $id: 대어 보면 효과가 돌고, 쓰는 그림이 모두 미리 읽는 목록에 있다', (t) async {
       size(t, size_);
       final item = burrowItems.firstWhere((i) => i.id == id);
-      await fill(kitchen: item.slot.room == BurrowRoom.kitchen);
+      await fill(kitchen: item.slot.room == BurrowRoom.kitchen, garden: item.slot.room == BurrowRoom.garden);
       final before = save.data.spendableStars;
       await t.pumpWidget(const MaterialApp(home: BurrowScreen()));
       await t.pump();
-      if (item.slot.room == BurrowRoom.kitchen) {
-        await t.tap(find.byKey(const ValueKey('tunnel_kitchen')));
-        for (var i = 0; i < 12; i++) {
-          await t.pump(const Duration(milliseconds: 60));
-        }
-      }
+      await walkTo(t, item.slot.room);
       expect(find.byType(ItemEffect), findsNothing);
       await t.tap(find.byKey(ValueKey('slot_${item.slot.name}')));
       await t.pump(const Duration(milliseconds: 400));

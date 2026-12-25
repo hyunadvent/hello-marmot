@@ -67,7 +67,7 @@ void main() {
     final price = d.burrow.goal!.price;
     expect((d.starsToGoal(), d.starsToGoal(5)), (0, price - 1));
     d.burrow.owned.addAll(burrowItems.map((i) => i.id));
-    d.burrow.rooms.add('kitchen');
+    d.burrow.rooms.addAll(['kitchen', 'garden']);
     expect(d.starsToGoal(5), isNull);
   });
 

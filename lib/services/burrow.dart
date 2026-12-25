@@ -4,6 +4,7 @@
 ///   모은 별은 줄지 않고, "쓸 수 있는 별"만 줄어든다.
 /// - 한 번 산 가구는 언제든 값없이 바꿔 놓을 수 있다.
 /// - 움직이는 가구를 빼면 거실 가구 값의 합은 300개(스테이지 100판의 별 전부), 부엌은 여는 값까지 150개다.
+///   꽃 마당은 다 채운 사람이 오래 모으는 방이라 움직이는 가구와 여는 값까지 608개로, 앞의 두 방을 더한 것과 같다.
 ///   움직이는 가구는 별을 오래 모아 들이는 특별한 가구라 같은 자리의 다른 가구보다 훨씬 비싸다.
 /// - 도장 전용 가구([BurrowItem.stamps])는 오늘의 마멋 도장으로만 산다. 별 값·다음 목표·방 채우기에는 끼지 않는다.
 library;
@@ -11,7 +12,8 @@ library;
 /// 굴의 방. 앞 방의 자리를 한 번씩 다 채우고 별 [cost]개를 내면 다음 방을 파낸다.
 enum BurrowRoom {
   living('거실', 0),
-  kitchen('부엌', 20);
+  kitchen('부엌', 20),
+  garden('꽃 마당', 40);
 
   const BurrowRoom(this.label, this.cost);
   final String label;
@@ -48,21 +50,30 @@ enum BurrowSlot {
   counter('조리대', 190, 316, 104, 104, BurrowRoom.kitchen),
   cupboard('그릇장', 292, 182, 112, 92, BurrowRoom.kitchen),
   tools('조리 도구', 182, 190, 96, 84, BurrowRoom.kitchen),
-  garland('천장 걸이', 195, 64, 190, 74, BurrowRoom.kitchen);
+  garland('천장 걸이', 195, 64, 190, 74, BurrowRoom.kitchen),
+
+  gwall('하늘', 195, 200, 390, 480, BurrowRoom.garden),
+  gfloor('땅', 195, 400, 390, 480, BurrowRoom.garden),
+  gsky('하늘 장식', 195, 92, 200, 96, BurrowRoom.garden),
+  tree('나무', 78, 238, 132, 180, BurrowRoom.garden),
+  fence('울타리', 195, 300, 352, 60, BurrowRoom.garden),
+  pond('연못', 124, 368, 156, 76, BurrowRoom.garden),
+  swing('쉼터', 292, 288, 136, 150, BurrowRoom.garden),
+  gbed('꽃밭', 280, 396, 136, 62, BurrowRoom.garden);
 
   const BurrowSlot(this.label, this.x, this.y, this.w, this.h, [this.room = BurrowRoom.living]);
   final String label;
   final double x, y, w, h;
   final BurrowRoom room;
 
-  bool get isWall => this == wall || this == kwall;
-  bool get isFloor => this == floor || this == kfloor;
+  bool get isWall => this == wall || this == kwall || this == gwall;
+  bool get isFloor => this == floor || this == kfloor || this == gfloor;
 
-  /// 방 전체에 까는 자리(벽·바닥)인지.
+  /// 방 전체에 까는 자리(벽·바닥, 마당은 하늘·땅)인지.
   bool get isSurface => isWall || isFloor;
 
   /// 천장에 매달리는 자리인지.
-  bool get hangs => this == lamp || this == garland;
+  bool get hangs => this == lamp || this == garland || this == gsky;
 
   List<BurrowItem> get items => [
     for (final i in burrowItems)
@@ -106,8 +117,8 @@ class BurrowItem {
   String get id => '${slot.name}_$no';
   String get asset => 'assets/images/burrow/$id.webp';
 
-  /// 상점 카드 그림. 도장 가구는 움직이는 부분까지 겹친 완성 그림을 따로 쓴다.
-  String get card => isStamp ? 'assets/images/burrow/${id}_card.webp' : asset;
+  /// 상점 카드 그림. 도장 가구와 마당의 움직이는 가구는 움직이는 부분까지 겹친 완성 그림을 따로 쓴다.
+  String get card => isStamp || (moving && slot.room == BurrowRoom.garden) ? 'assets/images/burrow/${id}_card.webp' : asset;
 }
 
 const burrowItems = <BurrowItem>[
@@ -171,6 +182,35 @@ const burrowItems = <BurrowItem>[
   BurrowItem(BurrowSlot.garland, 1, '옥수수 줄', 1, '겨울 간식 준비 끝!'),
   BurrowItem(BurrowSlot.garland, 2, '말린 꽃다발', 2, '향기가 솔솔 나요.'),
   BurrowItem(BurrowSlot.garland, 3, '별 등 줄', 4, '부엌에 별이 떴어요!'),
+
+  BurrowItem(BurrowSlot.gwall, 1, '뭉게구름 하늘', 10, '풍차가 보여요! 날씨 좋다!'),
+  BurrowItem(BurrowSlot.gwall, 2, '노을 언덕', 18, '하늘이 귤색이에요.'),
+  BurrowItem(BurrowSlot.gwall, 3, '벚꽃 동산', 28, '온 동산이 분홍이에요!'),
+  BurrowItem(BurrowSlot.gfloor, 1, '클로버 잔디', 10, '네 잎 클로버를 찾아봐요!'),
+  BurrowItem(BurrowSlot.gfloor, 2, '징검돌 꽃길', 18, '폴짝폴짝 건너요!'),
+  BurrowItem(BurrowSlot.gfloor, 3, '튤립 들판', 28, '꽃 사이로 달려요!'),
+  BurrowItem(BurrowSlot.gsky, 1, '알록달록 깃발', 8, '오늘은 마당 잔치예요!'),
+  BurrowItem(BurrowSlot.gsky, 2, '꼬리 연', 14, '더 높이 날아라!'),
+  BurrowItem(BurrowSlot.gsky, 3, '큰 무지개', 22, '구름이 웃고 있어요!'),
+  BurrowItem(BurrowSlot.gsky, 4, '구름 열기구', 36, '저기 봐요! 손을 흔들어요!', moving: true),
+  BurrowItem(BurrowSlot.tree, 1, '사과나무', 12, '하나 따 드릴까요?'),
+  BurrowItem(BurrowSlot.tree, 2, '단풍나무', 20, '낙엽이 바스락거려요.'),
+  BurrowItem(BurrowSlot.tree, 3, '등불 버드나무', 30, '밤에도 환해요!'),
+  BurrowItem(BurrowSlot.fence, 1, '통나무 울타리', 8, '제가 묶었어요. 튼튼하죠?'),
+  BurrowItem(BurrowSlot.fence, 2, '하얀 울타리', 14, '화분도 걸었어요!'),
+  BurrowItem(BurrowSlot.fence, 3, '장미 덩굴', 24, '장미 향기가 솔솔 나요.'),
+  BurrowItem(BurrowSlot.pond, 1, '빗물 웅덩이', 10, '첨벙첨벙! 장화 신었어요.'),
+  BurrowItem(BurrowSlot.pond, 2, '연꽃 연못', 18, '연꽃이 활짝 폈어요!'),
+  BurrowItem(BurrowSlot.pond, 3, '돌다리 연못', 30, '오리가 놀러 왔어요!'),
+  BurrowItem(BurrowSlot.pond, 4, '개구리 합창 연못', 42, '개굴개굴! 노래가 시작돼요!', moving: true),
+  BurrowItem(BurrowSlot.swing, 1, '통나무 벤치', 9, '옆에 앉으세요!'),
+  BurrowItem(BurrowSlot.swing, 2, '줄무늬 해먹', 17, '흔들흔들 졸려요...'),
+  BurrowItem(BurrowSlot.swing, 3, '파라솔 의자', 26, '주스 한 잔 드릴까요?'),
+  BurrowItem(BurrowSlot.swing, 4, '꽃 그네', 40, '병아리가 먼저 탔어요!', moving: true),
+  BurrowItem(BurrowSlot.gbed, 1, '데이지 꽃밭', 7, '하얀 꽃이 방긋 웃어요.'),
+  BurrowItem(BurrowSlot.gbed, 2, '당근 텃밭', 13, '쑥 뽑아 볼까요?'),
+  BurrowItem(BurrowSlot.gbed, 3, '장미 꽃밭', 22, '가시를 조심하세요!'),
+  BurrowItem(BurrowSlot.gbed, 4, '나비 튤립밭', 34, '나비야, 여기 앉아!', moving: true),
 
   BurrowItem.stamp(BurrowSlot.frame, 4, '보석 나비 액자', 5, '나비가 액자에서 나왔어요!', rise: 18, spread: 5),
   BurrowItem.stamp(BurrowSlot.plant, 4, '황금 벚꽃 나무', 10, '꽃비가 내려요!', rise: 14, spread: 14),
@@ -306,14 +346,19 @@ class BurrowData {
   /// 부엌 가구를 이만큼 모으면 간식 냄새를 맡고 막내(작은 마멋)가 부엌에 온다.
   static const babyMovesInAt = 5;
 
+  /// 마당 가구를 이만큼 모으면 꽃향기를 맡고 큰 마멋이 마당에 놀러 온다.
+  static const guestMovesInAt = 5;
+
   /// [r]에 사는 마멋 무게. 맨 앞이 말을 하는 대표 마멋이다.
   /// 부엌이 열리면 중간 마멋이 요리사로 옮겨 가고, 거실은 작은 마멋과 큰 마멋이 지킨다.
+  /// 마당에는 처음부터 꼬마 마멋이 나와 논다.
   List<int> residentsIn(BurrowRoom r) {
     final small = count >= smallMovesInAt, large = count >= largeMovesInAt;
     if (!isOpen(BurrowRoom.kitchen)) return r == BurrowRoom.living ? [2, if (small) 1, if (large) 3] : const [];
     return switch (r) {
       BurrowRoom.living => [1, if (large) 3],
       BurrowRoom.kitchen => [2, if (countIn(r) >= babyMovesInAt) 1],
+      BurrowRoom.garden => isOpen(r) ? [1, if (countIn(r) >= guestMovesInAt) 3] : const [],
     };
   }
 

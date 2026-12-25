@@ -170,7 +170,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
         b.count == 0
             ? '여기가 제 굴이에요!\n꾸며 주실래요?'
             : dig != null && b.canDig(dig)
-            ? '벽에서 바스락 소리가 나요!'
+            ? '${dig.previous == _room ? '' : '${dig.previous!.label} '}벽에서 바스락 소리가 나요!'
             : '어서 와요!',
       );
     });
@@ -288,7 +288,8 @@ class _BurrowScreenState extends State<BurrowScreen> {
             const MarmotSprite(pose: MarmotPose.alarmed, height: 104),
             const SizedBox(height: 10),
             Text(
-              '벽 너머에 빈 곳이 있나 봐요.\n마멋이 파내면 ${r.label}이 생겨요!',
+              '${r == BurrowRoom.garden ? '벽 틈으로 햇빛이 새어 들어와요.' : '벽 너머에 빈 곳이 있나 봐요.'}\n'
+              '마멋이 파내면 ${r.label}이 생겨요!',
               style: const TextStyle(color: Wood.text, fontSize: 17, height: 1.4),
             ),
           ],
@@ -312,7 +313,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
       if (!mounted) return;
       _pages.jumpToPage(r.index);
       setState(() => _cheer++);
-      _speak('여기가 ${r.label}이에요! 맛있는 걸 구워 줄게요.');
+      _speak('여기가 ${r.label}이에요! ${r == BurrowRoom.garden ? '꽃을 잔뜩 심어요.' : '맛있는 걸 구워 줄게요.'}');
     } finally {
       _busy = false;
     }
@@ -434,6 +435,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
           size: MarmotSize.fromWeight(weight),
           text: switch ((room, weight)) {
             (BurrowRoom.kitchen, _) => '고소한 냄새를 맡고\n막내 마멋이 부엌에 왔어요.',
+            (BurrowRoom.garden, _) => '꽃향기를 따라\n큰 마멋이 마당에 놀러 왔어요.',
             (_, 1) => '포근한 굴을 보고\n작은 마멋이 이사 왔어요.',
             _ => '살기 좋은 굴이라는 소문을 듣고\n큰 마멋도 이사 왔어요.',
           },
@@ -543,17 +545,26 @@ class _BurrowScreenState extends State<BurrowScreen> {
       BurrowSlot.stove,
       BurrowSlot.sink,
     ],
+    BurrowRoom.garden: [
+      BurrowSlot.gsky,
+      BurrowSlot.fence,
+      BurrowSlot.tree,
+      BurrowSlot.swing,
+      BurrowSlot.pond,
+      BurrowSlot.gbed,
+    ],
   };
 
   /// 방에서 [no]번째 마멋이 처음 서는 자리.
   static double _startX(BurrowRoom r, int no) => switch (r) {
     BurrowRoom.living => const [196.0, 96.0, 300.0][no],
     BurrowRoom.kitchen => const [196.0, 92.0][no],
+    BurrowRoom.garden => const [196.0, 300.0][no],
   };
 
   Widget _roomView(BurrowData b, BurrowRoom room) {
     final here = room == _room;
-    final living = room == BurrowRoom.living;
+    final living = room == BurrowRoom.living, kitchen = room == BurrowRoom.kitchen;
     BurrowItem? shown(BurrowSlot s) => _preview?.slot == s ? _preview : b.at(s);
     final bed = living && b.at(BurrowSlot.bed) != null && _preview?.slot != BurrowSlot.bed;
     final residents = b.residentsIn(room);
@@ -568,7 +579,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 380),
               child: Image.asset(
-                shown(s)?.asset ?? '$_img/${s.isWall ? 'wall' : 'floor'}_0.webp',
+                shown(s)?.asset ?? '$_img/${room == BurrowRoom.garden ? 'g' : ''}${s.isWall ? 'wall' : 'floor'}_0.webp',
                 key: ValueKey(shown(s)?.id),
                 width: _roomW,
                 height: _roomH,
@@ -644,9 +655,9 @@ class _BurrowScreenState extends State<BurrowScreen> {
               cheer: _cheer,
               canSleep: bed && w == residents.first,
               bedY: b.at(BurrowSlot.bed)?.no == 1 ? 348 : 334, // 둥지는 폭 파묻힌다
-              cook: !living && w == residents.first,
+              cook: kitchen && w == residents.first,
               hasStove: b.at(BurrowSlot.stove) != null,
-              snackX: living ? null : _snackX,
+              snackX: kitchen ? _snackX : null,
               onServe: _serve,
               onMoved:
                   w == residents.first
@@ -657,7 +668,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
               onTap: w == residents.first ? _greet : null,
             ),
         if (living && shown(BurrowSlot.lamp)?.id == 'lamp_4') const Positioned.fill(child: Fireflies()),
-        if (!living)
+        if (kitchen)
           Positioned(
             left: (_snackX ?? _lastSnackX) - 32,
             top: 422,
@@ -708,12 +719,14 @@ class _BurrowScreenState extends State<BurrowScreen> {
   }
 
   static const _greetings = ['간지러워요!', '같이 놀아요!', '쌀과자 먹고 싶어요.', '굴이 참 포근해요.', '헤헤, 안녕!', '오늘은 뭐 할까요?'];
+  static const _gardenGreetings = ['꽃향기가 좋아요!', '같이 놀아요!', '햇볕이 따뜻해요.', '나비를 따라가 볼까요?', '헤헤, 안녕!', '바람이 살랑살랑 불어요.'];
   int _greetNo = 0;
 
   void _greet() {
     AudioService.instance.playSfx(Sfx.eat);
     HapticService.instance.light();
-    _speak(_greetings[_greetNo++ % _greetings.length]);
+    final lines = _room == BurrowRoom.garden ? _gardenGreetings : _greetings;
+    _speak(lines[_greetNo++ % lines.length]);
   }
 
   // ---- 아래 고르는 판 ----
@@ -834,6 +847,7 @@ class _BurrowScreenState extends State<BurrowScreen> {
     final b = d.burrow;
     final small = BurrowData.smallMovesInAt - b.count, large = BurrowData.largeMovesInAt - b.count;
     final baby = BurrowData.babyMovesInAt - b.countIn(BurrowRoom.kitchen);
+    final guest = BurrowData.guestMovesInAt - b.countIn(BurrowRoom.garden);
     final got = b.collectedIn(_room), all = BurrowData.totalIn(_room);
     final next = _room.next;
     final empty = next == null || b.isOpen(next) ? 0 : _room.slots.length - b.filled(_room);
@@ -843,7 +857,13 @@ class _BurrowScreenState extends State<BurrowScreen> {
             : got == all
             ? '모두 모았어요! 마음껏 바꿔 보세요.'
             : _room == BurrowRoom.kitchen
-            ? (baby > 0 ? '부엌에 $baby가지 더 놓으면 막내가 와요' : '가구를 눌러 방에 먼저 대어 보세요')
+            ? (baby > 0
+                ? '부엌에 $baby가지 더 놓으면 막내가 와요'
+                : empty > 0
+                ? '빈 자리 $empty곳을 채우면 새 방이 보여요'
+                : '가구를 눌러 방에 먼저 대어 보세요')
+            : _room == BurrowRoom.garden
+            ? (guest > 0 ? '마당에 $guest가지 더 놓으면 큰 마멋이 와요' : '가구를 눌러 마당에 먼저 대어 보세요')
             : small > 0
             ? '$small가지 더 놓으면 작은 마멋이 이사 와요'
             : empty > 0

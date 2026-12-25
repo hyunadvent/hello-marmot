@@ -49,12 +49,18 @@ void main() {
     expect(BurrowRoom.kitchen.slots.length, 8);
     expect(sum(BurrowRoom.living), AppConstants.stageCount * 3);
     expect(sum(BurrowRoom.kitchen) + BurrowRoom.kitchen.cost, 150);
+    int all(BurrowRoom r) => r.cost + r.slots.expand((s) => s.items).fold(0, (a, i) => a + i.price);
+    expect(BurrowRoom.garden.slots.length, 8);
+    expect((all(BurrowRoom.living) + all(BurrowRoom.kitchen), all(BurrowRoom.garden)), (608, 608));
     expect(
       {
         for (final i in starItems)
           if (i.moving) i.id: i.price,
       },
-      {'lamp_4': 22, 'window_4': 28, 'shelf_4': 32, 'stove_4': 36, 'table_4': 40},
+      {
+        ...{'lamp_4': 22, 'window_4': 28, 'shelf_4': 32, 'stove_4': 36, 'table_4': 40},
+        ...{'gbed_4': 34, 'gsky_4': 36, 'swing_4': 40, 'pond_4': 42},
+      },
     );
   });
 
@@ -63,7 +69,7 @@ void main() {
       for (final i in burrowItems) ...[i.asset, i.card],
       for (final i in burrowItems) ...ItemEffect.frames(i),
       for (final n in [
-        'dirt', 'grass_edge', 'rim', 'wall_0', 'floor_0', 'tunnel', 'crack', 'snack', 'dig_bg', //
+        'dirt', 'grass_edge', 'rim', 'wall_0', 'floor_0', 'tunnel', 'crack', 'snack', 'dig_bg', 'gwall_0', 'gfloor_0', 'gdig_5', //
         for (var k = 1; k <= 5; k++) 'dig_$k',
         for (var k = 0; k < 3; k++) 'clod_$k',
       ])
@@ -134,7 +140,38 @@ void main() {
     expect(n(10, 0).residentsIn(BurrowRoom.kitchen), [2]);
     expect(n(12, 0).residentsIn(BurrowRoom.living), [1, 3]);
     expect(n(12, BurrowData.babyMovesInAt).residentsIn(BurrowRoom.kitchen), [2, 1]);
-    expect(n(34, 25).complete, isTrue);
+    expect(n(34, 25).complete, isFalse, reason: '꽃 마당이 남았다');
+    expect(n(34, 25).residentsIn(BurrowRoom.garden), isEmpty);
+  });
+
+  test('꽃 마당은 부엌 여덟 자리를 채우고 별 40개를 내야 열리고, 다섯 가지를 놓으면 큰 마멋이 온다', () async {
+    final b = save.data.burrow;
+    b.owned.addAll([for (final s in BurrowRoom.living.slots) s.items.first.id]);
+    save.data.bonus.total = 1000;
+    expect(await save.openBurrowRoom(BurrowRoom.garden), isFalse, reason: '부엌이 먼저다');
+    expect(await save.openBurrowRoom(BurrowRoom.kitchen), isTrue);
+    final firsts = [for (final s in BurrowRoom.kitchen.slots) s.items.first];
+    for (final i in firsts.skip(1)) {
+      await save.buyBurrowItem(i);
+    }
+    expect(await save.openBurrowRoom(BurrowRoom.garden), isFalse);
+    expect(await save.buyBurrowItem(_i('pond_1')), isFalse, reason: '닫힌 방');
+    await save.buyBurrowItem(firsts.first);
+    expect((b.canDig(BurrowRoom.garden), b.goal?.room), (true, BurrowRoom.garden));
+    final left = save.data.spendableStars;
+    expect(await save.openBurrowRoom(BurrowRoom.garden), isTrue);
+    expect(save.data.spendableStars, left - 40);
+    expect(b.nextRoom, isNull);
+    expect(b.residentsIn(BurrowRoom.garden), [1]);
+    for (final s in BurrowRoom.garden.slots.take(BurrowData.guestMovesInAt)) {
+      expect(await save.buyBurrowItem(s.items.first), isTrue);
+    }
+    expect(b.residentsIn(BurrowRoom.garden), [1, 3]);
+    await save.load();
+    expect(save.data.burrow.openRooms, BurrowRoom.values);
+    expect(save.data.burrow.at(BurrowSlot.fence), _i('fence_1'));
+    save.data.burrow.owned.addAll(starItems.map((i) => i.id));
+    expect((save.data.burrow.complete, save.data.burrow.goal), (true, null));
   });
 
   test('부엌은 거실 열 자리를 채우고 별 20개를 내야 열린다. 쓴 별에 들어가고 저장된다', () async {
@@ -185,7 +222,7 @@ void main() {
     test('값은 5·10·15·20개, 자리가 모두 다르고 두 방에 있으며 모두 움직인다', () {
       expect({for (final i in stampItems) i.id: i.stamps}, {'frame_4': 5, 'plant_4': 10, 'counter_4': 15, 'bed_4': 20});
       expect({for (final i in stampItems) i.slot}.length, 4);
-      expect({for (final i in stampItems) i.slot.room}, BurrowRoom.values.toSet());
+      expect({for (final i in stampItems) i.slot.room}, {BurrowRoom.living, BurrowRoom.kitchen});
       for (final i in stampItems) {
         expect((i.moving, i.price), (true, 0));
         expect(ItemEffect.of(i), isNotNull);
@@ -243,7 +280,7 @@ void main() {
       b.owned.addAll(starItems.where((i) => i.slot.room == BurrowRoom.living).map((i) => i.id));
       expect(b.collectedIn(BurrowRoom.living), BurrowData.totalIn(BurrowRoom.living));
       expect((b.cheapest, b.canDig(BurrowRoom.kitchen)), (null, true));
-      b.rooms.add(BurrowRoom.kitchen.name);
+      b.rooms.addAll([BurrowRoom.kitchen.name, BurrowRoom.garden.name]);
       b.owned.addAll(starItems.map((i) => i.id));
       expect((b.complete, b.goal), (true, null));
       // 도장 가구만으로는 별 가구를 채운 것으로 치지 않는다.
